@@ -115,7 +115,8 @@ weekly by `socle-drift`; what is knock-specific lives in the `Makefile`, in `.gi
 `lint`, `test`, `security`, `image` and `pr-title` (the PR title is a Conventional Commit).
 [Release Please](https://github.com/googleapis/release-please) cuts releases; `release.yml`
 publishes the signed multi-arch image to GHCR (`main` on every push to `main`, `X.Y.Z` / `X.Y` /
-`latest` on a release). Repository settings are versioned in `.github/settings.json` and applied by
+`latest` on a release); a manual `workflow_dispatch` on `main` only re-signs given digests, without
+building. Repository settings are versioned in `.github/settings.json` and applied by
 `.github/apply-settings.sh` (`make settings`). Renovate is self-hosted (`renovate.yml`, config in
 `.github/renovate.json5`). Workflows that write use the `oci-ci-ttc` GitHub App
 (`CI_APP_CLIENT_ID`, `CI_APP_PRIVATE_KEY`). ADR 0056 records the move.
