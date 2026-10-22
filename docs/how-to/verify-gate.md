@@ -97,7 +97,7 @@ spec:
                 restartPolicy: Never
                 containers:
                   - name: gate
-                    image: ghcr.io/trivoallan/knock:latest
+                    image: ghcr.io/sncfdevelopers/knock:latest
                     args:
                       - verify
                       - "{{args.image-ref}}"

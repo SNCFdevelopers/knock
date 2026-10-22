@@ -41,7 +41,7 @@ configMapGenerator:
       - KNOCK_WORK_DIR=/tmp/knock-work
       # GitOps source of the policies (a merged PR here is the front door).
       # Overlays repoint these at the org's policy repo.
-      - POLICY_REPO_URL=https://github.com/trivoallan/knock
+      - POLICY_REPO_URL=https://github.com/SNCFdevelopers/knock
       - POLICY_REPO_REF=main
       - POLICY_DIR=/policies/current/docs/examples/reference
       # Repos the blast-radius consumer walks (the reference policy: copy + rebuild).

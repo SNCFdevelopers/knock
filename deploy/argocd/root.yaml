@@ -1,7 +1,7 @@
 # The App-of-Apps root. `make demo` (or kubectl) applies THIS only; ArgoCD then pulls
 # the child Applications from git and syncs them: ESO + OpenBao (wave 0), knock +
 # buildkitd (wave 1). Parameterized via envsubst only for the source repo/ref:
-#   ARGOCD_REPO_URL  (default https://github.com/trivoallan/knock)
+#   ARGOCD_REPO_URL  (default https://github.com/SNCFdevelopers/knock)
 #   ARGOCD_REPO_REF  (default main)
 # To adopt: copy this file, hardcode your repoURL/targetRevision, kubectl apply.
 apiVersion: argoproj.io/v1alpha1

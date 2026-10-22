@@ -20,8 +20,8 @@ carries an SBOM and SLSA provenance attached as buildx attestations. Verify the 
 running:
 
 ```bash
-cosign verify ghcr.io/trivoallan/knock:<version> \
-  --certificate-identity-regexp '^https://github.com/trivoallan/knock/\.github/workflows/release\.yml@refs/heads/main$' \
+cosign verify ghcr.io/sncfdevelopers/knock:<version> \
+  --certificate-identity-regexp '^https://github.com/SNCFdevelopers/knock/\.github/workflows/release\.yml@refs/heads/main$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -32,14 +32,14 @@ The SBOM and provenance are buildx attestations (OCI referrers, not cosign-signe
 with `docker buildx imagetools inspect`:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/trivoallan/knock:<version> --format '{{ json .SBOM }}'
-docker buildx imagetools inspect ghcr.io/trivoallan/knock:<version> --format '{{ json .Provenance }}'
+docker buildx imagetools inspect ghcr.io/sncfdevelopers/knock:<version> --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/sncfdevelopers/knock:<version> --format '{{ json .Provenance }}'
 ```
 
 Or from source with [uv](https://github.com/astral-sh/uv):
 
 ```bash
-git clone https://github.com/trivoallan/knock.git
+git clone https://github.com/SNCFdevelopers/knock.git
 cd knock
 uv sync
 uv run knock --help

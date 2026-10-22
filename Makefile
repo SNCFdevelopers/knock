@@ -24,7 +24,7 @@ OVERLAY  ?= deploy/overlays/local
 #   ARGOCD_REPO_URL=https://github.com/me/knock ARGOCD_REPO_REF=my-branch make demo
 # ponytail: children are read from git (intrinsic App-of-Apps coupling) — uncommitted
 # local changes are invisible until pushed. `make local` is the escape hatch for that.
-ARGOCD_REPO_URL ?= https://github.com/trivoallan/knock
+ARGOCD_REPO_URL ?= https://github.com/SNCFdevelopers/knock
 ARGOCD_REPO_REF ?= main
 ARGOCD_VERSION  ?= v2.12.4
 # The OpenBao server pod (StatefulSet -> openbao-0). Selected by name pattern, NOT a
