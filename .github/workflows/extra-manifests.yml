@@ -50,6 +50,6 @@ jobs:
       - name: Verify root.yaml renders
         run: |
           set -euo pipefail
-          ARGOCD_REPO_URL=https://github.com/trivoallan/knock ARGOCD_REPO_REF=main \
+          ARGOCD_REPO_URL=https://github.com/SNCFdevelopers/knock ARGOCD_REPO_REF=main \
             envsubst < deploy/argocd/root.yaml \
             | python3 -c "import yaml,sys; d=yaml.safe_load(sys.stdin); assert d['spec']['source']['path']=='deploy/argocd/apps', d['spec']['source']['path']"

@@ -298,7 +298,7 @@ workspace "knock" "Single front door / stamper for external container images." {
         #    knock + buildkitd (wave 1). KEDA + Prometheus autoscaling is an optional add-on
         #    (components/keda-buildkitd), deliberately NOT on this path.
         refEnv = deploymentEnvironment "Greenfield — full GitOps platform (Reference B, advanced)" {
-            deploymentNode "Git host" "github.com/trivoallan/knock (or a fork) — deploy/argocd/" "Git server" {
+            deploymentNode "Git host" "github.com/SNCFdevelopers/knock (or a fork) — deploy/argocd/" "Git server" {
                 rfRepo = infrastructureNode "Manifests repo" "root.yaml + apps/ + sources/* — a merged PR is the front door" "git / GitOps"
                 rfPolicyRepo = infrastructureNode "Policy repo (org)" "POLICY_REPO_URL — git-sync clones it; POLICY_DIR=docs/examples/reference (busybox copy + debian rebuild). ArgoCD never touches policies." "git / GitOps"
             }

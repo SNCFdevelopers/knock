@@ -85,4 +85,4 @@ with nothing repaired.
   staging failed without stopping the other; a second promotion skipped; the unpromoted ones were
   planned again.
 
-See the [design](https://github.com/trivoallan/knock/blob/main/openspec/changes/stage-and-promote-rebuilds/design.md).
+See the [design](https://github.com/SNCFdevelopers/knock/blob/main/openspec/changes/stage-and-promote-rebuilds/design.md).

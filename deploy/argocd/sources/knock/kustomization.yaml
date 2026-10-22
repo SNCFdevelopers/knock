@@ -33,7 +33,7 @@ configMapGenerator:
       # Policy repo (the front door). Defaults to the bundled reference policy so
       # `make demo` git-syncs a real policy on kind out of the box; repoint at YOUR
       # org policy repo when adopting.
-      - POLICY_REPO_URL=https://github.com/trivoallan/knock
+      - POLICY_REPO_URL=https://github.com/SNCFdevelopers/knock
       - POLICY_REPO_REF=main
       - POLICY_DIR=/policies/current/docs/examples/reference
       - BLAST_REPOS=demo/busybox demo/debian demo/debian-xz bypassed/debian-xz

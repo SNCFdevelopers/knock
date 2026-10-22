@@ -5,9 +5,9 @@
 <!-- trio:begin -->
 > **regis** says whether. **knock** does. **uske** beats time, and records.
 
-Together they form an admission gate for container images. [knock](https://github.com/trivoallan/knock)
-plans every import, update or rebuild; [regis](https://github.com/trivoallan/regis) judges each image
-against a declarative playbook; knock applies only what was accepted; [uske](https://github.com/trivoallan/uske)
+Together they form an admission gate for container images. [knock](https://github.com/SNCFdevelopers/knock)
+plans every import, update or rebuild; [regis](https://github.com/SNCFdevelopers/regis) judges each image
+against a declarative playbook; knock applies only what was accepted; [uske](https://github.com/SNCFdevelopers/uske)
 runs this screening on a schedule and records every decision.
 
 ```mermaid
@@ -55,7 +55,7 @@ Mirror `busybox` into a throwaway local registry. You need `uv`, Docker and
 [`regctl`](https://github.com/regclient/regclient/blob/main/docs/install.md).
 
 ```bash
-git clone https://github.com/trivoallan/knock && cd knock
+git clone https://github.com/SNCFdevelopers/knock && cd knock
 docker run -d -p 5001:5000 --name knock-demo registry:2
 export KNOCK_REGISTRIES='{"local": {"host": "localhost:5001", "tls_verify": false}}'
 uv run knock reconcile docs/examples/reference/busybox   # an example policy for busybox

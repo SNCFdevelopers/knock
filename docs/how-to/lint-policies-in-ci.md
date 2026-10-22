@@ -79,7 +79,7 @@ image described in [Install and configure knock](install-and-configure.md):
 ```yaml
 lint-policies:
   image:
-    name: ghcr.io/trivoallan/knock:<version>
+    name: ghcr.io/sncfdevelopers/knock:<version>
     entrypoint: [""]
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
