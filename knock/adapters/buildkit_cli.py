@@ -46,8 +46,11 @@ class BuildkitAdapter:
             f"--local=context={request.context_dir}",
             f"--local=dockerfile={request.dockerfile_path.parent}",
             f"--opt=filename={request.dockerfile_path.name}",
-            output,
         ]
+        if request.push:
+            args.append(output)
+        # else: no --output at all, so buildctl solves the graph (every platform, every RUN)
+        # and exports nothing; a non-zero RUN still fails the solve.
         if request.platforms:
             # One build, one index: the dockerfile frontend builds each platform and
             # pushes them under a single manifest list, in this order.

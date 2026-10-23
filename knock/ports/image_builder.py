@@ -17,6 +17,9 @@ class BuildRequest:
     platforms: tuple[str, ...] = ()
     provenance: bool = False  # enable BuildKit's native SLSA provenance attestation
     tls_verify: bool = True  # False => push over plain HTTP (registry.insecure=true)
+    # False => build and discard: no output anywhere. The rebuild probe builds FROM a pushed
+    # digest and runs one command; what it proves is the exit status, never an image.
+    push: bool = True
 
 
 class ImageBuilderPort(Protocol):
