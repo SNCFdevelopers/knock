@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+import json
+import re
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from knock.domain.transforms.base import (
     ContextFile,
@@ -179,3 +182,113 @@ class UpgradePackages(TransformStepCompiler[_UpgradePackagesParams]):
             'else echo "upgradePackages: no apt-get or apk in image" >&2; exit 1; fi'
         )
         return Fragment(instructions=(run,))
+
+
+class _DropSetuidParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DropSetuid(TransformStepCompiler[_DropSetuidParams]):
+    """Clear the setuid and setgid bits on every regular file of the root filesystem."""
+
+    name = "dropSetuid"
+    params_model = _DropSetuidParams
+
+    def fragment(
+        self, params: _DropSetuidParams, resources: tuple[ResolvedResource, ...]
+    ) -> Fragment:
+        # -xdev keeps it off BuildKit's own mounts; ug-s touches no other bit.
+        return Fragment(
+            instructions=("RUN find / -xdev -type f -perm /6000 -exec chmod ug-s {} +",)
+        )
+
+
+_DURATION = r"^[0-9]+(ms|s|m|h)$"
+
+
+def _no_newline(values: list[str]) -> list[str]:
+    # The exec form is JSON-encoded, so a newline would survive quoting; refuse it anyway:
+    # nothing with a newline belongs in an image config.
+    if any("\n" in v for v in values):
+        raise ValueError("a command element must not contain a newline")
+    return values
+
+
+class _SetHealthcheckParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    command: list[str] = Field(min_length=1)
+    interval: str | None = Field(default=None, pattern=_DURATION)
+    timeout: str | None = Field(default=None, pattern=_DURATION)
+    retries: int | None = Field(default=None, ge=1)
+
+    _command_lines = field_validator("command")(_no_newline)
+
+
+class SetHealthcheck(TransformStepCompiler[_SetHealthcheckParams]):
+    """Declare an exec-form HEALTHCHECK: config only, no layer."""
+
+    name = "setHealthcheck"
+    params_model = _SetHealthcheckParams
+
+    def fragment(
+        self, params: _SetHealthcheckParams, resources: tuple[ResolvedResource, ...]
+    ) -> Fragment:
+        opts = [
+            f"--{k}={v}"
+            for k, v in (
+                ("interval", params.interval),
+                ("timeout", params.timeout),
+                ("retries", params.retries),
+            )
+            if v is not None
+        ]
+        line = " ".join(["HEALTHCHECK", *opts, "CMD", json.dumps(params.command)])
+        return Fragment(instructions=(line,))
+
+
+# A conservative subset of the OCI annotation-key grammar: lower-case dotted/dashed words.
+_LABEL_KEY = re.compile(r"^[a-z0-9]+([._-][a-z0-9]+)*$")
+
+# The keys knock stamps (domain/stamp.py): a policy must not contradict the provenance.
+STAMPED_LABEL_KEYS = frozenset(
+    {
+        "org.opencontainers.image.source",
+        "org.opencontainers.image.revision",
+        "org.opencontainers.image.base.name",
+        "org.opencontainers.image.base.digest",
+        "org.opencontainers.image.created",
+    }
+)
+
+
+class _SetLabelsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    labels: dict[str, str] = Field(min_length=1)
+
+    @field_validator("labels")
+    @classmethod
+    def _keys_and_values(cls, labels: dict[str, str]) -> dict[str, str]:
+        for key, value in labels.items():
+            if key in STAMPED_LABEL_KEYS:
+                raise ValueError(f"label {key!r} is stamped by knock and cannot be set by a policy")
+            if not _LABEL_KEY.match(key):
+                raise ValueError(f"label key {key!r} is not a lower-case dotted name")
+            if "\n" in value:
+                raise ValueError(f"label {key!r}: the value must not contain a newline")
+        return labels
+
+
+class SetLabels(TransformStepCompiler[_SetLabelsParams]):
+    """Declare config labels, except the ones knock stamps."""
+
+    name = "setLabels"
+    params_model = _SetLabelsParams
+
+    def fragment(
+        self, params: _SetLabelsParams, resources: tuple[ResolvedResource, ...]
+    ) -> Fragment:
+        # Sorted, so the same map always renders (and versions) the same.
+        pairs = " ".join(
+            f"{json.dumps(k)}={json.dumps(v)}" for k, v in sorted(params.labels.items())
+        )
+        return Fragment(instructions=(f"LABEL {pairs}",))

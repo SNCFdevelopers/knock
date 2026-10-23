@@ -96,3 +96,9 @@ def test_version_of_repaired_example_is_frozen() -> None:
         transform_version(REPAIRED_STEPS)
         == "sha256:f0b1015296eb69b88fab156ffbf13dd888707ccf50840998ea280f15f93c299a"
     )
+
+
+def test_version_ignores_the_order_of_a_label_map() -> None:
+    a = [ResolvedStep(TransformStep(name="setLabels", params={"labels": {"x": "1", "y": "2"}}), ())]
+    b = [ResolvedStep(TransformStep(name="setLabels", params={"labels": {"y": "2", "x": "1"}}), ())]
+    assert transform_version(a) == transform_version(b)

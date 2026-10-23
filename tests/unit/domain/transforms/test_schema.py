@@ -8,7 +8,15 @@ def test_transform_steps_schema_is_oneof_of_single_key_maps() -> None:
     schema = transform_steps_schema()
     branches = schema["oneOf"]
     keys = {next(iter(b["properties"])) for b in branches}
-    assert keys == {"injectCA", "rewritePackageSources", "setTimezone", "upgradePackages"}
+    assert keys == {
+        "injectCA",
+        "rewritePackageSources",
+        "setTimezone",
+        "upgradePackages",
+        "dropSetuid",
+        "setHealthcheck",
+        "setLabels",
+    }
     for b in branches:
         assert b["additionalProperties"] is False
         assert len(b["required"]) == 1

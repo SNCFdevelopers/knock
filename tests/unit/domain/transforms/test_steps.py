@@ -161,3 +161,53 @@ def test_upgrade_packages_fails_loudly_without_a_package_manager() -> None:
 def test_upgrade_packages_never_emits_a_syntax_directive() -> None:
     # A `# syntax=` line would make buildkitd pull the frontend image from a public registry.
     assert "syntax=" not in _upgrade_run()
+
+
+# --- hardening steps (hardening-steps change) ---
+
+
+def test_drop_setuid_clears_the_bits_without_crossing_mounts() -> None:
+    from knock.domain.transforms.steps import DropSetuid
+
+    frag = DropSetuid().fragment(DropSetuid.params_model(), ())
+    assert frag == Fragment(
+        instructions=("RUN find / -xdev -type f -perm /6000 -exec chmod ug-s {} +",)
+    )
+    assert DropSetuid().resource_refs(DropSetuid.params_model()) == ()
+
+
+def test_set_healthcheck_minimal_is_exec_form_json() -> None:
+    from knock.domain.transforms.steps import SetHealthcheck
+
+    p = SetHealthcheck.params_model(command=["redis-cli", "ping"])
+    frag = SetHealthcheck().fragment(p, ())
+    assert frag == Fragment(instructions=('HEALTHCHECK CMD ["redis-cli", "ping"]',))
+
+
+def test_set_healthcheck_full_params_in_a_fixed_order() -> None:
+    from knock.domain.transforms.steps import SetHealthcheck
+
+    p = SetHealthcheck.params_model(
+        command=["sh", "-c", 'curl -f "http://localhost/"'], interval="30s", timeout="5s", retries=3
+    )
+    (line,) = SetHealthcheck().fragment(p, ()).instructions
+    assert line == (
+        "HEALTHCHECK --interval=30s --timeout=5s --retries=3 "
+        'CMD ["sh", "-c", "curl -f \\"http://localhost/\\""]'
+    )
+
+
+def test_set_labels_is_one_label_with_sorted_json_encoded_pairs() -> None:
+    from knock.domain.transforms.steps import SetLabels
+
+    p = SetLabels.params_model(
+        labels={
+            "org.opencontainers.image.title": "redis",
+            "org.opencontainers.image.description": 'in-memory "store"',
+        }
+    )
+    (line,) = SetLabels().fragment(p, ()).instructions
+    assert line == (
+        'LABEL "org.opencontainers.image.description"="in-memory \\"store\\"" '
+        '"org.opencontainers.image.title"="redis"'
+    )

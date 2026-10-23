@@ -19,7 +19,16 @@ from knock.errors import PolicyValidationError, UnsafeSourceUserError
 # Which steps each policy list accepts. `transform` is applied to every rebuild; `remediate`
 # only to an operation the plan orders remediated (it may re-point sources on a copy-only import).
 STEPS_BY_ROLE: dict[str, frozenset[str]] = {
-    "transform": frozenset({"injectCA", "rewritePackageSources", "setTimezone"}),
+    "transform": frozenset(
+        {
+            "injectCA",
+            "rewritePackageSources",
+            "setTimezone",
+            "dropSetuid",
+            "setHealthcheck",
+            "setLabels",
+        }
+    ),
     "remediate": frozenset({"upgradePackages", "rewritePackageSources"}),
 }
 
