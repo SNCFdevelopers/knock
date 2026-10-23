@@ -165,3 +165,43 @@ def test_rejects_a_label_key_knock_stamps(key: str) -> None:
 def test_rejects_malformed_labels(labels: dict[str, str]) -> None:
     with pytest.raises(PolicyValidationError, match="setLabels"):
         validate_transform_steps([_step("setLabels", {"labels": labels})])
+
+
+# --- behavior-altering steps (hardening-steps change) ---
+
+
+@pytest.mark.parametrize("user", ["65532:65532", "app", "1000", "nobody:nogroup"])
+def test_accepts_set_user_last(user: str) -> None:
+    validate_transform_steps([_step("dropSetuid", {}), _step("setUser", {"user": user})])
+
+
+@pytest.mark.parametrize("user", ["0", "root", "0:0", "root:root", "a b", "x\nRUN y", "", "x" * 65])
+def test_rejects_a_root_equivalent_or_unsafe_user(user: str) -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        validate_transform_steps([_step("setUser", {"user": user})])
+
+
+def test_rejects_two_set_user_steps() -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        validate_transform_steps([_step("setUser", {"user": "a"}), _step("setUser", {"user": "b"})])
+
+
+def test_rejects_set_user_that_is_not_last() -> None:
+    with pytest.raises(PolicyValidationError, match="last step"):
+        validate_transform_steps([_step("setUser", {"user": "app"}), _step("dropSetuid", {})])
+
+
+@pytest.mark.parametrize("name", ["libssl3", "g++", "python3.11", "lib-foo_bar"])
+def test_accepts_package_names(name: str) -> None:
+    validate_transform_steps([_step("removePackages", {"packages": [name]})])
+
+
+@pytest.mark.parametrize("name", ["curl;id", "a b", "Curl", "x" * 129, "", "-curl"])
+def test_rejects_a_package_name_outside_the_alphabet(name: str) -> None:
+    with pytest.raises(PolicyValidationError, match="removePackages"):
+        validate_transform_steps([_step("removePackages", {"packages": [name]})])
+
+
+def test_rejects_an_empty_package_list() -> None:
+    with pytest.raises(PolicyValidationError, match="removePackages"):
+        validate_transform_steps([_step("removePackages", {"packages": []})])

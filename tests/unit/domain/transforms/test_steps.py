@@ -211,3 +211,46 @@ def test_set_labels_is_one_label_with_sorted_json_encoded_pairs() -> None:
         'LABEL "org.opencontainers.image.description"="in-memory \\"store\\"" '
         '"org.opencontainers.image.title"="redis"'
     )
+
+
+# --- behavior-altering steps (hardening-steps change) ---
+
+
+def test_set_user_is_behavior_altering_and_renders_one_user_line() -> None:
+    from knock.domain.transforms.steps import SetUser
+
+    assert SetUser.alters_behavior is True
+    p = SetUser.params_model(user="65532:65532")
+    assert SetUser().fragment(p, ()) == Fragment(instructions=("USER 65532:65532",))
+
+
+_REMOVE_RUN = (
+    "RUN set -eu; "
+    "if command -v apt-get >/dev/null 2>&1; then "
+    "for p in curl wget; do "
+    "dpkg-query -W -f='${Status}' \"$p\" 2>/dev/null | grep -qx 'install ok installed' "
+    '|| { echo "removePackages: $p is not installed" >&2; exit 1; }; done; '
+    "extra=$(apt-get -s purge curl wget | awk '/^(Purg|Remv) /{print $2}' "
+    "| grep -vx -e curl -e wget || true); "
+    'if [ -n "$extra" ]; then echo "removePackages: removing curl wget would also remove:" '
+    '"$extra" >&2; exit 1; fi; '
+    "DEBIAN_FRONTEND=noninteractive apt-get -y purge curl wget; "
+    "elif command -v apk >/dev/null 2>&1; then "
+    "for p in curl wget; do "
+    'apk info -e "$p" >/dev/null 2>&1 '
+    '|| { echo "removePackages: $p is not installed" >&2; exit 1; }; done; '
+    "extra=$(apk del -s curl wget 2>&1 | awk '/Purging /{print $3}' "
+    "| grep -vx -e curl -e wget || true); "
+    'if [ -n "$extra" ]; then echo "removePackages: removing curl wget would also remove:" '
+    '"$extra" >&2; exit 1; fi; '
+    "apk del curl wget; "
+    'else echo "removePackages: no apt-get or apk in image" >&2; exit 1; fi'
+)
+
+
+def test_remove_packages_is_behavior_altering_and_one_guarded_run() -> None:
+    from knock.domain.transforms.steps import RemovePackages
+
+    assert RemovePackages.alters_behavior is True
+    p = RemovePackages.params_model(packages=["curl", "wget"])
+    assert RemovePackages().fragment(p, ()) == Fragment(instructions=(_REMOVE_RUN,))

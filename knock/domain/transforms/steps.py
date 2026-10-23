@@ -17,6 +17,14 @@ from knock.domain.transforms.base import (
 
 CA_DIR = "/usr/local/share/ca-certificates"
 
+# A source that declares one of these runs its transform steps as root already: nothing to
+# switch, nothing to restore. `setUser` refuses them: the step exists to leave root.
+ROOT_EQUIVALENT = frozenset({"", "root", "0", "0:0", "root:root"})
+
+# A plain `name` or `uid[:gid]`. `fullmatch`, not `match` with `$`: a trailing newline must
+# not slip through, since it would end the USER instruction and start another.
+SAFE_USER = re.compile(r"[A-Za-z0-9._-]{1,64}(:[A-Za-z0-9._-]{1,64})?")
+
 
 class _InjectCAParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -292,3 +300,98 @@ class SetLabels(TransformStepCompiler[_SetLabelsParams]):
             f"{json.dumps(k)}={json.dumps(v)}" for k, v in sorted(params.labels.items())
         )
         return Fragment(instructions=(f"LABEL {pairs}",))
+
+
+class _SetUserParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user: str
+
+    @field_validator("user")
+    @classmethod
+    def _non_root_and_safe(cls, user: str) -> str:
+        if user in ROOT_EQUIVALENT:
+            raise ValueError(f"user {user!r} is root-equivalent; setUser exists to leave root")
+        if not SAFE_USER.fullmatch(user):
+            raise ValueError(f"user {user[:80]!r} is not a plain name or uid[:gid]")
+        return user
+
+
+class SetUser(TransformStepCompiler[_SetUserParams]):
+    """Run the rebuilt image as `user` instead of the user its source declared.
+
+    Behavior-altering: the last step of its list (enforced at validation), so every other
+    transform instruction still runs as root, and `render` lets it replace the restore of
+    the source user.
+    """
+
+    name = "setUser"
+    params_model = _SetUserParams
+    alters_behavior = True
+
+    def fragment(self, params: _SetUserParams, resources: tuple[ResolvedResource, ...]) -> Fragment:
+        return Fragment(instructions=(f"USER {params.user}",))
+
+
+# Interpolated into a RUN instruction, so a trust boundary: the Debian and Alpine package-name
+# alphabets, nothing a shell would read.
+_PACKAGE_NAME = r"^[a-z0-9][a-z0-9+._-]{0,127}$"
+
+
+class _RemovePackagesParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    packages: list[str] = Field(min_length=1)
+
+    @field_validator("packages")
+    @classmethod
+    def _names(cls, packages: list[str]) -> list[str]:
+        for name in packages:
+            if not re.match(_PACKAGE_NAME, name):
+                raise ValueError(f"package name {name[:80]!r} is not a lower-case package name")
+        return packages
+
+
+class RemovePackages(TransformStepCompiler[_RemovePackagesParams]):
+    """Purge exactly the named OS packages through apt or apk, and nothing else.
+
+    Behavior-altering. Fails loudly when a name is not installed, when the removal would
+    drag a package that is not named (a reverse dependency: the simulated removal is
+    checked first), or when the image has neither apt-get nor apk. Needs no repository.
+    """
+
+    name = "removePackages"
+    params_model = _RemovePackagesParams
+    alters_behavior = True
+
+    def fragment(
+        self, params: _RemovePackagesParams, resources: tuple[ResolvedResource, ...]
+    ) -> Fragment:
+        names = " ".join(params.packages)
+        only_named = " ".join(f"-e {n}" for n in params.packages)
+        not_installed = '|| { echo "removePackages: $p is not installed" >&2; exit 1; }; done; '
+        drags = (
+            f'if [ -n "$extra" ]; then echo "removePackages: removing {names} would also remove:" '
+            '"$extra" >&2; exit 1; fi; '
+        )
+        apt = (
+            f"for p in {names}; do "
+            "dpkg-query -W -f='${Status}' \"$p\" 2>/dev/null | grep -qx 'install ok installed' "
+            + not_installed
+            + f"extra=$(apt-get -s purge {names} | awk '/^(Purg|Remv) /{{print $2}}' "
+            f"| grep -vx {only_named} || true); "
+            + drags
+            + f"DEBIAN_FRONTEND=noninteractive apt-get -y purge {names}"
+        )
+        apk = (
+            f"for p in {names}; do "
+            'apk info -e "$p" >/dev/null 2>&1 '
+            + not_installed
+            + f"extra=$(apk del -s {names} 2>&1 | awk '/Purging /{{print $3}}' "
+            f"| grep -vx {only_named} || true); " + drags + f"apk del {names}"
+        )
+        run = (
+            "RUN set -eu; "
+            f"if command -v apt-get >/dev/null 2>&1; then {apt}; "
+            f"elif command -v apk >/dev/null 2>&1; then {apk}; "
+            'else echo "removePackages: no apt-get or apk in image" >&2; exit 1; fi'
+        )
+        return Fragment(instructions=(run,))

@@ -159,3 +159,23 @@ def test_render_hardened_example_with_app_user_is_frozen() -> None:
     assert out.dockerfile == (
         HARDENED_DOCKERFILE.replace("sha256:src\n", "sha256:src\nUSER root\n") + "USER app\n"
     )
+
+
+# --- setUser replaces the restored source user (hardening-steps change) ---
+
+
+def _with_set_user(user: str) -> list[ResolvedStep]:
+    return [*HARDENED_STEPS, ResolvedStep(TransformStep(name="setUser", params={"user": user}), ())]
+
+
+def test_render_root_source_with_set_user_switches_nobody_and_ends_as_the_user() -> None:
+    out = render(_with_set_user("65532:65532"), source_ref=_SRC, source_user="")
+    assert out.dockerfile == HARDENED_DOCKERFILE + "USER 65532:65532\n"
+
+
+def test_render_app_source_with_set_user_runs_as_root_then_ends_as_the_user() -> None:
+    out = render(_with_set_user("1000"), source_ref=_SRC, source_user="app")
+    lines = out.dockerfile.splitlines()
+    frozen = HARDENED_DOCKERFILE.splitlines()
+    assert lines == [frozen[0], "USER root", *frozen[1:], "USER 1000"]
+    assert "USER app" not in lines

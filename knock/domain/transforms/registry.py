@@ -9,10 +9,12 @@ from knock.domain.transforms.base import ResourceRef, TransformStepCompiler
 from knock.domain.transforms.steps import (
     DropSetuid,
     InjectCA,
+    RemovePackages,
     RewritePackageSources,
     SetHealthcheck,
     SetLabels,
     SetTimezone,
+    SetUser,
     UpgradePackages,
 )
 from knock.errors import PolicyValidationError
@@ -25,6 +27,8 @@ BUILTIN_STEPS: tuple[TransformStepCompiler[Any], ...] = (
     DropSetuid(),
     SetHealthcheck(),
     SetLabels(),
+    SetUser(),
+    RemovePackages(),
 )
 
 

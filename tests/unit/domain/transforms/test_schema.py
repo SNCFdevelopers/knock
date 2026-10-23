@@ -16,6 +16,8 @@ def test_transform_steps_schema_is_oneof_of_single_key_maps() -> None:
         "dropSetuid",
         "setHealthcheck",
         "setLabels",
+        "setUser",
+        "removePackages",
     }
     for b in branches:
         assert b["additionalProperties"] is False
