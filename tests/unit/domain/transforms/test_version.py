@@ -81,3 +81,18 @@ def test_version_is_stable_for_the_same_epoch() -> None:
     assert transform_version(_with_upgrade("2026-10-10")) == transform_version(
         _with_upgrade("2026-10-10")
     )
+
+
+def test_version_of_repaired_example_is_frozen() -> None:
+    # Frozen on main before hardening-steps: the repaired example has no transform, so its
+    # version is the empty transform's. The renderer may change, the version may not.
+    from tests.unit.domain.transforms.test_render import REPAIRED_STEPS
+
+    assert (
+        transform_version([])
+        == "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    )
+    assert (
+        transform_version(REPAIRED_STEPS)
+        == "sha256:f0b1015296eb69b88fab156ffbf13dd888707ccf50840998ea280f15f93c299a"
+    )

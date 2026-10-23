@@ -125,3 +125,37 @@ def test_render_with_upgrade_packages_wraps_the_upgrade_too() -> None:
     assert lines[-2].startswith("RUN --mount=type=cache,target=/var/cache/apt")
     assert lines[-1] == "USER app"
     assert not any(line.startswith("# syntax=") for line in lines)
+
+
+# Regression guard for hardening-steps: the two example policies must render byte-for-byte
+# as they did before the new steps existed, for a root source and for a non-root one, and
+# keep their transform version. Frozen on main before the change (hashes of the text).
+REPAIRED_STEPS = [
+    HARDENED_STEPS[1],
+    ResolvedStep(TransformStep(name="upgradePackages", params={"epoch": "2026-10-10"}), ()),
+]
+
+
+def _sha(text: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "user,expected",
+    [
+        ("", "b5cb0fa88c724b569ab46a19f577fe298d913351da4e3f8e6de74feffca55fed"),
+        ("app", "bbabcb8c5e0954b80fb7abde7d01a4976f4ba1080c7f0d3a1d3c8589fc4f3baf"),
+    ],
+)
+def test_render_repaired_example_is_frozen(user: str, expected: str) -> None:
+    out = render(REPAIRED_STEPS, source_ref=_SRC, source_user=user)
+    assert _sha(out.dockerfile) == expected
+
+
+def test_render_hardened_example_with_app_user_is_frozen() -> None:
+    out = render(HARDENED_STEPS, source_ref=_SRC, source_user="app")
+    assert out.dockerfile == (
+        HARDENED_DOCKERFILE.replace("sha256:src\n", "sha256:src\nUSER root\n") + "USER app\n"
+    )
