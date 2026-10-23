@@ -267,3 +267,21 @@ def test_remediate_is_inherited_and_replaced_like_transform() -> None:
 def test_no_remediate_anywhere_resolves_to_empty() -> None:
     [resolved] = resolve_imports(_spec(None, [{"name": "v", "tags": {}}]))
     assert resolved.remediate == []
+
+
+def test_probe_inherited_from_defaults_and_overridden_by_the_import() -> None:
+    spec = _spec(
+        defaults={"probe": {"command": ["redis-server", "--version"]}},
+        imports=[
+            {"name": "a", "tags": {}},
+            {"name": "b", "tags": {}, "probe": {"command": ["id", "-u"]}},
+        ],
+    )
+    a, b = resolve_imports(spec)
+    assert a.probe is not None and a.probe.command == ["redis-server", "--version"]
+    assert b.probe is not None and b.probe.command == ["id", "-u"]
+
+
+def test_probe_none_when_unset() -> None:
+    [resolved] = resolve_imports(_spec(None, [{"name": "a", "tags": {}}]))
+    assert resolved.probe is None

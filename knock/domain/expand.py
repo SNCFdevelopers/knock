@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from knock.domain.aliases import resolve_aliases
-from knock.domain.mirror_policy import Archive, Destination, TransformStep
+from knock.domain.mirror_policy import Archive, Destination, Probe, TransformStep
 from knock.domain.policy_merge import ResolvedImport
 from knock.domain.selection import select_tags
 from knock.domain.variants import expand_variants
@@ -37,6 +37,7 @@ class ExpandedImport:
     variants: list[VariantPlan]
     owners: list[str] | None = None
     vendor: str | None = None
+    probe: Probe | None = None
 
 
 def expand_import(resolved: ResolvedImport, source_tags: list[str]) -> ExpandedImport:
@@ -62,4 +63,5 @@ def expand_import(resolved: ResolvedImport, source_tags: list[str]) -> ExpandedI
         variants=plans,
         owners=resolved.owners,
         vendor=resolved.vendor,
+        probe=resolved.probe,
     )
