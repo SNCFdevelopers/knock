@@ -119,6 +119,34 @@ class PromotionRefusedError(DomainError):
     knock, so it says WHETHER to place, never where or what."""
 
 
+class ProbeFailedError(DomainError):
+    """The probe a policy declares exited non-zero inside a rebuilt image.
+
+    The image is already pushed (to staging, or to its destination for a non-altering
+    rebuild) but nothing names it: no stamp, no SBOM, no attestation, no staged entry, no
+    tag written by promote. The next pass plans the same rebuild again.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        import_name: str = "",
+        variant: str = "",
+        digest: str = "",
+    ) -> None:
+        super().__init__(message)
+        self.import_name = import_name
+        self.variant = variant
+        self.digest = digest
+
+
+class UnstagedBehaviorChangeError(DomainError):
+    """`reconcile --apply-plan` without `--stage-to` holds a build whose transform alters
+    behavior (`setUser`, `removePackages`). Raised before any operation is applied: a rebuilt
+    image whose behavior changed is only ever placed through staging and `promote`."""
+
+
 class SourcePathError(DomainError):
     """A policy names a subdirectory that does not exist in the fetched tree.
 

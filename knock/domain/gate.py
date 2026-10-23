@@ -11,8 +11,9 @@ the plan was written, the live operation no longer matches and is withheld (fail
 The same seam is played a second time for rebuilt images. With a staging registry,
 `reconcile --apply-plan` pushes what it BUILDS there instead of to the destination and writes
 a `StagedRebuilds` document; the orchestrator evaluates the staged digests and removes the
-refused entries; `promote` places the rest. Only a REMEDIATED image is staged: a copy is
-byte-identical to the source the first seam judged, and a transform-only rebuild is a placement
+refused entries; `promote` places the rest. A REMEDIATED image is staged, and so is a rebuild
+whose transform ALTERS BEHAVIOR (`setUser`, `removePackages`): a copy is byte-identical to the
+source the first seam judged, and a transform-only rebuild that only hardens is a placement
 invariant nobody judges again.
 
 A plan operation may carry a remediation order (`remediate: {epoch}`), added by the
@@ -22,12 +23,15 @@ order is outside the key, like `transformed`: knock learns WHAT to repair, never
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import AliasChoices, ConfigDict, Field
 
+from knock.domain.expand import ExpandedImport
 from knock.domain.mirror_policy import _CamelModel
+from knock.domain.transforms.registry import DEFAULT_REGISTRY
 from knock.domain.transforms.steps import EPOCH_PATTERN
 
 PlanKind = Literal["import", "update", "rebuild"]
@@ -84,12 +88,15 @@ class Gate:
     approved: frozenset[GateKey] | None = None
     planned: list[PlannedOperation] = field(default_factory=list)
     orders: dict[GateKey, RemediationOrder] = field(default_factory=dict)
+    # the approved plan's operations, as read (`--apply-plan`); empty for a recording gate
+    operations: tuple[PlannedOperation, ...] = ()
 
     @classmethod
     def from_plan(cls, plan: ReconcilePlan) -> Gate:
         return cls(
             approved=frozenset(op.key() for op in plan.operations),
             orders={op.key(): op.remediate for op in plan.operations if op.remediate},
+            operations=tuple(plan.operations),
         )
 
     def order(self, op: PlannedOperation) -> RemediationOrder | None:
@@ -180,6 +187,34 @@ def staged_repository(destination: str, *, destination_host: str, staging_host: 
     return f"{staging_host}/{destination[len(prefix) :]}"
 
 
-def stages(*, remediated: bool) -> bool:
-    """Whether an operation is held in staging: only one the plan orders remediated."""
-    return remediated
+def stages(*, remediated: bool, alters_behavior: bool = False) -> bool:
+    """Whether an operation is held in staging: one the plan orders remediated, or one whose
+    transform alters behavior. A hardening-only rebuild and a copy are placed directly."""
+    return remediated or alters_behavior
+
+
+def behavior_altering_builds(
+    operations: Iterable[PlannedOperation],
+    imports: Iterable[tuple[str, str, ExpandedImport]],
+) -> list[tuple[str, str]]:
+    """The (import, step) pairs of a plan's build operations whose transform alters behavior.
+
+    `imports` pairs each (policy, destination repository) with its expanded import. An
+    import with a transform builds every operation of its destination, so any approved
+    operation on that (policy, destination) is a build of it; every variant's list is read.
+    Sorted and unique: the apply entry names them in one refusal.
+    """
+    altering: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for policy, destination, imp in imports:
+        pairs = {
+            (imp.name, step.name)
+            for v in imp.variants
+            for step in v.transform
+            if DEFAULT_REGISTRY.get(step.name).alters_behavior
+        }
+        if pairs:
+            altering[(policy, destination)] = pairs
+    found: set[tuple[str, str]] = set()
+    for op in operations:
+        found |= altering.get((op.policy, op.destination), set())
+    return sorted(found)

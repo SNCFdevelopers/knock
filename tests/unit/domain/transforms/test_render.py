@@ -179,3 +179,11 @@ def test_render_app_source_with_set_user_runs_as_root_then_ends_as_the_user() ->
     frozen = HARDENED_DOCKERFILE.splitlines()
     assert lines == [frozen[0], "USER root", *frozen[1:], "USER 1000"]
     assert "USER app" not in lines
+
+
+def test_render_probe_is_from_the_digest_plus_one_exec_form_run() -> None:
+    from knock.domain.transforms.render import render_probe
+
+    assert render_probe(
+        "stage.local/runtime/redis@sha256:pushed", ["redis-server", "--version"]
+    ) == ('FROM stage.local/runtime/redis@sha256:pushed\nRUN ["redis-server", "--version"]\n')

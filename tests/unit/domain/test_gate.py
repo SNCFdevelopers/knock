@@ -203,3 +203,75 @@ def test_the_documented_staged_example_is_a_valid_document() -> None:
     assert entry.staged == staged_repository(
         entry.destination, destination_host="harbor.example", staging_host="staging.example"
     )
+
+
+# --- behavior-altering rebuilds (hardening-steps change) ---
+
+
+def test_an_altering_transform_is_staged_like_a_remediation() -> None:
+    assert stages(remediated=False, alters_behavior=True)
+    assert stages(remediated=True, alters_behavior=False)
+    assert not stages(remediated=False, alters_behavior=False)
+
+
+def test_the_gate_keeps_the_plan_operations() -> None:
+    plan = ReconcilePlan(operations=[_op(), _op(tag="7.2.6")])
+    assert Gate.from_plan(plan).operations == tuple(plan.operations)
+    assert Gate().operations == ()
+
+
+def _expanded(name: str, *transforms: list[dict[str, object]]) -> object:
+    from knock.domain.expand import ExpandedImport, VariantPlan
+    from knock.domain.mirror_policy import TransformStep
+
+    return ExpandedImport(
+        name=name,
+        destinations=None,
+        platforms=None,
+        archive=None,
+        variants=[
+            VariantPlan(
+                name=f"v{i}",
+                suffix="",
+                transform=[TransformStep.model_validate(s) for s in steps],
+                tags=["7.2.5"],
+                aliases={},
+            )
+            for i, steps in enumerate(transforms)
+        ],
+    )
+
+
+def test_behavior_altering_builds_names_the_import_and_step_of_each_planned_build() -> None:
+    from knock.domain.gate import behavior_altering_builds
+
+    imports = [
+        (
+            "redis",
+            "harbor.corp/hub/redis",
+            _expanded("nonroot", [{"dropSetuid": {}}, {"setUser": {"user": "1"}}]),
+        ),
+        ("redis", "harbor.corp/hub/redis-plain", _expanded("plain")),
+        (
+            "redis",
+            "harbor.corp/hub/redis-slim",
+            _expanded("slim", [{"removePackages": {"packages": ["curl"]}}]),
+        ),
+    ]
+    ops = [_op(destination="harbor.corp/hub/redis"), _op(destination="harbor.corp/hub/redis-plain")]
+    assert behavior_altering_builds(ops, imports) == [("nonroot", "setUser")]  # type: ignore[arg-type]
+    # the slim import alters behavior but the plan holds no operation of it
+    assert behavior_altering_builds([], imports) == []  # type: ignore[arg-type]
+
+
+def test_behavior_altering_builds_reads_every_variant() -> None:
+    from knock.domain.gate import behavior_altering_builds
+
+    imports = [
+        (
+            "redis",
+            "harbor.corp/hub/redis",
+            _expanded("v7", [{"dropSetuid": {}}], [{"setUser": {"user": "1"}}]),
+        )
+    ]
+    assert behavior_altering_builds([_op()], imports) == [("v7", "setUser")]  # type: ignore[arg-type]

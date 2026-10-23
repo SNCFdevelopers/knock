@@ -132,6 +132,15 @@ def render(
     return Rendered(dockerfile="\n".join(lines) + "\n", context_files=tuple(context_files))
 
 
+def render_probe(image_ref: str, command: Sequence[str]) -> str:
+    """The probe build: FROM the pushed digest, one exec-form RUN, nothing exported.
+
+    The probe image inherits the rebuilt image's config, so the command runs as its final
+    user with no USER line of its own; the exec form is the JSON encoding of `command`.
+    """
+    return f"FROM {image_ref}\nRUN {json.dumps(list(command))}\n"
+
+
 def transform_version(resolved_steps: Sequence[ResolvedStep]) -> str:
     """Content hash of the resolved transform: step names/params + resolved resource data.
 
