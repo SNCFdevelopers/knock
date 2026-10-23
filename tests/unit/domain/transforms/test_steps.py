@@ -239,10 +239,14 @@ _REMOVE_RUN = (
     "for p in curl wget; do "
     'apk info -e "$p" >/dev/null 2>&1 '
     '|| { echo "removePackages: $p is not installed" >&2; exit 1; }; done; '
-    "extra=$(apk del -s curl wget 2>&1 | awk '/Purging /{print $3}' "
-    "| grep -vx -e curl -e wget || true); "
+    "purged=$(apk del -s curl wget 2>/dev/null | awk '/Purging /{print $3}'); "
+    "extra=$(echo \"$purged\" | grep -vx -e curl -e wget -e '' || true); "
     'if [ -n "$extra" ]; then echo "removePackages: removing curl wget would also remove:" '
     '"$extra" >&2; exit 1; fi; '
+    "for p in curl wget; do "
+    'echo "$purged" | grep -qx "$p" '
+    '|| { echo "removePackages: $p would not be removed:" '
+    "\"$(apk info -r \"$p\" 2>/dev/null | awk 'NR>1 && NF' | tr '\\n' ' ')\" >&2; exit 1; }; done; "
     "apk del curl wget; "
     'else echo "removePackages: no apt-get or apk in image" >&2; exit 1; fi'
 )

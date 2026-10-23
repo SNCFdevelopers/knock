@@ -381,12 +381,21 @@ class RemovePackages(TransformStepCompiler[_RemovePackagesParams]):
             + drags
             + f"DEBIAN_FRONTEND=noninteractive apt-get -y purge {names}"
         )
+        # apk purges orphaned dependencies with the package (the simulate lists them), and
+        # silently KEEPS, exit 0, a package something still requires: the simulate is the
+        # oracle both ways, and a named package it would not purge fails the build.
         apk = (
             f"for p in {names}; do "
             'apk info -e "$p" >/dev/null 2>&1 '
             + not_installed
-            + f"extra=$(apk del -s {names} 2>&1 | awk '/Purging /{{print $3}}' "
-            f"| grep -vx {only_named} || true); " + drags + f"apk del {names}"
+            + f"purged=$(apk del -s {names} 2>/dev/null | awk '/Purging /{{print $3}}'); "
+            f"extra=$(echo \"$purged\" | grep -vx {only_named} -e '' || true); "
+            + drags
+            + f"for p in {names}; do "
+            'echo "$purged" | grep -qx "$p" '
+            '|| { echo "removePackages: $p would not be removed:" '
+            "\"$(apk info -r \"$p\" 2>/dev/null | awk 'NR>1 && NF' | tr '\\n' ' ')\" >&2; "
+            "exit 1; }; done; " + f"apk del {names}"
         )
         run = (
             "RUN set -eu; "
