@@ -2,9 +2,11 @@
 
 ## Transform vocabulary
 
-Hardening steps are pluggable primitives: `injectCA`, `rewritePackageSources`, and `setTimezone`
-(e.g. `setTimezone: { zone: Europe/Paris }`). Adding a primitive is a single self-contained
-compiler in `knock/domain/transforms/steps.py`.
+Hardening steps are pluggable primitives: `injectCA`, `rewritePackageSources`, `setTimezone`
+(e.g. `setTimezone: { zone: Europe/Paris }`), `dropSetuid`, `setHealthcheck`, `setLabels`, and
+two that change what the image does, `setUser` and `removePackages` (see the
+[hardened runtime example](../reference/examples/hardened-runtime.md)). Adding a primitive is a
+single self-contained compiler in `knock/domain/transforms/steps.py`.
 
 ## Signed attestations (SLSA / in-toto)
 

@@ -28,7 +28,9 @@ See the [design](../../../openspec/changes/archive/2026-09-19-gate-between-plan-
 
 The plan lets an evaluator judge a **source** digest. For a policy that declares a `transform`,
 the bytes worth judging are the ones knock builds. Give `--apply-plan` a staging registry and it
-holds every rebuilt image there instead of placing it:
+holds there, instead of placing it, every image the plan orders remediated and every rebuild
+whose transform changes what the image does (`setUser`, `removePackages`, see the
+[hardened runtime example](hardened-runtime.md)):
 
 ```bash
 knock reconcile policies/ --plan-out plan.json
@@ -47,7 +49,11 @@ What the two commands guarantee:
 
 - a held image carries its stamp, its SBOM and its signed attestations in staging, and is **not
   signed as admitted**; its destination tag is left exactly as it was, and no alias moves onto it;
-- copies are placed directly: a copied image is byte-identical to the source the plan judged;
+- copies are placed directly: a copied image is byte-identical to the source the plan judged; so
+  is a rebuild that only hardens (`injectCA`, `dropSetuid`, ...), a placement invariant nobody
+  judges again;
+- a rebuild whose transform changes what the image does is **only** applied this way: without
+  `--stage-to`, `--apply-plan` refuses the whole plan before applying anything;
 - `promote` places only what the file still names, and trusts the file for nothing else. It checks
   that the policy declares the destination, that the staged repository is that destination under a
   registry of the roster, that the staged tag still resolves to the evaluated digest, and that the

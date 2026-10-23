@@ -1,0 +1,54 @@
+# Hardened runtime (rebuild path) — the hardening steps, and a rebuild that changes behavior.
+# Decision: docs/architecture/decisions/0059-hardening-steps.md
+#
+# Three steps harden the image without changing what it runs: `dropSetuid` clears the
+# setuid/setgid bits, `setHealthcheck` declares an exec-form HEALTHCHECK, `setLabels` declares
+# descriptive labels (never the five OCI keys knock stamps). One step changes what it does:
+# `setUser` makes the rebuilt image run as the named user instead of the user the source
+# declared. It is behavior-altering, so the import must declare a `probe`, a command that must
+# exit 0 inside the rebuilt image as that user, on every platform built, and its rebuilds only
+# go through the gate with staging:
+#
+#   knock reconcile docs/examples/hardened-runtime --plan-out plan.json
+#   # evaluate each {source}@{sourceDigest}, remove the refused entries
+#   knock reconcile docs/examples/hardened-runtime --apply-plan plan.json \
+#       --stage-to staging --staged-out staged.json
+#   # evaluate each {staged}@{stagedDigest}, remove the refused entries
+#   knock promote docs/examples/hardened-runtime --staged staged.json
+#
+# `--apply-plan` without `--stage-to` refuses the whole plan (exit 1, nothing applied) as long
+# as it holds a rebuild of this import. A failed probe fails that operation: the image stays
+# in staging, unstamped, unlisted and unsigned, and the next pass plans it again.
+#
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata:
+  name: redis-hardened-runtime
+spec:
+  artifactType: image
+  source:
+    registry: docker.io
+    repository: library/redis
+  imports:
+    - name: v7
+      owners:
+        - group:default/data-platform     # stamped as io.knock.owners
+      tags:
+        includeRegex: "^7\\.2\\."
+      transform:
+        - dropSetuid: {}
+        - setHealthcheck:
+            command: [redis-cli, ping]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+        - setLabels:
+            labels:
+              org.opencontainers.image.title: redis
+              org.opencontainers.image.licenses: BSD-3-Clause
+        - setUser: { user: "999:999" }     # the `redis` user of the official image; last step
+      probe:
+        command: [redis-server, --version]  # runs as 999:999 inside the rebuilt image
+      destinations:
+        - project: hardened-runtime
+          repository: redis

@@ -55,6 +55,14 @@ scripts — so any organisation's hardening becomes *configuration*:
 - **`injectCA`** — trust internal certificate authorities.
 - **`rewritePackageSources`** — point package managers at internal mirrors (deb822-aware).
 - **`setTimezone`** — pin the image timezone.
+- **`dropSetuid`** — clear the setuid and setgid bits on every file of the image.
+- **`setHealthcheck`** — declare an exec-form `HEALTHCHECK` (config only, no layer).
+- **`setLabels`** — declare descriptive config labels, never the OCI keys knock stamps.
+- **`setUser`** — run the rebuilt image as another user. **Behavior-altering**: the import
+  declares a `probe` that must exit 0 inside the rebuilt image, and the rebuild only reaches its
+  destination through staging and `promote`.
+- **`removePackages`** — purge exactly the named OS packages (apt, apk), after a simulated
+  removal proves nothing else goes with them. Behavior-altering, like `setUser`.
 - **`upgradePackages`** — a remediation, declared under `remediate:`, not `transform:`: upgrade
   the installed OS packages (apt, apk) from the internal mirror, only for an operation the
   reconcile plan orders remediated, with the epoch the order carries. The repair for a version

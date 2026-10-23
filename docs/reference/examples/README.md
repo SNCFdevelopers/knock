@@ -10,6 +10,7 @@ copy-path example end to end.
 - [Hardened rebuild](hardened.md) — rebuild path with org hardening: inject internal CA, rewrite package sources.
 - [Attested rebuild](attested.md) — rebuild path with signed in-toto attestations (SLSA + knock transform).
 - [Repair rebuild](repaired.md) — rebuild path that upgrades OS packages from the internal mirror, on an operator-chosen epoch.
+- [Hardened runtime](hardened-runtime.md) — rebuild path with the hardening steps (setuid bits, healthcheck, labels) and a rebuild that runs as another user, guarded by a probe and staging.
 - [Pending-deletion (soft delete)](pending-deletion.md) — mark dropped tags with a pending-deletion referrer instead of deleting.
 - [Retention](retention.md) — cap valid in-selection tags by keep-count and age.
 - [Admission gate (Kyverno)](admission.md) — consumer-side Kyverno gate: admit only images with a fresh knock-signed scan attestation.
