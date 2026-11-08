@@ -84,9 +84,40 @@ No new port, adapter or external system: the C4 model is unchanged. `BuildReques
     `Purging` line fails the build naming what requires it (`apk info -r`). So on Alpine a
     policy names the orphans it wants gone along with the package.
   - an image with neither `apt-get` nor `apk` fails naming the step.
-- Not verified here: the multi-platform probe under a real BuildKit (`buildctl` without
-  `--output` solving every platform), and the end-to-end run of `docs/examples/hardened-runtime`
-  against a staging registry; the fallback named by the design is `--output type=cacheonly`.
+- **Verified end to end** on 2026-11-08 with the runtime image built from this change, three
+  throwaway `registry:2` (source, destination, staging) and `moby/buildkit:v0.30.0-rootless`,
+  through `--plan-out`, `--apply-plan --stage-to staging`, then `regis analyze` (0.42.0) on
+  each staged digest:
+
+  | Import | Steps | Outcome |
+  |---|---|---|
+  | `nginx:1.25` | `dropSetuid`, `setUser 101:101`, probe `nginx -v` | staged; setuid/setgid files 11 → 0; user `101:101` |
+  | `redis:7.2.5`, amd64 + arm64 | `docs/examples/hardened-runtime` | staged index with both platforms; 0 setuid on each; user `999:999`; healthcheck and labels set |
+  | `debian:12-slim` | `removePackages [tzdata]`, probe `date` | staged; `tzdata` gone |
+  | `alpine:3.20` | `removePackages [alpine-keys]` | staged; `alpine-keys` gone |
+  | `nginx:1.25` | `removePackages [libcurl4]` | failed: `removing libcurl4 would also remove: curl` |
+  | `alpine:3.20` | `removePackages [libssl3]` | failed: `libssl3 would not be removed: apk-tools-… ssl_client-…` |
+  | `nginx:1.25` | as the first row, probe `sh -c "exit 3"` | failed, `ProbeFailedError`; no staged entry |
+
+  The plan marks the seven operations `staged`, and `--apply-plan` without `--stage-to` refuses
+  it whole (`UnstagedBehaviorChangeError`, exit 1, nothing in the destination).
+- **The design's second open question is settled:** `buildctl` without `--output` solves and
+  runs every platform. A probe that passes on arm64 only (`test "$(uname -m)" = aarch64`) on a
+  two-platform redis rebuild fails the operation on `[linux/amd64 2/2] RUN`, and nothing is
+  staged. The `--output type=cacheonly` fallback is not needed.
+- What the run taught:
+  - BuildKit pulls the source `FROM` itself. The `registry.insecure=true` knock derives from
+    `tls_verify: false` applies to its push only: a plain-HTTP source registry needs
+    `[registry."host"] http = true` in `buildkitd.toml`.
+  - regis's `no-root` (`user-blacklist`) passes an image that declares no user, which runs as
+    root: the `nginx:1.25` source passes it too. That rule does not tell a `setUser` rebuild
+    from its source; the staged config's `User` does.
+  - The `UnstagedBehaviorChangeError` message names the import and the step, not the policy:
+    seven policies whose imports are all called `main` read as `import 'main' (removePackages),
+    import 'main' (setUser)`.
+  - On an image with no `/etc/passwd` (scratch), `setUser` with a bare uid fails the probe
+    (`unable to find user 1001`): BuildKit resolves it by name. `uid:gid` works (seen on the
+    `uske` kind bench, SNCFdevelopers/uske#69).
 
 ## Runbooks
 
