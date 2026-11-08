@@ -65,6 +65,11 @@ class PlannedOperation(_CamelModel):
     # Informative: the destination tag this operation replaces carries a remediation, so an
     # orchestrator can renew the order instead of letting a rebuild undo the repair.
     remediated: bool = False
+    # Informative: applying this operation holds its image in staging for a verdict (its
+    # transform alters behavior), so an orchestrator provides staging or withholds it.
+    staged: bool = False
+    # The transform version knock annotates on the image it builds; absent on a copy.
+    transform_version: str | None = None
 
     def key(self) -> GateKey:
         return (self.policy, self.destination, self.tag, self.kind, self.source_digest)
@@ -134,6 +139,8 @@ class StagedEntry(_CamelModel):
     aliases: tuple[str, ...] = ()
     # The epoch of the remediation order this image was built under.
     epoch: str | None = None
+    # The transform version annotated on the staged image.
+    transform_version: str | None = None
 
 
 class StagedRebuilds(_CamelModel):

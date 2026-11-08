@@ -56,6 +56,23 @@
           "default": false,
           "title": "Remediated",
           "type": "boolean"
+        },
+        "staged": {
+          "default": false,
+          "title": "Staged",
+          "type": "boolean"
+        },
+        "transformVersion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transformversion"
         }
       },
       "required": [

@@ -1661,3 +1661,34 @@ def test_a_probe_on_a_non_altering_import_runs_and_the_image_is_placed_directly(
     assert build.image_ref == f"{RUNTIME_DEST}:7.2.5"
     assert probe.push is False
     assert builder.dockerfiles[1].startswith(f"FROM {RUNTIME_DEST}@sha256:pushed-direct\n")
+
+
+def test_the_plan_marks_what_will_be_staged_and_carries_the_transform_version() -> None:
+    # An orchestrator learns from the plan which operations need staging, and the version
+    # a refusal was judged under; it never re-derives either from the policy.
+    policy, registry = _runtime_policy(transform=ALTERING), _runtime_registry()
+    ops = {op.tag: op for op in _runtime_plan(policy, registry).operations}
+
+    assert ops["7.2.5"].staged is True and ops["7.2.5"].transform_version
+    assert ops["7.2.4"].staged is False and ops["7.2.4"].transform_version is None
+    dumped = ops["7.2.5"].model_dump(by_alias=True)
+    assert dumped["staged"] is True and dumped["transformVersion"] == ops["7.2.5"].transform_version
+
+
+def test_a_transform_that_does_not_alter_behavior_is_not_marked_staged() -> None:
+    ops = _plan(_repaired_registry())
+    assert {(op.staged, op.transform_version) for op in ops} == {(False, _repaired_version())}
+
+
+def test_a_staged_entry_carries_the_transform_version_annotated_on_its_image() -> None:
+    policy, registry = _runtime_policy(transform=ALTERING), _runtime_registry()
+    staging = Staging(config=RUNTIME_ROSTER["stage"])
+    gate = _runtime_plan(policy, registry)
+    _runtime_run(policy, registry, FakeImageBuilder(), gate=gate, staging=staging)
+
+    [entry] = staging.entries
+    [ann] = [a for ref, a in registry.annotated if RUNTIME_STAGED in ref]
+    assert entry.transform_version == ann["io.knock.transform.version"]
+    assert (
+        entry.transform_version == {op.tag: op for op in gate.operations}["7.2.5"].transform_version
+    )
