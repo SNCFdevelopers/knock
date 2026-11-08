@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/SNCFdevelopers/knock/compare/v0.17.0...v0.18.0) (2026-11-08)
+
+
+### Features
+
+* **domain:** hardening steps, and a probe for the ones that change behavior ([#335](https://github.com/SNCFdevelopers/knock/issues/335)) ([21443bc](https://github.com/SNCFdevelopers/knock/commit/21443bc980c9aa70e07b197797a02419e1bcac47))
+
 ## [0.17.0](https://github.com/SNCFdevelopers/knock/compare/v0.16.0...v0.17.0) (2026-10-22)
 
 
