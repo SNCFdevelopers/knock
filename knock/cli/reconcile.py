@@ -76,17 +76,19 @@ def reconcile(
         str | None,
         typer.Option(
             "--stage-to",
-            help="With --apply-plan: push every image the plan orders remediated to this "
-            "registry (a name from KNOCK_REGISTRIES) instead of its destination, for an external "
-            "evaluator to judge before `knock promote`. Copies and transform-only rebuilds are "
-            "placed as usual; without it, an ordered operation is withheld.",
+            help="With --apply-plan: push every image the plan orders remediated, and every "
+            "rebuild whose transform alters behavior (setUser, removePackages), to this registry "
+            "(a name from KNOCK_REGISTRIES) instead of its destination, for an external evaluator "
+            "to judge before `knock promote`. Copies and hardening-only rebuilds are placed as "
+            "usual; without it, an ordered operation is withheld and a plan holding a "
+            "behavior-altering rebuild is refused.",
         ),
     ] = None,
     staged_out: Annotated[
         Path | None,
         typer.Option(
             "--staged-out",
-            help="With --stage-to: write the remediated images held in staging to FILE "
+            help="With --stage-to: write the images held in staging to FILE "
             "(a StagedRebuilds), the input of `knock promote`.",
         ),
     ] = None,

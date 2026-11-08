@@ -164,3 +164,18 @@ def test_policy_validation_error_explicit_issues() -> None:
     exc = PolicyValidationError("m", issues=[(("spec", 0), "bad")])
     assert exc.issues == [(("spec", 0), "bad")]
     assert str(exc) == "m"
+
+
+def test_probe_failed_error_is_domain_exit_1() -> None:
+    from knock.errors import ProbeFailedError
+
+    err = ProbeFailedError("probe failed", import_name="v7", variant="default", digest="sha256:x")
+    assert isinstance(err, DomainError) and exit_code_for(err) == 1
+    assert (err.import_name, err.variant, err.digest) == ("v7", "default", "sha256:x")
+
+
+def test_unstaged_behavior_change_error_is_domain_exit_1() -> None:
+    from knock.errors import UnstagedBehaviorChangeError
+
+    assert issubclass(UnstagedBehaviorChangeError, DomainError)
+    assert exit_code_for(UnstagedBehaviorChangeError("x")) == 1

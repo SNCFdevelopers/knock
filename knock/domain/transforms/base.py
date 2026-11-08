@@ -63,6 +63,10 @@ class TransformStepCompiler[P: BaseModel](ABC):
     # What a policy may declare, when it differs from what rendering needs (a parameter the
     # plan supplies, such as `upgradePackages`' epoch). `None` ⇒ `params_model`.
     policy_params_model: ClassVar[type[BaseModel] | None] = None
+    # Whether the step changes what the image DOES (its user, its packages), as opposed to
+    # how it is configured or hardened. A fixed property of the step, never a policy knob:
+    # the rebuild probe and the staging requirement key on it.
+    alters_behavior: ClassVar[bool] = False
 
     @classmethod
     def policy_model(cls) -> type[BaseModel]:

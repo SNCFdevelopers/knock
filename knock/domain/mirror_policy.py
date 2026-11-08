@@ -11,7 +11,15 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 
 import yaml
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 from knock.domain.deletion_mode import DeletionMode
@@ -182,8 +190,11 @@ class TransformStep(_CamelModel):
     """
 
     name: str = Field(
-        description="Step name: `injectCA` / `rewritePackageSources` / `setTimezone` under "
-        "`transform`; `upgradePackages` / `rewritePackageSources` under `remediate`.",
+        description="Step name: `injectCA` / `rewritePackageSources` / `setTimezone` / "
+        "`dropSetuid` / `setHealthcheck` / `setLabels` / `setUser` / `removePackages` under "
+        "`transform`; `upgradePackages` / `rewritePackageSources` under `remediate`. `setUser` "
+        "and `removePackages` alter what the image does: an import that lists one declares a "
+        "`probe`, and its rebuilds go through staging.",
     )
     params: dict[str, Any] = Field(
         default_factory=dict, description="Step parameters (shape depends on the step)."
@@ -267,6 +278,32 @@ _REMEDIATE_DOC = (
 )
 
 
+class Probe(_CamelModel):
+    """A command that must exit 0 inside a rebuilt image before knock keeps it."""
+
+    command: list[str] = Field(
+        min_length=1,
+        description="Exec-form command (no shell) run inside the rebuilt image, by digest, as "
+        "the user its config declares, on every platform built. Exit 0 ⇒ the operation goes on "
+        "to stamping, SBOM and attestation; anything else fails it, and nothing is listed, "
+        "tagged or signed.",
+    )
+
+    @field_validator("command")
+    @classmethod
+    def _no_newline(cls, command: list[str]) -> list[str]:
+        if any("\n" in c for c in command):
+            raise ValueError("a probe command element must not contain a newline")
+        return command
+
+
+_PROBE_DOC = (
+    "Run guard for a rebuild: required when the effective transform lists a behavior-altering "
+    "step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not "
+    "part of the transform version: changing it alone plans no rebuild."
+)
+
+
 class Defaults(_CamelModel):
     destinations: list[Destination] | None = Field(
         default=None, description="Default destinations for every import."
@@ -293,6 +330,9 @@ class Defaults(_CamelModel):
         default=None,
         description="Default vendor for every import, stamped as "
         "`org.opencontainers.image.vendor` (the rebuilding organization).",
+    )
+    probe: Probe | None = Field(
+        default=None, description="Default probe for every import. " + _PROBE_DOC
     )
 
 
@@ -326,6 +366,9 @@ class ImportProfile(_CamelModel):
     vendor: str | None = Field(
         default=None,
         description="Vendor (overrides defaults), stamped as `org.opencontainers.image.vendor`.",
+    )
+    probe: Probe | None = Field(
+        default=None, description="Probe (overrides defaults). " + _PROBE_DOC
     )
 
 
@@ -398,6 +441,37 @@ class Spec(_CamelModel):
                         f"artifactType '{kind}' must not declare {field} steps "
                         f"(import '{imp.name}')"
                     )
+        return self
+
+    @model_validator(mode="after")
+    def _altering_steps_have_a_probe(self) -> Self:
+        """An import whose effective transform alters behavior declares an effective probe.
+
+        Resolved like the merge does (import over defaults, variant over import), on the
+        step names only: a name outside the vocabulary is a plan-time finding with a
+        location (`knock lint`), not a parse error here.
+        """
+        # Lazy, as `mirror_policy_json_schema` does: the registry imports this module.
+        from knock.domain.transforms.registry import DEFAULT_REGISTRY
+
+        altering = {n for n in DEFAULT_REGISTRY.names() if DEFAULT_REGISTRY.get(n).alters_behavior}
+        d = self.defaults
+        for imp in self.imports:
+            probe = imp.probe if imp.probe is not None else (d.probe if d else None)
+            if probe is not None:
+                continue
+            effective = imp.transform if imp.transform is not None else (d.transform if d else [])
+            lists = [effective or []] + [
+                v.transform for v in imp.variants or [] if v.transform is not None
+            ]
+            for steps in lists:
+                for step in steps:
+                    if step.name in altering:
+                        raise PolicyValidationError(
+                            f"import '{imp.name}' lists the behavior-altering step "
+                            f"'{step.name}' and has no probe: declare `probe: {{command: "
+                            "[...]}` on the import or in the defaults"
+                        )
         return self
 
     @model_validator(mode="after")

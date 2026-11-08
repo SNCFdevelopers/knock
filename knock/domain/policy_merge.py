@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from knock.domain.mirror_policy import (
     Archive,
     Destination,
+    Probe,
     Spec,
     TagSelection,
     TransformStep,
@@ -32,6 +33,7 @@ class ResolvedImport:
     variants: list[Variant] | None
     owners: list[str] | None
     vendor: str | None
+    probe: Probe | None = None
 
 
 def _merge_tags(default: TagSelection, override: TagSelection) -> TagSelection:
@@ -77,6 +79,7 @@ def resolve_imports(spec: Spec) -> list[ResolvedImport]:
         platforms = imp.platforms if imp.platforms is not None else (d.platforms if d else None)
         owners = imp.owners if imp.owners is not None else (d.owners if d else None)
         vendor = imp.vendor if imp.vendor is not None else (d.vendor if d else None)
+        probe = imp.probe if imp.probe is not None else (d.probe if d else None)
         resolved.append(
             ResolvedImport(
                 name=imp.name,
@@ -89,6 +92,7 @@ def resolve_imports(spec: Spec) -> list[ResolvedImport]:
                 variants=imp.variants,
                 owners=owners,
                 vendor=vendor,
+                probe=probe,
             )
         )
     return resolved

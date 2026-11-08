@@ -1481,3 +1481,214 @@ def test_an_admitted_git_policy_without_a_signer_fails_the_run(tmp_path: Path) -
         _run([ADMIT_GIT_POLICY], registry=fake, source=source, work_dir=tmp_path, attestor=None)
     assert source.fetched == []
     assert fake.artifacts == []
+
+
+# --- behavior-altering rebuilds: the probe and the staging requirement (hardening-steps) ---
+
+RUNTIME_SRC = "docker.io/library/redis"
+RUNTIME_DEST = "reg.local/runtime/redis"
+RUNTIME_PLAIN = "reg.local/runtime/redis-plain"
+RUNTIME_STAGED = "stage.local/runtime/redis"
+RUNTIME_ROSTER = {
+    "local": RegistryConfig(host="reg.local"),
+    "stage": RegistryConfig(host="stage.local"),
+}
+
+
+def _runtime_policy(*, transform: str, platforms: str = "") -> MirrorPolicy:
+    return parse_mirror_policy(f"""
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata: {{ name: redis-runtime }}
+spec:
+  artifactType: image
+  source: {{ registry: docker.io, repository: library/redis }}
+  imports:
+    - name: nonroot
+      tags: {{ includeRegex: "^7\\\\.2\\\\.5$" }}
+      {platforms}
+      transform:
+        {transform}
+      probe: {{ command: ["redis-server", "--version"] }}
+      destinations: [{{ registry: local, project: runtime, repository: redis }}]
+    - name: plain
+      tags: {{ includeRegex: "^7\\\\.2\\\\.4$" }}
+      destinations: [{{ registry: local, project: runtime, repository: redis-plain }}]
+""")
+
+
+ALTERING = '- dropSetuid: {}\n        - setUser: { user: "999" }'
+
+
+def _runtime_registry(platforms: tuple[str, ...] = ("linux/amd64",)) -> FakeRegistryPort:
+    infos = {
+        f"{RUNTIME_SRC}:{t}": ImageInfo(
+            digest=f"sha256:src-{t}", created=HARDENED_NOW, annotations={}, platforms=platforms
+        )
+        for t in ("7.2.4", "7.2.5")
+    }
+    # what the probe inspects: the tag the build just pushed, in staging or in the destination
+    infos[f"{RUNTIME_STAGED}:7.2.5"] = ImageInfo(
+        digest="sha256:pushed", created=None, annotations={}
+    )
+    infos[f"{RUNTIME_DEST}:7.2.5"] = ImageInfo(
+        digest="sha256:pushed-direct", created=None, annotations={}
+    )
+    return FakeRegistryPort(
+        tags={RUNTIME_SRC: ["7.2.4", "7.2.5"], RUNTIME_DEST: [], RUNTIME_PLAIN: []}, infos=infos
+    )
+
+
+def _runtime_run(
+    policy: MirrorPolicy, registry: FakeRegistryPort, builder: FakeImageBuilder, **over: object
+) -> RunReport:
+    kwargs: dict[str, object] = dict(
+        registry=registry,
+        builder=builder,
+        source=FakeSourcePort(),
+        archiver=LocalArchiver(),
+        roster=RUNTIME_ROSTER,
+        ca_certs={},
+        package_mirrors={},
+        build_platform="linux/amd64",
+        now=HARDENED_NOW,
+        label_prefix="io.knock",
+        dry_run_tags=False,
+        dry_run_deletions=False,
+        reporter=FakeReporter(),
+    )
+    kwargs.update(over)
+    return reconcile_policies([policy], **kwargs)  # type: ignore[arg-type]
+
+
+def _runtime_plan(policy: MirrorPolicy, registry: FakeRegistryPort) -> Gate:
+    recording = Gate()
+    _runtime_run(
+        policy,
+        registry,
+        FakeImageBuilder(),
+        gate=recording,
+        dry_run_tags=True,
+        dry_run_deletions=True,
+    )
+    return Gate.from_plan(ReconcilePlan(operations=recording.planned))
+
+
+def _ops(report: RunReport):  # type: ignore[no-untyped-def]
+    return [op for t in report.policies[0].targets for v in t.variants for op in v.operations]
+
+
+def test_an_altering_build_is_refused_without_staging_before_anything_is_applied() -> None:
+    from knock.errors import UnstagedBehaviorChangeError
+
+    policy, registry, builder = (
+        _runtime_policy(transform=ALTERING),
+        _runtime_registry(),
+        FakeImageBuilder(),
+    )
+    gate = _runtime_plan(policy, registry)
+    assert len(gate.operations) == 2  # the altering rebuild and the plain copy
+
+    with pytest.raises(UnstagedBehaviorChangeError) as e:
+        _runtime_run(policy, registry, builder, gate=gate)
+    assert "nonroot" in str(e.value) and "setUser" in str(e.value)
+    assert builder.requests == [] and registry.copied == [] and registry.annotated == []
+
+
+def test_a_passing_probe_stages_the_altering_rebuild_and_places_the_copy() -> None:
+    policy, registry, builder = (
+        _runtime_policy(transform=ALTERING),
+        _runtime_registry(),
+        FakeImageBuilder(),
+    )
+    staging = Staging(config=RUNTIME_ROSTER["stage"])
+    report = _runtime_run(
+        policy, registry, builder, gate=_runtime_plan(policy, registry), staging=staging
+    )
+
+    assert report.totals.staged == 1 and report.totals.imported == 1 and report.totals.failed == 0
+    build, probe = builder.requests
+    assert build.image_ref == f"{RUNTIME_STAGED}:7.2.5" and build.push is True
+    assert builder.dockerfiles[0].endswith("USER 999\n")
+    assert probe.push is False and probe.platforms == build.platforms == ("linux/amd64",)
+    assert builder.dockerfiles[1] == (
+        f'FROM {RUNTIME_STAGED}@sha256:pushed\nRUN ["redis-server", "--version"]\n'
+    )
+    [entry] = staging.entries
+    assert (entry.import_name, entry.tag, entry.epoch) == ("nonroot", "7.2.5", None)
+    assert entry.staged == RUNTIME_STAGED
+    assert registry.copied == [(f"{RUNTIME_SRC}@sha256:src-7.2.4", f"{RUNTIME_PLAIN}:7.2.4")]
+
+
+def test_a_failing_probe_fails_the_operation_stamps_nothing_and_fails_the_run() -> None:
+    from knock.use_cases.report import report_exit_code
+
+    policy, registry = _runtime_policy(transform=ALTERING), _runtime_registry()
+    builder = FakeImageBuilder(fail_probe=True)
+    staging = Staging(config=RUNTIME_ROSTER["stage"])
+    report = _runtime_run(
+        policy, registry, builder, gate=_runtime_plan(policy, registry), staging=staging
+    )
+
+    assert report.totals.failed == 1 and report.totals.imported == 1 and report.totals.staged == 0
+    assert staging.entries == []
+    assert not any(RUNTIME_STAGED in ref for ref, _ann in registry.annotated)
+    [failed] = [op for op in _ops(report) if op.error is not None]
+    assert failed.error is not None
+    assert failed.error.type == "ProbeFailedError" and failed.error.exit_code == 1
+    assert "nonroot" in failed.error.message and "sha256:pushed" in failed.error.message
+    assert report_exit_code(report) == 1
+
+
+def test_the_probe_runs_on_every_platform_the_rebuild_built() -> None:
+    both = ("linux/amd64", "linux/arm64")
+    policy = _runtime_policy(transform=ALTERING, platforms="platforms: [linux/amd64, linux/arm64]")
+    registry, builder = _runtime_registry(platforms=both), FakeImageBuilder()
+    staging = Staging(config=RUNTIME_ROSTER["stage"])
+    _runtime_run(policy, registry, builder, gate=_runtime_plan(policy, registry), staging=staging)
+
+    build, probe = builder.requests
+    assert build.platforms == probe.platforms == both
+
+
+def test_a_probe_on_a_non_altering_import_runs_and_the_image_is_placed_directly() -> None:
+    policy = _runtime_policy(transform="- dropSetuid: {}")
+    registry, builder = _runtime_registry(), FakeImageBuilder()
+    report = _runtime_run(policy, registry, builder)  # ungated, unstaged: nothing refuses it
+
+    assert report.totals.imported == 2 and report.totals.failed == 0
+    build, probe = builder.requests
+    assert build.image_ref == f"{RUNTIME_DEST}:7.2.5"
+    assert probe.push is False
+    assert builder.dockerfiles[1].startswith(f"FROM {RUNTIME_DEST}@sha256:pushed-direct\n")
+
+
+def test_the_plan_marks_what_will_be_staged_and_carries_the_transform_version() -> None:
+    # An orchestrator learns from the plan which operations need staging, and the version
+    # a refusal was judged under; it never re-derives either from the policy.
+    policy, registry = _runtime_policy(transform=ALTERING), _runtime_registry()
+    ops = {op.tag: op for op in _runtime_plan(policy, registry).operations}
+
+    assert ops["7.2.5"].staged is True and ops["7.2.5"].transform_version
+    assert ops["7.2.4"].staged is False and ops["7.2.4"].transform_version is None
+    dumped = ops["7.2.5"].model_dump(by_alias=True)
+    assert dumped["staged"] is True and dumped["transformVersion"] == ops["7.2.5"].transform_version
+
+
+def test_a_transform_that_does_not_alter_behavior_is_not_marked_staged() -> None:
+    ops = _plan(_repaired_registry())
+    assert {(op.staged, op.transform_version) for op in ops} == {(False, _repaired_version())}
+
+
+def test_a_staged_entry_carries_the_transform_version_annotated_on_its_image() -> None:
+    policy, registry = _runtime_policy(transform=ALTERING), _runtime_registry()
+    staging = Staging(config=RUNTIME_ROSTER["stage"])
+    gate = _runtime_plan(policy, registry)
+    _runtime_run(policy, registry, FakeImageBuilder(), gate=gate, staging=staging)
+
+    [entry] = staging.entries
+    [ann] = [a for ref, a in registry.annotated if RUNTIME_STAGED in ref]
+    assert entry.transform_version == ann["io.knock.transform.version"]
+    assert (
+        entry.transform_version == {op.tag: op for op in gate.operations}["7.2.5"].transform_version
+    )

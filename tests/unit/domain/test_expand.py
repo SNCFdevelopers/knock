@@ -92,3 +92,11 @@ def test_expand_carries_vendor() -> None:
     )[0]
     expanded = expand_import(resolved, ["1.0.0"])
     assert expanded.vendor == "ACME Platform"
+
+
+def test_expand_carries_the_probe() -> None:
+    resolved = _resolved(
+        {"name": "v7", "tags": {"includeRegex": "^7\\."}, "probe": {"command": ["id", "-u"]}}
+    )
+    expanded = expand_import(resolved, SOURCE)
+    assert expanded.probe is not None and expanded.probe.command == ["id", "-u"]

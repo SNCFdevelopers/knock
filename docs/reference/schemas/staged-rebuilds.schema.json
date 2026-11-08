@@ -72,6 +72,18 @@
           ],
           "default": null,
           "title": "Epoch"
+        },
+        "transformVersion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transformversion"
         }
       },
       "required": [

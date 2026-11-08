@@ -163,6 +163,18 @@
           "default": null,
           "description": "Default vendor for every import, stamped as `org.opencontainers.image.vendor` (the rebuilding organization).",
           "title": "Vendor"
+        },
+        "probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Probe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default probe for every import. Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild."
         }
       },
       "title": "Defaults",
@@ -377,6 +389,18 @@
           "default": null,
           "description": "Vendor (overrides defaults), stamped as `org.opencontainers.image.vendor`.",
           "title": "Vendor"
+        },
+        "probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Probe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Probe (overrides defaults). Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild."
         }
       },
       "required": [
@@ -407,6 +431,26 @@
         "name"
       ],
       "title": "Metadata",
+      "type": "object"
+    },
+    "Probe": {
+      "additionalProperties": false,
+      "description": "A command that must exit 0 inside a rebuilt image before knock keeps it.",
+      "properties": {
+        "command": {
+          "description": "Exec-form command (no shell) run inside the rebuilt image, by digest, as the user its config declares, on every platform built. Exit 0 \u21d2 the operation goes on to stamping, SBOM and attestation; anything else fails it, and nothing is listed, tagged or signed.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Command",
+          "type": "array"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "title": "Probe",
       "type": "object"
     },
     "RegistrySource": {
@@ -647,6 +691,164 @@
           },
           "required": [
             "upgradePackages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dropSetuid": {
+              "additionalProperties": false,
+              "properties": {},
+              "title": "_DropSetuidParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "dropSetuid"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setHealthcheck": {
+              "additionalProperties": false,
+              "properties": {
+                "command": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "title": "Command",
+                  "type": "array"
+                },
+                "interval": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9]+(ms|s|m|h)$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Interval"
+                },
+                "timeout": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9]+(ms|s|m|h)$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Timeout"
+                },
+                "retries": {
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Retries"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "title": "_SetHealthcheckParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setHealthcheck"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setLabels": {
+              "additionalProperties": false,
+              "properties": {
+                "labels": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "minProperties": 1,
+                  "title": "Labels",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "labels"
+              ],
+              "title": "_SetLabelsParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setLabels"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setUser": {
+              "additionalProperties": false,
+              "properties": {
+                "user": {
+                  "title": "User",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user"
+              ],
+              "title": "_SetUserParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setUser"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "removePackages": {
+              "additionalProperties": false,
+              "properties": {
+                "packages": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "title": "Packages",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "packages"
+              ],
+              "title": "_RemovePackagesParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "removePackages"
           ]
         }
       ]

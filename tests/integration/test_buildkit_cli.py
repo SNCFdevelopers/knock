@@ -154,3 +154,25 @@ def test_build_omits_registry_insecure_by_default(
         BuildRequest(dockerfile_path=df, context_dir=tmp_path, image_ref="reg/x:1")
     )
     assert "registry.insecure" not in log.read_text()
+
+
+def test_build_without_push_exports_nothing_and_keeps_the_platforms(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The rebuild probe: build FROM the pushed digest, run the command, discard the result.
+    log = tmp_path / "buildctl.log"
+    monkeypatch.setenv("FAKE_BUILDCTL_LOG", str(log))
+    df = tmp_path / "Dockerfile"
+    df.write_text("FROM scratch\n")
+    BuildkitAdapter().build_and_push(
+        BuildRequest(
+            dockerfile_path=df,
+            context_dir=tmp_path,
+            image_ref="reg/x:1",
+            platforms=("linux/amd64", "linux/arm64"),
+            push=False,
+        )
+    )
+    args = log.read_text()
+    assert "--output" not in args
+    assert "--opt=platform=linux/amd64,linux/arm64" in args

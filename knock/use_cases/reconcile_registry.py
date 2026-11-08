@@ -36,6 +36,7 @@ from knock.domain.gate import (
     PlannedOperation,
     RemediationOrder,
     StagedEntry,
+    behavior_altering_builds,
     staged_repository,
     stages,
 )
@@ -56,9 +57,22 @@ from knock.domain.sbom import build_sbom_annotations, build_sbom_statement, miss
 from knock.domain.scan.refs import is_referrers_fallback_tag
 from knock.domain.stamp import build_stamp_annotations
 from knock.domain.transforms.base import ResolvedResource, ResolvedStep, ResourceRef
-from knock.domain.transforms.registry import step_resource_refs
-from knock.domain.transforms.render import render, transform_version, validate_transform_steps
-from knock.errors import ConfigError, InternalError, PlatformUnavailableError, exit_code_for
+from knock.domain.transforms.registry import DEFAULT_REGISTRY, step_resource_refs
+from knock.domain.transforms.render import (
+    render,
+    render_probe,
+    transform_version,
+    validate_transform_steps,
+)
+from knock.errors import (
+    BuildkitError,
+    ConfigError,
+    InternalError,
+    PlatformUnavailableError,
+    ProbeFailedError,
+    UnstagedBehaviorChangeError,
+    exit_code_for,
+)
 from knock.ports.attestor import AttestorPort
 from knock.ports.image_builder import BuildRequest, ImageBuilderPort
 from knock.ports.registry import ImageInfo, Referrer, RegistryPort
@@ -234,6 +248,52 @@ def _build_variant(
                 tls_verify=tls_verify,
             )
         )
+
+
+def _probe_variant(
+    *,
+    builder: ImageBuilderPort,
+    image_ref: str,
+    command: list[str],
+    platforms: tuple[str, ...],
+    work_dir: Path | None,
+    import_name: str,
+    variant: str,
+) -> None:
+    """Run the policy's probe inside the pushed image: a build that exports nothing.
+
+    A non-zero command fails the solve, which the adapter raises as `BuildkitError`; here
+    it becomes `ProbeFailedError`, so the operation fails before anything names the image.
+    """
+    if work_dir is not None:
+        work_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="knock-probe-", dir=work_dir) as tmp:
+        ctx = Path(tmp)
+        df_path = ctx / "Dockerfile"
+        df_path.write_text(render_probe(image_ref, command))
+        try:
+            builder.build_and_push(
+                BuildRequest(
+                    dockerfile_path=df_path,
+                    context_dir=ctx,
+                    image_ref=image_ref,
+                    platforms=platforms,
+                    push=False,
+                )
+            )
+        except BuildkitError as exc:
+            digest = image_ref.rsplit("@", 1)[-1]
+            raise ProbeFailedError(
+                f"probe failed for import '{import_name}' variant '{variant}' on {image_ref}: "
+                f"{exc}",
+                import_name=import_name,
+                variant=variant,
+                digest=digest,
+            ) from exc
+
+
+def _alters_behavior(vplan: VariantPlan) -> bool:
+    return any(DEFAULT_REGISTRY.get(s.name).alters_behavior for s in vplan.transform)
 
 
 @dataclass(frozen=True)
@@ -591,7 +651,9 @@ def _apply_plan(
     orders: dict[tuple[str, str], RemediationOrder] = {}
 
     def _held(w: _ImportWork) -> bool:
-        return staging is not None and stages(remediated=(w.variant, w.out_tag) in orders)
+        return staging is not None and stages(
+            remediated=(w.variant, w.out_tag) in orders, alters_behavior=_alters_behavior(w.vplan)
+        )
 
     def _plan_kind(w: _ImportWork) -> PlanKind:
         if w.kind == "imported":
@@ -636,6 +698,23 @@ def _apply_plan(
                         provenance=attestor is not None,
                         tls_verify=cfg.tls_verify,
                     )
+                    if plan.expanded.probe is not None:
+                        # The run guard: the pushed digest must run the probe, as its final
+                        # user, on every platform built, before anything names it. The
+                        # stamp below re-digests the manifest (annotations only): same
+                        # layers, same config.
+                        pushed = registry.inspect(dest_ref).digest
+                        _probe_variant(
+                            builder=builder,
+                            image_ref=f"{repo}@{pushed}",
+                            command=plan.expanded.probe.command,
+                            platforms=variant_platforms.get(
+                                w.vplan.name, tuple(plan.expanded.platforms or [build_platform])
+                            ),
+                            work_dir=work_dir,
+                            import_name=plan.expanded.name,
+                            variant=w.variant,
+                        )
                     # buildkit's output digest is not known until the tag is resolved, so
                     # the rebuild path stamps in place.
                     stamp_ref, publish_as = dest_ref, None
@@ -716,6 +795,7 @@ def _apply_plan(
                             staged_digest=out_digest,
                             aliases=tuple(sorted(aliases_onto[(w.variant, w.out_tag)])),
                             epoch=order.epoch if order is not None else None,
+                            transform_version=transform_versions.get(w.vplan.name),
                         )
                     )
             op = Operation(
@@ -965,6 +1045,10 @@ def _apply_plan(
                 source_digest=source[w.src_tag].digest,
                 transformed=bool(w.vplan.transform),
                 remediated=w.out_tag in remediated_tags,
+                staged=_alters_behavior(w.vplan),
+                transform_version=transform_versions.get(w.vplan.name)
+                if w.vplan.transform
+                else None,
             )
             withheld_reason: str | None = None
             if gate.admits(planned):
@@ -1263,6 +1347,24 @@ class RegistryPlanner:
             # A driver that applies a batch it never planned would report a clean
             # empty run — silently placing nothing. Loud instead.
             raise InternalError("RegistryPlanner.apply called before plan")
+        if self.gate is not None and self.gate.approved is not None and self.staging is None:
+            # Before the first operation: a rebuilt image whose behavior changed is only ever
+            # placed through staging and promote. Refusing part of a plan would leave the
+            # operator to work out what ran, so the whole plan is refused, once.
+            offending = behavior_altering_builds(
+                self.gate.operations,
+                [
+                    (policy.metadata.name, plan.dest_repo, plan.expanded)
+                    for policy, plans in self._plans
+                    for plan in plans
+                ],
+            )
+            if offending:
+                named = ", ".join(f"import '{imp}' ({step})" for imp, step in offending)
+                raise UnstagedBehaviorChangeError(
+                    f"the plan holds a rebuild whose transform alters behavior: {named}; "
+                    "apply it with --stage-to so an evaluator judges the rebuilt image first"
+                )
         policy_reports: list[PolicyReport] = []
         for policy, policy_plans in self._plans:
             source_ref = _source_repo(policy)

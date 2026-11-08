@@ -161,3 +161,100 @@ def test_upgrade_packages_fails_loudly_without_a_package_manager() -> None:
 def test_upgrade_packages_never_emits_a_syntax_directive() -> None:
     # A `# syntax=` line would make buildkitd pull the frontend image from a public registry.
     assert "syntax=" not in _upgrade_run()
+
+
+# --- hardening steps (hardening-steps change) ---
+
+
+def test_drop_setuid_clears_the_bits_without_crossing_mounts() -> None:
+    from knock.domain.transforms.steps import DropSetuid
+
+    frag = DropSetuid().fragment(DropSetuid.params_model(), ())
+    assert frag == Fragment(
+        instructions=("RUN find / -xdev -type f -perm /6000 -exec chmod ug-s {} +",)
+    )
+    assert DropSetuid().resource_refs(DropSetuid.params_model()) == ()
+
+
+def test_set_healthcheck_minimal_is_exec_form_json() -> None:
+    from knock.domain.transforms.steps import SetHealthcheck
+
+    p = SetHealthcheck.params_model(command=["redis-cli", "ping"])
+    frag = SetHealthcheck().fragment(p, ())
+    assert frag == Fragment(instructions=('HEALTHCHECK CMD ["redis-cli", "ping"]',))
+
+
+def test_set_healthcheck_full_params_in_a_fixed_order() -> None:
+    from knock.domain.transforms.steps import SetHealthcheck
+
+    p = SetHealthcheck.params_model(
+        command=["sh", "-c", 'curl -f "http://localhost/"'], interval="30s", timeout="5s", retries=3
+    )
+    (line,) = SetHealthcheck().fragment(p, ()).instructions
+    assert line == (
+        "HEALTHCHECK --interval=30s --timeout=5s --retries=3 "
+        'CMD ["sh", "-c", "curl -f \\"http://localhost/\\""]'
+    )
+
+
+def test_set_labels_is_one_label_with_sorted_json_encoded_pairs() -> None:
+    from knock.domain.transforms.steps import SetLabels
+
+    p = SetLabels.params_model(
+        labels={
+            "org.opencontainers.image.title": "redis",
+            "org.opencontainers.image.description": 'in-memory "store"',
+        }
+    )
+    (line,) = SetLabels().fragment(p, ()).instructions
+    assert line == (
+        'LABEL "org.opencontainers.image.description"="in-memory \\"store\\"" '
+        '"org.opencontainers.image.title"="redis"'
+    )
+
+
+# --- behavior-altering steps (hardening-steps change) ---
+
+
+def test_set_user_is_behavior_altering_and_renders_one_user_line() -> None:
+    from knock.domain.transforms.steps import SetUser
+
+    assert SetUser.alters_behavior is True
+    p = SetUser.params_model(user="65532:65532")
+    assert SetUser().fragment(p, ()) == Fragment(instructions=("USER 65532:65532",))
+
+
+_REMOVE_RUN = (
+    "RUN set -eu; "
+    "if command -v apt-get >/dev/null 2>&1; then "
+    "for p in curl wget; do "
+    "dpkg-query -W -f='${Status}' \"$p\" 2>/dev/null | grep -qx 'install ok installed' "
+    '|| { echo "removePackages: $p is not installed" >&2; exit 1; }; done; '
+    "extra=$(apt-get -s purge curl wget | awk '/^(Purg|Remv) /{print $2}' "
+    "| grep -vx -e curl -e wget || true); "
+    'if [ -n "$extra" ]; then echo "removePackages: removing curl wget would also remove:" '
+    '"$extra" >&2; exit 1; fi; '
+    "DEBIAN_FRONTEND=noninteractive apt-get -y purge curl wget; "
+    "elif command -v apk >/dev/null 2>&1; then "
+    "for p in curl wget; do "
+    'apk info -e "$p" >/dev/null 2>&1 '
+    '|| { echo "removePackages: $p is not installed" >&2; exit 1; }; done; '
+    "purged=$(apk del -s curl wget 2>/dev/null | awk '/Purging /{print $3}'); "
+    "extra=$(echo \"$purged\" | grep -vx -e curl -e wget -e '' || true); "
+    'if [ -n "$extra" ]; then echo "removePackages: removing curl wget would also remove:" '
+    '"$extra" >&2; exit 1; fi; '
+    "for p in curl wget; do "
+    'echo "$purged" | grep -qx "$p" '
+    '|| { echo "removePackages: $p would not be removed:" '
+    "\"$(apk info -r \"$p\" 2>/dev/null | awk 'NR>1 && NF' | tr '\\n' ' ')\" >&2; exit 1; }; done; "
+    "apk del curl wget; "
+    'else echo "removePackages: no apt-get or apk in image" >&2; exit 1; fi'
+)
+
+
+def test_remove_packages_is_behavior_altering_and_one_guarded_run() -> None:
+    from knock.domain.transforms.steps import RemovePackages
+
+    assert RemovePackages.alters_behavior is True
+    p = RemovePackages.params_model(packages=["curl", "wget"])
+    assert RemovePackages().fragment(p, ()) == Fragment(instructions=(_REMOVE_RUN,))

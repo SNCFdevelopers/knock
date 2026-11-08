@@ -48,6 +48,32 @@
                 - [4.5.1.2.1.1.3.1.1. Property `zone`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i2_setTimezone_zone)
             - [4.5.1.2.1.1.4. Property `item 3`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i3)
               - [4.5.1.2.1.1.4.1. Property `upgradePackages`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i3_upgradePackages)
+            - [4.5.1.2.1.1.5. Property `item 4`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i4)
+              - [4.5.1.2.1.1.5.1. Property `dropSetuid`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i4_dropSetuid)
+            - [4.5.1.2.1.1.6. Property `item 5`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5)
+              - [4.5.1.2.1.1.6.1. Property `setHealthcheck`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck)
+                - [4.5.1.2.1.1.6.1.1. Property `command`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_command)
+                  - [4.5.1.2.1.1.6.1.1.1. command items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_command_items)
+                - [4.5.1.2.1.1.6.1.2. Property `interval`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval)
+                  - [4.5.1.2.1.1.6.1.2.1. Property `item 0`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval_anyOf_i0)
+                  - [4.5.1.2.1.1.6.1.2.2. Property `item 1`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval_anyOf_i1)
+                - [4.5.1.2.1.1.6.1.3. Property `timeout`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout)
+                  - [4.5.1.2.1.1.6.1.3.1. Property `item 0`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout_anyOf_i0)
+                  - [4.5.1.2.1.1.6.1.3.2. Property `item 1`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout_anyOf_i1)
+                - [4.5.1.2.1.1.6.1.4. Property `retries`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries)
+                  - [4.5.1.2.1.1.6.1.4.1. Property `item 0`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries_anyOf_i0)
+                  - [4.5.1.2.1.1.6.1.4.2. Property `item 1`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries_anyOf_i1)
+            - [4.5.1.2.1.1.7. Property `item 6`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6)
+              - [4.5.1.2.1.1.7.1. Property `setLabels`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels)
+                - [4.5.1.2.1.1.7.1.1. Property `labels`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels)
+                  - [4.5.1.2.1.1.7.1.1.1. Property `additionalProperties`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels_additionalProperties)
+            - [4.5.1.2.1.1.8. Property `item 7`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7)
+              - [4.5.1.2.1.1.8.1. Property `setUser`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7_setUser)
+                - [4.5.1.2.1.1.8.1.1. Property `user`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7_setUser_user)
+            - [4.5.1.2.1.1.9. Property `item 8`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8)
+              - [4.5.1.2.1.1.9.1. Property `removePackages`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages)
+                - [4.5.1.2.1.1.9.1.1. Property `packages`](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages_packages)
+                  - [4.5.1.2.1.1.9.1.1.1. packages items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages_packages_items)
         - [4.5.1.2.2. Property `item 1`](#spec_defaults_anyOf_i0_transform_anyOf_i1)
       - [4.5.1.3. Property `remediate`](#spec_defaults_anyOf_i0_remediate)
         - [4.5.1.3.1. Property `item 0`](#spec_defaults_anyOf_i0_remediate_anyOf_i0)
@@ -88,6 +114,11 @@
       - [4.5.1.8. Property `vendor`](#spec_defaults_anyOf_i0_vendor)
         - [4.5.1.8.1. Property `item 0`](#spec_defaults_anyOf_i0_vendor_anyOf_i0)
         - [4.5.1.8.2. Property `item 1`](#spec_defaults_anyOf_i0_vendor_anyOf_i1)
+      - [4.5.1.9. Property `probe`](#spec_defaults_anyOf_i0_probe)
+        - [4.5.1.9.1. Property `Probe`](#spec_defaults_anyOf_i0_probe_anyOf_i0)
+          - [4.5.1.9.1.1. Property `command`](#spec_defaults_anyOf_i0_probe_anyOf_i0_command)
+            - [4.5.1.9.1.1.1. command items](#spec_defaults_anyOf_i0_probe_anyOf_i0_command_items)
+        - [4.5.1.9.2. Property `item 1`](#spec_defaults_anyOf_i0_probe_anyOf_i1)
     - [4.5.2. Property `item 1`](#spec_defaults_anyOf_i1)
   - [4.6. Property `imports`](#spec_imports)
     - [4.6.1. ImportProfile](#spec_imports_items)
@@ -133,6 +164,9 @@
       - [4.6.1.10. Property `vendor`](#spec_imports_items_vendor)
         - [4.6.1.10.1. Property `item 0`](#spec_imports_items_vendor_anyOf_i0)
         - [4.6.1.10.2. Property `item 1`](#spec_imports_items_vendor_anyOf_i1)
+      - [4.6.1.11. Property `probe`](#spec_imports_items_probe)
+        - [4.6.1.11.1. Property `Probe`](#spec_imports_items_probe_anyOf_i0)
+        - [4.6.1.11.2. Property `item 1`](#spec_imports_items_probe_anyOf_i1)
 
 **Title:** MirrorPolicy
 
@@ -470,16 +504,17 @@ Must be one of:
 | **Additional properties** | Not allowed      |
 | **Defined in**            | #/$defs/Defaults |
 
-| Property                                                | Pattern | Type        | Deprecated | Definition | Title/Description                             |
-| ------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | --------------------------------------------- |
-| - [destinations](#spec_defaults_anyOf_i0_destinations ) | No      | Combination | No         | -          | Destinations                                  |
-| - [transform](#spec_defaults_anyOf_i0_transform )       | No      | Combination | No         | -          | Transform                                     |
-| - [remediate](#spec_defaults_anyOf_i0_remediate )       | No      | Combination | No         | -          | Remediate                                     |
-| - [archive](#spec_defaults_anyOf_i0_archive )           | No      | Combination | No         | -          | Default retention policy for every import.    |
-| - [tags](#spec_defaults_anyOf_i0_tags )                 | No      | Combination | No         | -          | Default tag-selection rules for every import. |
-| - [platforms](#spec_defaults_anyOf_i0_platforms )       | No      | Combination | No         | -          | Platforms                                     |
-| - [owners](#spec_defaults_anyOf_i0_owners )             | No      | Combination | No         | -          | Owners                                        |
-| - [vendor](#spec_defaults_anyOf_i0_vendor )             | No      | Combination | No         | -          | Vendor                                        |
+| Property                                                | Pattern | Type        | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [destinations](#spec_defaults_anyOf_i0_destinations ) | No      | Combination | No         | -          | Destinations                                                                                                                                                                                                                                                                             |
+| - [transform](#spec_defaults_anyOf_i0_transform )       | No      | Combination | No         | -          | Transform                                                                                                                                                                                                                                                                                |
+| - [remediate](#spec_defaults_anyOf_i0_remediate )       | No      | Combination | No         | -          | Remediate                                                                                                                                                                                                                                                                                |
+| - [archive](#spec_defaults_anyOf_i0_archive )           | No      | Combination | No         | -          | Default retention policy for every import.                                                                                                                                                                                                                                               |
+| - [tags](#spec_defaults_anyOf_i0_tags )                 | No      | Combination | No         | -          | Default tag-selection rules for every import.                                                                                                                                                                                                                                            |
+| - [platforms](#spec_defaults_anyOf_i0_platforms )       | No      | Combination | No         | -          | Platforms                                                                                                                                                                                                                                                                                |
+| - [owners](#spec_defaults_anyOf_i0_owners )             | No      | Combination | No         | -          | Owners                                                                                                                                                                                                                                                                                   |
+| - [vendor](#spec_defaults_anyOf_i0_vendor )             | No      | Combination | No         | -          | Vendor                                                                                                                                                                                                                                                                                   |
+| - [probe](#spec_defaults_anyOf_i0_probe )               | No      | Combination | No         | -          | Default probe for every import. Run guard for a rebuild: required when the effective transform lists a behavior-altering step (\`setUser\`, \`removePackages\`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild. |
 
 ##### <a name="spec_defaults_anyOf_i0_destinations"></a>4.5.1.1. Property `destinations`
 
@@ -648,6 +683,11 @@ Must be one of:
 | [item 1](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i1) |
 | [item 2](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i2) |
 | [item 3](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i3) |
+| [item 4](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i4) |
+| [item 5](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5) |
+| [item 6](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6) |
+| [item 7](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7) |
+| [item 8](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8) |
 
 ###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i0"></a>4.5.1.2.1.1.1. Property `item 0`
 
@@ -804,6 +844,323 @@ Must be one of:
 | **Additional properties** | Any type allowed |
 
 **Description:** A policy declares the step bare: the epoch comes with the plan's remediation order.
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i4"></a>4.5.1.2.1.1.5. Property `item 4`
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | No          |
+| **Additional properties** | Not allowed |
+
+| Property                                                                              | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [dropSetuid](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i4_dropSetuid ) | No      | object | No         | -          | _DropSetuidParams |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i4_dropSetuid"></a>4.5.1.2.1.1.5.1. Property `dropSetuid`
+
+**Title:** _DropSetuidParams
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `object`         |
+| **Required**              | Yes              |
+| **Additional properties** | Any type allowed |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5"></a>4.5.1.2.1.1.6. Property `item 5`
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | No          |
+| **Additional properties** | Not allowed |
+
+| Property                                                                                      | Pattern | Type   | Deprecated | Definition | Title/Description     |
+| --------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | --------------------- |
+| + [setHealthcheck](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck ) | No      | object | No         | -          | _SetHealthcheckParams |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck"></a>4.5.1.2.1.1.6.1. Property `setHealthcheck`
+
+**Title:** _SetHealthcheckParams
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | Yes         |
+| **Additional properties** | Not allowed |
+
+| Property                                                                                         | Pattern | Type            | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------------------------------ | ------- | --------------- | ---------- | ---------- | ----------------- |
+| + [command](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_command )   | No      | array of string | No         | -          | Command           |
+| - [interval](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval ) | No      | Combination     | No         | -          | Interval          |
+| - [timeout](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout )   | No      | Combination     | No         | -          | Timeout           |
+| - [retries](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries )   | No      | Combination     | No         | -          | Retries           |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_command"></a>4.5.1.2.1.1.6.1.1. Property `command`
+
+**Title:** Command
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                                         | Description |
+| ------------------------------------------------------------------------------------------------------- | ----------- |
+| [command items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_command_items) | -           |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_command_items"></a>4.5.1.2.1.1.6.1.1.1. command items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval"></a>4.5.1.2.1.1.6.1.2. Property `interval`
+
+**Title:** Interval
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+| Any of(Option)                                                                                       |
+| ---------------------------------------------------------------------------------------------------- |
+| [item 0](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval_anyOf_i0) |
+| [item 1](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval_anyOf_i1) |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval_anyOf_i0"></a>4.5.1.2.1.1.6.1.2.1. Property `item 0`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+| Restrictions                      |                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Must match regular expression** | ```^[0-9]+(ms\|s\|m\|h)$``` [Test](https://regex101.com/?regex=%5E%5B0-9%5D%2B%28ms%7Cs%7Cm%7Ch%29%24) |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_interval_anyOf_i1"></a>4.5.1.2.1.1.6.1.2.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout"></a>4.5.1.2.1.1.6.1.3. Property `timeout`
+
+**Title:** Timeout
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+| Any of(Option)                                                                                      |
+| --------------------------------------------------------------------------------------------------- |
+| [item 0](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout_anyOf_i0) |
+| [item 1](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout_anyOf_i1) |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout_anyOf_i0"></a>4.5.1.2.1.1.6.1.3.1. Property `item 0`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+| Restrictions                      |                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Must match regular expression** | ```^[0-9]+(ms\|s\|m\|h)$``` [Test](https://regex101.com/?regex=%5E%5B0-9%5D%2B%28ms%7Cs%7Cm%7Ch%29%24) |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_timeout_anyOf_i1"></a>4.5.1.2.1.1.6.1.3.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries"></a>4.5.1.2.1.1.6.1.4. Property `retries`
+
+**Title:** Retries
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+| Any of(Option)                                                                                      |
+| --------------------------------------------------------------------------------------------------- |
+| [item 0](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries_anyOf_i0) |
+| [item 1](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries_anyOf_i1) |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries_anyOf_i0"></a>4.5.1.2.1.1.6.1.4.1. Property `item 0`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+
+| Restrictions |        |
+| ------------ | ------ |
+| **Minimum**  | &ge; 1 |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i5_setHealthcheck_retries_anyOf_i1"></a>4.5.1.2.1.1.6.1.4.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6"></a>4.5.1.2.1.1.7. Property `item 6`
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | No          |
+| **Additional properties** | Not allowed |
+
+| Property                                                                            | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ----------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [setLabels](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels ) | No      | object | No         | -          | _SetLabelsParams  |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels"></a>4.5.1.2.1.1.7.1. Property `setLabels`
+
+**Title:** _SetLabelsParams
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | Yes         |
+| **Additional properties** | Not allowed |
+
+| Property                                                                                | Pattern | Type   | Deprecated | Definition | Title/Description |
+| --------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [labels](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels ) | No      | object | No         | -          | Labels            |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels"></a>4.5.1.2.1.1.7.1.1. Property `labels`
+
+**Title:** Labels
+
+|                           |                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Type**                  | `object`                                                                                                                                               |
+| **Required**              | Yes                                                                                                                                                    |
+| **Additional properties** | [Each additional property must conform to the schema](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels_additionalProperties) |
+
+| Property                                                                                               | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------------------------------------ | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels_additionalProperties ) | No      | string | No         | -          | -                 |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i6_setLabels_labels_additionalProperties"></a>4.5.1.2.1.1.7.1.1.1. Property `additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7"></a>4.5.1.2.1.1.8. Property `item 7`
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | No          |
+| **Additional properties** | Not allowed |
+
+| Property                                                                        | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [setUser](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7_setUser ) | No      | object | No         | -          | _SetUserParams    |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7_setUser"></a>4.5.1.2.1.1.8.1. Property `setUser`
+
+**Title:** _SetUserParams
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | Yes         |
+| **Additional properties** | Not allowed |
+
+| Property                                                                          | Pattern | Type   | Deprecated | Definition | Title/Description |
+| --------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [user](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7_setUser_user ) | No      | string | No         | -          | User              |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i7_setUser_user"></a>4.5.1.2.1.1.8.1.1. Property `user`
+
+**Title:** User
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8"></a>4.5.1.2.1.1.9. Property `item 8`
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | No          |
+| **Additional properties** | Not allowed |
+
+| Property                                                                                      | Pattern | Type   | Deprecated | Definition | Title/Description     |
+| --------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | --------------------- |
+| + [removePackages](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages ) | No      | object | No         | -          | _RemovePackagesParams |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages"></a>4.5.1.2.1.1.9.1. Property `removePackages`
+
+**Title:** _RemovePackagesParams
+
+|                           |             |
+| ------------------------- | ----------- |
+| **Type**                  | `object`    |
+| **Required**              | Yes         |
+| **Additional properties** | Not allowed |
+
+| Property                                                                                         | Pattern | Type            | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------------------------------ | ------- | --------------- | ---------- | ---------- | ----------------- |
+| + [packages](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages_packages ) | No      | array of string | No         | -          | Packages          |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages_packages"></a>4.5.1.2.1.1.9.1.1. Property `packages`
+
+**Title:** Packages
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                                           | Description |
+| --------------------------------------------------------------------------------------------------------- | ----------- |
+| [packages items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages_packages_items) | -           |
+
+###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i0_items_oneOf_i8_removePackages_packages_items"></a>4.5.1.2.1.1.9.1.1.1. packages items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
 
 ###### <a name="spec_defaults_anyOf_i0_transform_anyOf_i1"></a>4.5.1.2.2. Property `item 1`
 
@@ -1310,6 +1667,76 @@ Must be one of:
 | **Type**     | `null` |
 | **Required** | No     |
 
+##### <a name="spec_defaults_anyOf_i0_probe"></a>4.5.1.9. Property `probe`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** Default probe for every import. Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild.
+
+| Any of(Option)                                   |
+| ------------------------------------------------ |
+| [Probe](#spec_defaults_anyOf_i0_probe_anyOf_i0)  |
+| [item 1](#spec_defaults_anyOf_i0_probe_anyOf_i1) |
+
+###### <a name="spec_defaults_anyOf_i0_probe_anyOf_i0"></a>4.5.1.9.1. Property `Probe`
+
+**Title:** Probe
+
+|                           |               |
+| ------------------------- | ------------- |
+| **Type**                  | `object`      |
+| **Required**              | No            |
+| **Additional properties** | Not allowed   |
+| **Defined in**            | #/$defs/Probe |
+
+**Description:** A command that must exit 0 inside a rebuilt image before knock keeps it.
+
+| Property                                                     | Pattern | Type            | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------ | ------- | --------------- | ---------- | ---------- | ----------------- |
+| + [command](#spec_defaults_anyOf_i0_probe_anyOf_i0_command ) | No      | array of string | No         | -          | Command           |
+
+###### <a name="spec_defaults_anyOf_i0_probe_anyOf_i0_command"></a>4.5.1.9.1.1. Property `command`
+
+**Title:** Command
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+**Description:** Exec-form command (no shell) run inside the rebuilt image, by digest, as the user its config declares, on every platform built. Exit 0 ⇒ the operation goes on to stamping, SBOM and attestation; anything else fails it, and nothing is listed, tagged or signed.
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                       | Description |
+| --------------------------------------------------------------------- | ----------- |
+| [command items](#spec_defaults_anyOf_i0_probe_anyOf_i0_command_items) | -           |
+
+###### <a name="spec_defaults_anyOf_i0_probe_anyOf_i0_command_items"></a>4.5.1.9.1.1.1. command items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+###### <a name="spec_defaults_anyOf_i0_probe_anyOf_i1"></a>4.5.1.9.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
 #### <a name="spec_defaults_anyOf_i1"></a>4.5.2. Property `item 1`
 
 |              |        |
@@ -1351,18 +1778,19 @@ Must be one of:
 | **Additional properties** | Not allowed           |
 | **Defined in**            | #/$defs/ImportProfile |
 
-| Property                                            | Pattern | Type        | Deprecated | Definition                                                     | Title/Description                      |
-| --------------------------------------------------- | ------- | ----------- | ---------- | -------------------------------------------------------------- | -------------------------------------- |
-| + [name](#spec_imports_items_name )                 | No      | string      | No         | -                                                              | Name                                   |
-| + [tags](#spec_imports_items_tags )                 | No      | object      | No         | Same as [TagSelection](#spec_defaults_anyOf_i0_tags_anyOf_i0 ) | TagSelection                           |
-| - [destinations](#spec_imports_items_destinations ) | No      | Combination | No         | -                                                              | Destinations                           |
-| - [transform](#spec_imports_items_transform )       | No      | Combination | No         | -                                                              | Transform                              |
-| - [remediate](#spec_imports_items_remediate )       | No      | Combination | No         | -                                                              | Remediate                              |
-| - [archive](#spec_imports_items_archive )           | No      | Combination | No         | -                                                              | Retention policy (overrides defaults). |
-| - [platforms](#spec_imports_items_platforms )       | No      | Combination | No         | -                                                              | Platforms                              |
-| - [variants](#spec_imports_items_variants )         | No      | Combination | No         | -                                                              | Variants                               |
-| - [owners](#spec_imports_items_owners )             | No      | Combination | No         | -                                                              | Owners                                 |
-| - [vendor](#spec_imports_items_vendor )             | No      | Combination | No         | -                                                              | Vendor                                 |
+| Property                                            | Pattern | Type        | Deprecated | Definition                                                     | Title/Description                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------- | ------- | ----------- | ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| + [name](#spec_imports_items_name )                 | No      | string      | No         | -                                                              | Name                                                                                                                                                                                                                                                                                 |
+| + [tags](#spec_imports_items_tags )                 | No      | object      | No         | Same as [TagSelection](#spec_defaults_anyOf_i0_tags_anyOf_i0 ) | TagSelection                                                                                                                                                                                                                                                                         |
+| - [destinations](#spec_imports_items_destinations ) | No      | Combination | No         | -                                                              | Destinations                                                                                                                                                                                                                                                                         |
+| - [transform](#spec_imports_items_transform )       | No      | Combination | No         | -                                                              | Transform                                                                                                                                                                                                                                                                            |
+| - [remediate](#spec_imports_items_remediate )       | No      | Combination | No         | -                                                              | Remediate                                                                                                                                                                                                                                                                            |
+| - [archive](#spec_imports_items_archive )           | No      | Combination | No         | -                                                              | Retention policy (overrides defaults).                                                                                                                                                                                                                                               |
+| - [platforms](#spec_imports_items_platforms )       | No      | Combination | No         | -                                                              | Platforms                                                                                                                                                                                                                                                                            |
+| - [variants](#spec_imports_items_variants )         | No      | Combination | No         | -                                                              | Variants                                                                                                                                                                                                                                                                             |
+| - [owners](#spec_imports_items_owners )             | No      | Combination | No         | -                                                              | Owners                                                                                                                                                                                                                                                                               |
+| - [vendor](#spec_imports_items_vendor )             | No      | Combination | No         | -                                                              | Vendor                                                                                                                                                                                                                                                                               |
+| - [probe](#spec_imports_items_probe )               | No      | Combination | No         | -                                                              | Probe (overrides defaults). Run guard for a rebuild: required when the effective transform lists a behavior-altering step (\`setUser\`, \`removePackages\`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild. |
 
 ##### <a name="spec_imports_items_name"></a>4.6.1.1. Property `name`
 
@@ -1906,6 +2334,42 @@ Must be one of:
 | **Required** | No       |
 
 ###### <a name="spec_imports_items_vendor_anyOf_i1"></a>4.6.1.10.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+##### <a name="spec_imports_items_probe"></a>4.6.1.11. Property `probe`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** Probe (overrides defaults). Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild.
+
+| Any of(Option)                               |
+| -------------------------------------------- |
+| [Probe](#spec_imports_items_probe_anyOf_i0)  |
+| [item 1](#spec_imports_items_probe_anyOf_i1) |
+
+###### <a name="spec_imports_items_probe_anyOf_i0"></a>4.6.1.11.1. Property `Probe`
+
+**Title:** Probe
+
+|                           |                                                 |
+| ------------------------- | ----------------------------------------------- |
+| **Type**                  | `object`                                        |
+| **Required**              | No                                              |
+| **Additional properties** | Not allowed                                     |
+| **Same definition as**    | [Probe](#spec_defaults_anyOf_i0_probe_anyOf_i0) |
+
+**Description:** A command that must exit 0 inside a rebuilt image before knock keeps it.
+
+###### <a name="spec_imports_items_probe_anyOf_i1"></a>4.6.1.11.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

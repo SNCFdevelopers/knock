@@ -107,3 +107,101 @@ def test_rejects_the_former_epoch_and_names_the_order() -> None:
 def test_rejects_any_other_upgrade_param() -> None:
     with pytest.raises(PolicyValidationError, match="upgradePackages"):
         _remediate(_step(*_REWRITE), _step("upgradePackages", {"force": True}))
+
+
+# --- hardening steps (hardening-steps change) ---
+
+
+def test_accepts_the_hardening_steps_under_transform() -> None:
+    validate_transform_steps(
+        [
+            _step("dropSetuid", {}),
+            _step("setHealthcheck", {"command": ["redis-cli", "ping"], "interval": "30s"}),
+            _step("setLabels", {"labels": {"org.opencontainers.image.title": "redis"}}),
+        ]
+    )
+
+
+def test_rejects_any_drop_setuid_parameter() -> None:
+    with pytest.raises(PolicyValidationError, match="dropSetuid"):
+        validate_transform_steps([_step("dropSetuid", {"paths": ["/usr/bin"]})])
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"command": ["redis-cli", "ping\n"]},
+        {"command": []},
+        {"command": ["x"], "interval": "30"},
+        {"command": ["x"], "timeout": "5 s"},
+        {"command": ["x"], "retries": 0},
+    ],
+)
+def test_rejects_malformed_healthcheck(params: dict[str, Any]) -> None:
+    with pytest.raises(PolicyValidationError, match="setHealthcheck"):
+        validate_transform_steps([_step("setHealthcheck", params)])
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "org.opencontainers.image.source",
+        "org.opencontainers.image.revision",
+        "org.opencontainers.image.base.name",
+        "org.opencontainers.image.base.digest",
+        "org.opencontainers.image.created",
+    ],
+)
+def test_rejects_a_label_key_knock_stamps(key: str) -> None:
+    with pytest.raises(PolicyValidationError) as e:
+        validate_transform_steps([_step("setLabels", {"labels": {key: "x"}})])
+    assert key in str(e.value)
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [{}, {"Title": "x"}, {"a..b": "x"}, {".a": "x"}, {"a b": "x"}, {"a": "x\ny"}],
+)
+def test_rejects_malformed_labels(labels: dict[str, str]) -> None:
+    with pytest.raises(PolicyValidationError, match="setLabels"):
+        validate_transform_steps([_step("setLabels", {"labels": labels})])
+
+
+# --- behavior-altering steps (hardening-steps change) ---
+
+
+@pytest.mark.parametrize("user", ["65532:65532", "app", "1000", "nobody:nogroup"])
+def test_accepts_set_user_last(user: str) -> None:
+    validate_transform_steps([_step("dropSetuid", {}), _step("setUser", {"user": user})])
+
+
+@pytest.mark.parametrize("user", ["0", "root", "0:0", "root:root", "a b", "x\nRUN y", "", "x" * 65])
+def test_rejects_a_root_equivalent_or_unsafe_user(user: str) -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        validate_transform_steps([_step("setUser", {"user": user})])
+
+
+def test_rejects_two_set_user_steps() -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        validate_transform_steps([_step("setUser", {"user": "a"}), _step("setUser", {"user": "b"})])
+
+
+def test_rejects_set_user_that_is_not_last() -> None:
+    with pytest.raises(PolicyValidationError, match="last step"):
+        validate_transform_steps([_step("setUser", {"user": "app"}), _step("dropSetuid", {})])
+
+
+@pytest.mark.parametrize("name", ["libssl3", "g++", "python3.11", "lib-foo_bar"])
+def test_accepts_package_names(name: str) -> None:
+    validate_transform_steps([_step("removePackages", {"packages": [name]})])
+
+
+@pytest.mark.parametrize("name", ["curl;id", "a b", "Curl", "x" * 129, "", "-curl"])
+def test_rejects_a_package_name_outside_the_alphabet(name: str) -> None:
+    with pytest.raises(PolicyValidationError, match="removePackages"):
+        validate_transform_steps([_step("removePackages", {"packages": [name]})])
+
+
+def test_rejects_an_empty_package_list() -> None:
+    with pytest.raises(PolicyValidationError, match="removePackages"):
+        validate_transform_steps([_step("removePackages", {"packages": []})])

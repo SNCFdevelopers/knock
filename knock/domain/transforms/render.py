@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -14,12 +13,24 @@ from pydantic import ValidationError
 from knock.domain.mirror_policy import TransformStep
 from knock.domain.transforms.base import ContextFile, ResolvedStep
 from knock.domain.transforms.registry import DEFAULT_REGISTRY
+from knock.domain.transforms.steps import ROOT_EQUIVALENT, SAFE_USER
 from knock.errors import PolicyValidationError, UnsafeSourceUserError
 
 # Which steps each policy list accepts. `transform` is applied to every rebuild; `remediate`
 # only to an operation the plan orders remediated (it may re-point sources on a copy-only import).
 STEPS_BY_ROLE: dict[str, frozenset[str]] = {
-    "transform": frozenset({"injectCA", "rewritePackageSources", "setTimezone"}),
+    "transform": frozenset(
+        {
+            "injectCA",
+            "rewritePackageSources",
+            "setTimezone",
+            "dropSetuid",
+            "setHealthcheck",
+            "setLabels",
+            "setUser",
+            "removePackages",
+        }
+    ),
     "remediate": frozenset({"upgradePackages", "rewritePackageSources"}),
 }
 
@@ -66,6 +77,12 @@ def validate_transform_steps(
                 "step 'upgradePackages' requires 'rewritePackageSources' in the resolved "
                 "transform or earlier in the same remediation list"
             )
+        # `setUser` ends the list: every other instruction runs as root, and the final user
+        # is the one the policy names, once.
+        if "setUser" in seen:
+            raise PolicyValidationError(
+                "step 'setUser' must be the last step of its transform list, declared once"
+            )
         seen.add(step.name)
 
 
@@ -75,20 +92,11 @@ class Rendered:
     context_files: tuple[ContextFile, ...]
 
 
-# A source that declares one of these runs its transform steps as root already: nothing to
-# switch, nothing to restore, and the Dockerfile stays what it was before source users existed.
-_ROOT_EQUIVALENT = frozenset({"", "root", "0", "0:0", "root:root"})
-
-# A plain `name` or `uid[:gid]`. `fullmatch`, not `match` with `$`: a trailing newline must
-# not slip through, since it would end the USER instruction and start another.
-_SAFE_USER = re.compile(r"[A-Za-z0-9._-]{1,64}(:[A-Za-z0-9._-]{1,64})?")
-
-
 def _restorable_user(source_user: str) -> str | None:
     """The user to restore after the transform steps, or None when the source is root."""
-    if source_user in _ROOT_EQUIVALENT:
+    if source_user in ROOT_EQUIVALENT:
         return None
-    if not _SAFE_USER.fullmatch(source_user):
+    if not SAFE_USER.fullmatch(source_user):
         shown = repr(source_user[:80])
         raise UnsafeSourceUserError(
             f"source image declares user {shown}, which is not a plain name or uid[:gid]; "
@@ -104,9 +112,11 @@ def render(
 
     `source_user` is the `User` the source image's config declares. Transform steps write to
     system paths, so a non-root source is switched to root for them and restored afterwards;
-    the rebuilt image keeps the identity its source declared.
+    the rebuilt image keeps the identity its source declared, unless the list ends with
+    `setUser`, whose own USER line then replaces the restore.
     """
     restore = _restorable_user(source_user) if resolved_steps else None
+    sets_user = bool(resolved_steps) and resolved_steps[-1].step.name == "setUser"
     lines = [f"FROM {source_ref}"]
     if restore is not None:
         lines.append("USER root")
@@ -117,9 +127,18 @@ def render(
         frag = compiler.fragment(params, rs.resources)
         lines.extend(frag.instructions)
         context_files.extend(frag.context_files)
-    if restore is not None:
+    if restore is not None and not sets_user:
         lines.append(f"USER {restore}")
     return Rendered(dockerfile="\n".join(lines) + "\n", context_files=tuple(context_files))
+
+
+def render_probe(image_ref: str, command: Sequence[str]) -> str:
+    """The probe build: FROM the pushed digest, one exec-form RUN, nothing exported.
+
+    The probe image inherits the rebuilt image's config, so the command runs as its final
+    user with no USER line of its own; the exec form is the JSON encoding of `command`.
+    """
+    return f"FROM {image_ref}\nRUN {json.dumps(list(command))}\n"
 
 
 def transform_version(resolved_steps: Sequence[ResolvedStep]) -> str:

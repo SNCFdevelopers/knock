@@ -5,22 +5,47 @@ from knock.domain.mirror_policy import TransformStep
 from knock.domain.transforms.base import ResourceRef
 from knock.domain.transforms.registry import BUILTIN_STEPS, DEFAULT_REGISTRY, step_resource_refs
 from knock.domain.transforms.steps import (
+    DropSetuid,
     InjectCA,
+    RemovePackages,
     RewritePackageSources,
+    SetHealthcheck,
+    SetLabels,
     SetTimezone,
+    SetUser,
     UpgradePackages,
 )
 from knock.errors import PolicyValidationError
 
 
-def test_builtin_steps_are_the_four_primitives() -> None:
+def test_builtin_steps_are_the_known_compilers() -> None:
     types = {type(s) for s in BUILTIN_STEPS}
-    assert types == {InjectCA, RewritePackageSources, SetTimezone, UpgradePackages}
+    assert types == {
+        InjectCA,
+        RewritePackageSources,
+        SetTimezone,
+        UpgradePackages,
+        DropSetuid,
+        SetHealthcheck,
+        SetLabels,
+        SetUser,
+        RemovePackages,
+    }
 
 
 def test_names_lists_all_builtins() -> None:
     assert DEFAULT_REGISTRY.names() == frozenset(
-        {"injectCA", "rewritePackageSources", "setTimezone", "upgradePackages"}
+        {
+            "injectCA",
+            "rewritePackageSources",
+            "setTimezone",
+            "upgradePackages",
+            "dropSetuid",
+            "setHealthcheck",
+            "setLabels",
+            "setUser",
+            "removePackages",
+        }
     )
 
 
@@ -62,3 +87,27 @@ def test_step_resource_refs_picks_the_model_by_role() -> None:
     assert step_resource_refs(with_epoch, remediate=False) == ()
     with pytest.raises(ValidationError):
         step_resource_refs(with_epoch, remediate=True)
+
+
+def test_the_four_original_steps_do_not_alter_behavior() -> None:
+    for step in (InjectCA(), RewritePackageSources(), SetTimezone(), UpgradePackages()):
+        assert step.alters_behavior is False
+
+
+def test_names_list_the_three_hardening_steps() -> None:
+    assert {"dropSetuid", "setHealthcheck", "setLabels"} <= DEFAULT_REGISTRY.names()
+
+
+def test_hardening_steps_do_not_alter_behavior() -> None:
+    for name in ("dropSetuid", "setHealthcheck", "setLabels"):
+        assert DEFAULT_REGISTRY.get(name).alters_behavior is False
+
+
+def test_names_list_the_two_behavior_altering_steps() -> None:
+    assert {"setUser", "removePackages"} <= DEFAULT_REGISTRY.names()
+    assert len(DEFAULT_REGISTRY.names()) == 9
+
+
+def test_exactly_set_user_and_remove_packages_alter_behavior() -> None:
+    altering = {s.name for s in BUILTIN_STEPS if s.alters_behavior}
+    assert altering == {"setUser", "removePackages"}

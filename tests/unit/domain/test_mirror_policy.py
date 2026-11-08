@@ -447,3 +447,117 @@ spec:
     with pytest.raises(PolicyValidationError) as ei:
         parse_mirror_policy(text)
     assert any(loc[:3] == ("spec", "imports", 0) for loc, _ in ei.value.issues)
+
+
+# --- the rebuild probe (hardening-steps change) ---
+
+
+def _image_spec(defaults: dict | None, imports: list[dict]) -> Spec:  # type: ignore[type-arg]
+    body: dict = {  # type: ignore[type-arg]
+        "artifactType": "image",
+        "source": {"registry": "docker.io", "repository": "library/redis"},
+        "imports": imports,
+    }
+    if defaults is not None:
+        body["defaults"] = defaults
+    return Spec.model_validate(body)
+
+
+def test_probe_parses_on_defaults_and_import() -> None:
+    from knock.domain.mirror_policy import Probe
+
+    spec = _image_spec(
+        defaults={"probe": {"command": ["redis-server", "--version"]}},
+        imports=[{"name": "v7", "tags": {}, "probe": {"command": ["id", "-u"]}}],
+    )
+    assert spec.defaults is not None and spec.defaults.probe == Probe(
+        command=["redis-server", "--version"]
+    )
+    assert spec.imports[0].probe == Probe(command=["id", "-u"])
+
+
+@pytest.mark.parametrize(
+    "probe", [{"command": ["id\n", "-u"]}, {"command": []}, {"command": ["id"], "shell": True}]
+)
+def test_probe_refuses_a_newline_an_empty_command_and_extra_fields(probe: dict) -> None:  # type: ignore[type-arg]
+    with pytest.raises(ValidationError):
+        _image_spec(None, [{"name": "v7", "tags": {}, "probe": probe}])
+
+
+def test_set_user_without_a_probe_is_refused_naming_the_import_and_the_step() -> None:
+    with pytest.raises(PolicyValidationError) as e:
+        _image_spec(
+            None,
+            [
+                {
+                    "name": "v7",
+                    "tags": {},
+                    "transform": [{"dropSetuid": {}}, {"setUser": {"user": "1000"}}],
+                }
+            ],
+        )
+    assert "v7" in str(e.value) and "setUser" in str(e.value) and "probe" in str(e.value)
+
+
+def test_a_probe_inherited_from_the_defaults_satisfies_the_requirement() -> None:
+    spec = _image_spec(
+        defaults={"probe": {"command": ["redis-server", "--version"]}},
+        imports=[
+            {"name": "v7", "tags": {}, "transform": [{"removePackages": {"packages": ["curl"]}}]}
+        ],
+    )
+    assert spec.imports[0].probe is None  # inherited at merge time, not copied here
+
+
+def test_a_variant_level_set_user_requires_a_probe() -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        _image_spec(
+            None,
+            [
+                {
+                    "name": "v7",
+                    "tags": {},
+                    "variants": [
+                        {"name": "nonroot", "transform": [{"setUser": {"user": "65532"}}]}
+                    ],
+                }
+            ],
+        )
+
+
+def test_a_non_altering_transform_needs_no_probe() -> None:
+    _image_spec(
+        None,
+        [
+            {
+                "name": "v7",
+                "tags": {},
+                "transform": [
+                    {"rewritePackageSources": {"mirror": "corp"}},
+                    {"dropSetuid": {}},
+                    {"setLabels": {"labels": {"org.opencontainers.image.title": "redis"}}},
+                ],
+                "remediate": [{"upgradePackages": {}}],
+            }
+        ],
+    )
+
+
+def test_a_probe_on_a_non_altering_import_is_accepted() -> None:
+    _image_spec(
+        None,
+        [
+            {
+                "name": "v7",
+                "tags": {},
+                "transform": [{"dropSetuid": {}}],
+                "probe": {"command": ["redis-server", "--version"]},
+            }
+        ],
+    )
+
+
+def test_an_unknown_step_is_still_a_plan_time_finding_not_a_parse_error() -> None:
+    # The probe rule reads the vocabulary; a name outside it must not turn into a parse error
+    # here, since `knock lint` reports it per step, with a location.
+    _image_spec(None, [{"name": "v7", "tags": {}, "transform": [{"enableFips": {}}]}])
