@@ -795,6 +795,7 @@ def _apply_plan(
                             staged_digest=out_digest,
                             aliases=tuple(sorted(aliases_onto[(w.variant, w.out_tag)])),
                             epoch=order.epoch if order is not None else None,
+                            transform_version=transform_versions.get(w.vplan.name),
                         )
                     )
             op = Operation(
@@ -1044,6 +1045,10 @@ def _apply_plan(
                 source_digest=source[w.src_tag].digest,
                 transformed=bool(w.vplan.transform),
                 remediated=w.out_tag in remediated_tags,
+                staged=_alters_behavior(w.vplan),
+                transform_version=transform_versions.get(w.vplan.name)
+                if w.vplan.transform
+                else None,
             )
             withheld_reason: str | None = None
             if gate.admits(planned):
