@@ -28,6 +28,16 @@ class TransformStepFact(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+class SkippedStepFact(BaseModel):
+    """A declared remediation step the build left out, and why."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    reason: str  # `source-not-root`: `setUser` repairs a root source only
+    source_user: str
+
+
 class RemediationFact(BaseModel):
     """The remediation applied on the plan's order: its steps and the order's epoch."""
 
@@ -35,6 +45,8 @@ class RemediationFact(BaseModel):
 
     steps: list[TransformStepFact]
     epoch: str
+    # Absent unless a declared step was left out: an older remediation stays byte-identical.
+    skipped: list[SkippedStepFact] | None = None
 
 
 class TransformPredicate(BaseModel):
@@ -84,6 +96,7 @@ def build_transform_statement(
     steps: list[tuple[str, dict[str, Any]]],
     transformed: bool,
     remediation: tuple[list[tuple[str, dict[str, Any]]], str] | None = None,
+    remediation_skipped: list[tuple[str, str, str]] | None = None,
 ) -> dict[str, Any]:
     """Assemble the in-toto Statement whose subject is the rebuilt output digest.
 
@@ -108,6 +121,12 @@ def build_transform_statement(
                 else RemediationFact(
                     steps=[TransformStepFact(name=n, params=p) for n, p in remediation[0]],
                     epoch=remediation[1],
+                    skipped=[
+                        SkippedStepFact(name=n, reason=r, source_user=u)
+                        for n, r, u in remediation_skipped
+                    ]
+                    if remediation_skipped
+                    else None,
                 )
             ),
         }

@@ -60,7 +60,8 @@ scripts — so any organisation's hardening becomes *configuration*:
 - **`setLabels`** — declare descriptive config labels, never the OCI keys knock stamps.
 - **`setUser`** — run the rebuilt image as another user. **Behavior-altering**: the import
   declares a `probe` that must exit 0 inside the rebuilt image, and the rebuild only reaches its
-  destination through staging and `promote`.
+  destination through staging and `promote`. Under `remediate:` too, last, where it applies to a
+  source that runs as root only: a source that declares another user keeps it.
 - **`removePackages`** — purge exactly the named OS packages (apt, apk), after a simulated
   removal proves nothing else goes with them. Behavior-altering, like `setUser`.
 - **`upgradePackages`** — a remediation, declared under `remediate:`, not `transform:`: upgrade

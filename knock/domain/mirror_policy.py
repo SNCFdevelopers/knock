@@ -192,7 +192,8 @@ class TransformStep(_CamelModel):
     name: str = Field(
         description="Step name: `injectCA` / `rewritePackageSources` / `setTimezone` / "
         "`dropSetuid` / `setHealthcheck` / `setLabels` / `setUser` / `removePackages` under "
-        "`transform`; `upgradePackages` / `rewritePackageSources` under `remediate`. `setUser` "
+        "`transform`; `upgradePackages` / `rewritePackageSources` / `setUser` under `remediate`, "
+        "where `setUser` applies to a source that runs as root only. `setUser` "
         "and `removePackages` alter what the image does: an import that lists one declares a "
         "`probe`, and its rebuilds go through staging.",
     )
@@ -274,7 +275,8 @@ _PLATFORMS_DOC = (
 _REMEDIATE_DOC = (
     "Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), "
     "after the transform steps; `transform` steps are applied to every rebuild. Accepts "
-    "`upgradePackages` and `rewritePackageSources`."
+    "`upgradePackages`, `rewritePackageSources` and `setUser`, last; `setUser` applies to a source "
+    "that runs as root only, and is skipped, and recorded as skipped, on any other."
 )
 
 
@@ -445,7 +447,7 @@ class Spec(_CamelModel):
 
     @model_validator(mode="after")
     def _altering_steps_have_a_probe(self) -> Self:
-        """An import whose effective transform alters behavior declares an effective probe.
+        """An import whose effective transform or remediation alters behavior declares a probe.
 
         Resolved like the merge does (import over defaults, variant over import), on the
         step names only: a name outside the vocabulary is a plan-time finding with a
@@ -460,10 +462,14 @@ class Spec(_CamelModel):
             probe = imp.probe if imp.probe is not None else (d.probe if d else None)
             if probe is not None:
                 continue
-            effective = imp.transform if imp.transform is not None else (d.transform if d else [])
-            lists = [effective or []] + [
-                v.transform for v in imp.variants or [] if v.transform is not None
-            ]
+            lists: list[list[TransformStep]] = []
+            for field in ("transform", "remediate"):
+                own = getattr(imp, field)
+                effective = own if own is not None else (getattr(d, field) if d else None)
+                lists.append(effective or [])
+                lists += [
+                    getattr(v, field) for v in imp.variants or [] if getattr(v, field) is not None
+                ]
             for steps in lists:
                 for step in steps:
                     if step.name in altering:

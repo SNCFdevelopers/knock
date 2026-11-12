@@ -829,7 +829,12 @@ def _repaired_version() -> str:
 
 
 def _repaired_registry(
-    *, placed: bool = False, remediated: bool = False, user: str = "", version: str | None = None
+    *,
+    placed: bool = False,
+    remediated: bool = False,
+    user: str = "",
+    version: str | None = None,
+    probed: bool = False,
 ) -> FakeRegistryPort:
     infos = {
         f"{REPAIRED_SRC}:{t}": ImageInfo(
@@ -837,6 +842,11 @@ def _repaired_registry(
         )
         for t in REPAIRED_TAGS
     }
+    if probed:  # what the probe inspects: the tag the build just pushed to staging
+        for t in REPAIRED_TAGS:
+            infos[f"{REPAIRED_STAGED}:{t}"] = ImageInfo(
+                digest=f"sha256:pushed-{t}", created=None, annotations={}
+            )
     if placed:
         for t in REPAIRED_TAGS:
             stamp = {
@@ -856,7 +866,10 @@ def _repaired_registry(
 
 
 def _repaired_run(
-    registry: FakeRegistryPort, builder: FakeImageBuilder, **over: object
+    registry: FakeRegistryPort,
+    builder: FakeImageBuilder,
+    policy: MirrorPolicy = REPAIRED_POLICY,
+    **over: object,
 ) -> RunReport:
     kwargs: dict[str, object] = dict(
         registry=registry,
@@ -874,26 +887,43 @@ def _repaired_run(
         reporter=FakeReporter(),
     )
     kwargs.update(over)
-    return reconcile_policies([REPAIRED_POLICY], **kwargs)  # type: ignore[arg-type]
+    return reconcile_policies([policy], **kwargs)  # type: ignore[arg-type]
 
 
-def _plan(registry: FakeRegistryPort) -> list[PlannedOperation]:
+def _plan(
+    registry: FakeRegistryPort, policy: MirrorPolicy = REPAIRED_POLICY
+) -> list[PlannedOperation]:
     recording = Gate()
     _repaired_run(
-        registry, FakeImageBuilder(), gate=recording, dry_run_tags=True, dry_run_deletions=True
+        registry,
+        FakeImageBuilder(),
+        policy,
+        gate=recording,
+        dry_run_tags=True,
+        dry_run_deletions=True,
     )
     return recording.planned
 
 
 def _run_ordered(
-    registry: FakeRegistryPort, builder: FakeImageBuilder, epoch: str = "2026-10-10"
+    registry: FakeRegistryPort,
+    builder: FakeImageBuilder,
+    epoch: str = "2026-10-10",
+    policy: MirrorPolicy = REPAIRED_POLICY,
+    **over: object,
 ) -> tuple[RunReport, Staging]:
     ops = [
-        op.model_copy(update={"remediate": RemediationOrder(epoch=epoch)}) for op in _plan(registry)
+        op.model_copy(update={"remediate": RemediationOrder(epoch=epoch)})
+        for op in _plan(registry, policy)
     ]
     staging = Staging(config=REPAIRED_ROSTER["stage"])
     report = _repaired_run(
-        registry, builder, gate=Gate.from_plan(ReconcilePlan(operations=ops)), staging=staging
+        registry,
+        builder,
+        policy,
+        gate=Gate.from_plan(ReconcilePlan(operations=ops)),
+        staging=staging,
+        **over,
     )
     return report, staging
 
@@ -1692,3 +1722,67 @@ def test_a_staged_entry_carries_the_transform_version_annotated_on_its_image() -
     assert (
         entry.transform_version == {op.tag: op for op in gate.operations}["7.2.5"].transform_version
     )
+
+
+# --- setUser under remediate applies to a root source only (utilisateur-reparable) ---
+
+SET_USER_POLICY = parse_mirror_policy("""
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata: { name: redis-repaired }
+spec:
+  artifactType: image
+  source: { registry: docker.io, repository: library/redis }
+  imports:
+    - name: v7
+      tags: { includeRegex: "^7\\\\.2\\\\." }
+      probe: { command: [id, -u] }
+      transform:
+        - rewritePackageSources: { mirror: corp }
+      remediate:
+        - upgradePackages: {}
+        - setUser: { user: "65534:65534" }
+      destinations: [{ registry: local, project: repaired, repository: redis }]
+""")
+
+
+def test_an_order_on_a_root_source_runs_it_as_the_policy_user() -> None:
+    registry, builder, attestor = (
+        _repaired_registry(probed=True),
+        FakeImageBuilder(),
+        FakeAttestor(),
+    )
+    report, _staging = _run_ordered(registry, builder, policy=SET_USER_POLICY, attestor=attestor)
+
+    assert report.totals.staged == 3
+    built = [df for df in builder.dockerfiles if "knock-upgrade-epoch" in df]
+    assert len(built) == 3
+    assert all(df.splitlines()[-1] == "USER 65534:65534" for df in built)
+    _ref, ann = registry.annotated[0]
+    assert ann["io.knock.remediation.steps"] == "upgradePackages,setUser"
+    assert "io.knock.remediation.skipped" not in ann
+    remediation = attestor.attested[0][1]["predicate"]["remediation"]
+    assert [s["name"] for s in remediation["steps"]] == ["upgradePackages", "setUser"]
+    assert "skipped" not in remediation
+
+
+def test_an_order_on_a_non_root_source_keeps_its_user_and_says_so() -> None:
+    registry, builder, attestor = (
+        _repaired_registry(user="999:999", probed=True),
+        FakeImageBuilder(),
+        FakeAttestor(),
+    )
+    report, _staging = _run_ordered(registry, builder, policy=SET_USER_POLICY, attestor=attestor)
+
+    assert report.totals.staged == 3
+    built = [df for df in builder.dockerfiles if "knock-upgrade-epoch" in df]
+    assert all(df.splitlines()[-1] == "USER 999:999" for df in built)
+    assert all("65534" not in df for df in built)
+    _ref, ann = registry.annotated[0]
+    assert ann["io.knock.remediation.steps"] == "upgradePackages"
+    assert ann["io.knock.remediation.skipped"] == "setUser:source-not-root"
+    remediation = attestor.attested[0][1]["predicate"]["remediation"]
+    assert [s["name"] for s in remediation["steps"]] == ["upgradePackages"]
+    assert remediation["skipped"] == [
+        {"name": "setUser", "reason": "source-not-root", "source_user": "999:999"}
+    ]
