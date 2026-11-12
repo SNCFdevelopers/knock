@@ -17,7 +17,8 @@ from knock.domain.transforms.steps import ROOT_EQUIVALENT, SAFE_USER
 from knock.errors import PolicyValidationError, UnsafeSourceUserError
 
 # Which steps each policy list accepts. `transform` is applied to every rebuild; `remediate`
-# only to an operation the plan orders remediated (it may re-point sources on a copy-only import).
+# only to an operation the plan orders remediated (it may re-point sources on a copy-only import,
+# and may end with `setUser`, which then applies to a root source only).
 STEPS_BY_ROLE: dict[str, frozenset[str]] = {
     "transform": frozenset(
         {
@@ -31,7 +32,7 @@ STEPS_BY_ROLE: dict[str, frozenset[str]] = {
             "removePackages",
         }
     ),
-    "remediate": frozenset({"upgradePackages", "rewritePackageSources"}),
+    "remediate": frozenset({"upgradePackages", "rewritePackageSources", "setUser"}),
 }
 
 
@@ -77,13 +78,40 @@ def validate_transform_steps(
                 "step 'upgradePackages' requires 'rewritePackageSources' in the resolved "
                 "transform or earlier in the same remediation list"
             )
-        # `setUser` ends the list: every other instruction runs as root, and the final user
-        # is the one the policy names, once.
+        # `setUser` ends the build's steps (transform, then remediation): every other
+        # instruction runs as root, and the final user is the one the policy names, once.
         if "setUser" in seen:
             raise PolicyValidationError(
-                "step 'setUser' must be the last step of its transform list, declared once"
+                "step 'setUser' must be the last step of the build (transform, then "
+                "remediation), declared once"
             )
         seen.add(step.name)
+
+
+@dataclass(frozen=True)
+class SkippedStep:
+    """A remediation step left out of an operation's build, and why."""
+
+    name: str
+    reason: str
+    source_user: str
+
+
+def without_set_user_on_non_root(
+    remediation: list[ResolvedStep], source_user: str
+) -> tuple[list[ResolvedStep], list[SkippedStep]]:
+    """The remediation to render, and what it leaves out: a final `setUser` on a non-root source.
+
+    Under `remediate:`, `setUser` repairs a source that runs as root; a source that declares
+    another user keeps the one its upstream chose.
+    """
+    if (
+        remediation
+        and remediation[-1].step.name == "setUser"
+        and source_user not in ROOT_EQUIVALENT
+    ):
+        return remediation[:-1], [SkippedStep("setUser", "source-not-root", source_user)]
+    return remediation, []
 
 
 @dataclass(frozen=True)

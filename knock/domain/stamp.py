@@ -134,6 +134,7 @@ def build_stamp_annotations(
     transform_version_value: str | None = None,
     remediation_steps: list[str] | None = None,
     remediation_epoch: str | None = None,
+    remediation_skipped: list[str] | None = None,
 ) -> dict[str, str]:
     source = f"{source_registry}/{source_repository}"
     annotations: dict[str, str] = {
@@ -167,4 +168,7 @@ def build_stamp_annotations(
     if prefix and remediation_steps and remediation_epoch is not None:
         annotations[f"{prefix}.remediation.steps"] = ",".join(remediation_steps)
         annotations[f"{prefix}.remediation.epoch"] = remediation_epoch
+    if prefix and remediation_skipped and remediation_epoch is not None:
+        # `name:reason`, the declared steps the build left out (a non-root source's `setUser`)
+        annotations[f"{prefix}.remediation.skipped"] = ",".join(remediation_skipped)
     return annotations

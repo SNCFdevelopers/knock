@@ -59,10 +59,12 @@ from knock.domain.stamp import build_stamp_annotations
 from knock.domain.transforms.base import ResolvedResource, ResolvedStep, ResourceRef
 from knock.domain.transforms.registry import DEFAULT_REGISTRY, step_resource_refs
 from knock.domain.transforms.render import (
+    SkippedStep,
     render,
     render_probe,
     transform_version,
     validate_transform_steps,
+    without_set_user_on_non_root,
 )
 from knock.errors import (
     BuildkitError,
@@ -602,6 +604,7 @@ def _apply_plan(
         sign: bool,
         repo: str = plan.dest_repo,
         order: RemediationOrder | None = None,
+        skipped: list[SkippedStep] | None = None,
     ) -> None:
         assert attestor is not None  # callers guard on attestor before calling
         subject = f"{repo}@{out_digest}"
@@ -621,10 +624,19 @@ def _apply_plan(
                 steps=[(s.name, s.params) for s in vplan.transform],
                 transformed=bool(vplan.transform) or order is not None,
                 remediation=(
-                    ([(s.name, s.params) for s in vplan.remediate], order.epoch)
+                    (
+                        [
+                            (s.name, s.params)
+                            for s in vplan.remediate
+                            if s.name not in {k.name for k in skipped or []}
+                        ],
+                        order.epoch,
+                    )
                     if order is not None
                     else None
                 ),
+                remediation_skipped=[(k.name, k.reason, k.source_user) for k in skipped or []]
+                or None,
             ),
         )
         # Admission is the last act: the image is signed only once its attestations are
@@ -665,6 +677,8 @@ def _apply_plan(
         remediation = (
             _with_epoch(plan.remediations[w.vplan.name], order.epoch) if order is not None else []
         )
+        # `setUser` under `remediate:` repairs a root source only; another user is kept
+        remediation, skipped = without_set_user_on_non_root(remediation, source[w.src_tag].user)
         steps = (
             [s.name for s in w.vplan.transform] + [rs.step.name for rs in remediation]
         ) or None  # applied steps; None on a copy
@@ -749,6 +763,7 @@ def _apply_plan(
                         transform_version_value=transform_versions.get(w.vplan.name),
                         remediation_steps=[rs.step.name for rs in remediation] or None,
                         remediation_epoch=order.epoch if order is not None else None,
+                        remediation_skipped=[f"{s.name}:{s.reason}" for s in skipped] or None,
                     ),
                     publish_as=publish_as,
                 )
@@ -776,6 +791,7 @@ def _apply_plan(
                         sign=not held,
                         repo=repo,
                         order=order,
+                        skipped=skipped,
                     )
                 if held and staging is not None and out_digest is not None:
                     # Last, once the image is stamped and attested: an entry promises an

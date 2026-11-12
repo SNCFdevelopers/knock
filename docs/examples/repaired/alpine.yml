@@ -1,0 +1,38 @@
+# Repair (rebuild path) — upgrade OS packages and run as a non-root user, on order.
+# Decisions: docs/architecture/decisions/0054-upgrade-packages-step.md,
+#            docs/architecture/decisions/0060-set-user-on-order.md
+#
+# As redis.yml, plus `setUser` last in `remediate:`. An orchestrator orders the repair when the
+# source was refused on rules a repair fixes: here, fixable CVEs in apk packages and an image
+# that runs as root. `setUser` applies to a source that runs as root only (no `User`, or `root`,
+# `0`, `0:0`, `root:root`). A source that declares another user keeps it: the step is skipped,
+# the stamp carries `io.knock.remediation.skipped: setUser:source-not-root`, and the signed
+# predicate lists it under `remediation.skipped`. `setUser` alters behavior, so the import
+# declares a `probe`, run inside the repaired image as its final user before it is staged.
+#
+#   KNOCK_TRANSFORM_PACKAGE_MIRRORS='{"corp": {"apk": "https://mirror.corp/alpine"}}'
+#
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata:
+  name: alpine-repaired
+spec:
+  artifactType: image
+  source:
+    registry: docker.io
+    repository: library/alpine
+  imports:
+    - name: v3
+      owners:
+        - group:default/platform
+      tags:
+        includeRegex: "^3\\.18\\."
+      probe:
+        command: [id, -u]                              # runs as the final user
+      remediate:
+        - rewritePackageSources: { mirror: corp }
+        - upgradePackages: {}
+        - setUser: { user: "65534:65534" }             # `nobody` in Alpine; last step, once
+      destinations:
+        - project: repaired
+          repository: alpine

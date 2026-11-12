@@ -2,7 +2,12 @@ import pytest
 
 from knock.domain.mirror_policy import TransformStep
 from knock.domain.transforms.base import ContextFile, ResolvedResource, ResolvedStep
-from knock.domain.transforms.render import Rendered, render
+from knock.domain.transforms.render import (
+    Rendered,
+    SkippedStep,
+    render,
+    without_set_user_on_non_root,
+)
 from knock.errors import UnsafeSourceUserError
 
 
@@ -187,3 +192,25 @@ def test_render_probe_is_from_the_digest_plus_one_exec_form_run() -> None:
     assert render_probe(
         "stage.local/runtime/redis@sha256:pushed", ["redis-server", "--version"]
     ) == ('FROM stage.local/runtime/redis@sha256:pushed\nRUN ["redis-server", "--version"]\n')
+
+
+# --- setUser under remediate applies to a root source only (utilisateur-reparable) ---
+
+_UP = ResolvedStep(step=TransformStep(name="upgradePackages", params={}), resources=())
+_SU = ResolvedStep(step=TransformStep(name="setUser", params={"user": "65534:65534"}), resources=())
+
+
+@pytest.mark.parametrize("user", ["", "root", "0", "0:0", "root:root"])
+def test_set_user_is_kept_on_a_root_source(user: str) -> None:
+    assert without_set_user_on_non_root([_UP, _SU], user) == ([_UP, _SU], [])
+
+
+def test_set_user_is_skipped_on_a_non_root_source() -> None:
+    assert without_set_user_on_non_root([_UP, _SU], "999:999") == (
+        [_UP],
+        [SkippedStep("setUser", "source-not-root", "999:999")],
+    )
+
+
+def test_a_remediation_without_set_user_is_untouched() -> None:
+    assert without_set_user_on_non_root([_UP], "999:999") == ([_UP], [])

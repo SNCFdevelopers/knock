@@ -1180,7 +1180,7 @@ Must be one of:
 | **Additional properties** | Any type allowed |
 | **Default**               | `null`           |
 
-**Description:** Default remediation steps for every import. Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), after the transform steps; `transform` steps are applied to every rebuild. Accepts `upgradePackages` and `rewritePackageSources`.
+**Description:** Default remediation steps for every import. Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), after the transform steps; `transform` steps are applied to every rebuild. Accepts `upgradePackages`, `rewritePackageSources` and `setUser`, last; `setUser` applies to a source that runs as root only, and is skipped, and recorded as skipped, on any other.
 
 | Any of(Option)                                       |
 | ---------------------------------------------------- |
@@ -1935,7 +1935,7 @@ Must be one of:
 | **Additional properties** | Any type allowed |
 | **Default**               | `null`           |
 
-**Description:** Remediation steps (overrides defaults). Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), after the transform steps; `transform` steps are applied to every rebuild. Accepts `upgradePackages` and `rewritePackageSources`.
+**Description:** Remediation steps (overrides defaults). Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), after the transform steps; `transform` steps are applied to every rebuild. Accepts `upgradePackages`, `rewritePackageSources` and `setUser`, last; `setUser` applies to a source that runs as root only, and is skipped, and recorded as skipped, on any other.
 
 | Any of(Option)                                   |
 | ------------------------------------------------ |

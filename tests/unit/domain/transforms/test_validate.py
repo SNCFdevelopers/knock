@@ -205,3 +205,22 @@ def test_rejects_a_package_name_outside_the_alphabet(name: str) -> None:
 def test_rejects_an_empty_package_list() -> None:
     with pytest.raises(PolicyValidationError, match="removePackages"):
         validate_transform_steps([_step("removePackages", {"packages": []})])
+
+
+# --- setUser under remediate (utilisateur-reparable change) ---
+
+_SET_USER = ("setUser", {"user": "65534:65534"})
+
+
+def test_accepts_set_user_last_in_the_remediation() -> None:
+    _remediate(_step(*_REWRITE), _step(*_UPGRADE), _step(*_SET_USER))
+
+
+def test_rejects_a_step_after_set_user_in_the_remediation() -> None:
+    with pytest.raises(PolicyValidationError, match="transform, then remediation"):
+        _remediate(_step(*_REWRITE), _step(*_SET_USER), _step(*_UPGRADE))
+
+
+def test_rejects_set_user_in_both_the_transform_and_the_remediation() -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        _remediate(_step(*_SET_USER), after=(_step(*_REWRITE), _step(*_SET_USER)))

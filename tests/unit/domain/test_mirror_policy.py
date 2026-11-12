@@ -561,3 +561,46 @@ def test_an_unknown_step_is_still_a_plan_time_finding_not_a_parse_error() -> Non
     # The probe rule reads the vocabulary; a name outside it must not turn into a parse error
     # here, since `knock lint` reports it per step, with a location.
     _image_spec(None, [{"name": "v7", "tags": {}, "transform": [{"enableFips": {}}]}])
+
+
+# --- setUser under remediate (utilisateur-reparable change) ---
+
+_REMEDIATE_SET_USER = [
+    {"rewritePackageSources": {"mirror": "corp"}},
+    {"upgradePackages": {}},
+    {"setUser": {"user": "65534:65534"}},
+]
+
+
+def test_set_user_under_remediate_without_a_probe_is_refused() -> None:
+    with pytest.raises(PolicyValidationError) as e:
+        _image_spec(None, [{"name": "v3", "tags": {}, "remediate": _REMEDIATE_SET_USER}])
+    assert "v3" in str(e.value) and "setUser" in str(e.value) and "probe" in str(e.value)
+
+
+def test_set_user_under_the_defaults_remediate_requires_a_probe() -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        _image_spec({"remediate": _REMEDIATE_SET_USER}, [{"name": "v3", "tags": {}}])
+
+
+def test_set_user_under_a_variant_remediate_requires_a_probe() -> None:
+    with pytest.raises(PolicyValidationError, match="setUser"):
+        _image_spec(
+            None,
+            [
+                {
+                    "name": "v3",
+                    "tags": {},
+                    "variants": [{"name": "r", "remediate": _REMEDIATE_SET_USER}],
+                }
+            ],
+        )
+
+
+@pytest.mark.parametrize("where", ["import", "defaults"])
+def test_set_user_under_remediate_with_a_probe_is_accepted(where: str) -> None:
+    probe = {"probe": {"command": ["id", "-u"]}}
+    imp = {"name": "v3", "tags": {}, "remediate": _REMEDIATE_SET_USER}
+    if where == "import":
+        imp |= probe
+    _image_spec(probe if where == "defaults" else None, [imp])
