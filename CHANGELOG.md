@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/SNCFdevelopers/knock/compare/v0.18.0...v0.19.0) (2026-11-12)
+
+
+### Features
+
+* **transforms:** setUser sous remediate:, pour une source root seulement ([#337](https://github.com/SNCFdevelopers/knock/issues/337)) ([ac1e110](https://github.com/SNCFdevelopers/knock/commit/ac1e110827a2b5a4c85005c15a0d156460b660ec))
+
 ## [0.18.0](https://github.com/SNCFdevelopers/knock/compare/v0.17.0...v0.18.0) (2026-11-08)
 
 
