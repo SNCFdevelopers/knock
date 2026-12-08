@@ -1,7 +1,10 @@
 # release-artifacts Specification
 
 ## Purpose
-TBD - created by archiving change adopt-esncf-foss-track. Update Purpose after archive.
+What every knock GitHub release carries beside its image: one SPDX SBOM per platform, taken from
+the SBOM BuildKit attaches to the image, and, once the repository is public, a signed build
+provenance attestation. Serves ADR-0004 of the `esncf-foss` governance track; the release workflow
+is a CI baseline file shared with regis and uske (ADR 0056).
 
 ## Requirements
 
