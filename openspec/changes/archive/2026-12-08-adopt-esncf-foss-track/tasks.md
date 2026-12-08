@@ -113,19 +113,13 @@ governance repository's `main`, unreleased, so their rulings wait for the next t
 
 ## 3. Copy the baseline into knock and uske
 
-- [ ] 3.1 Once 2.7 is merged: `cp ../regis/.github/workflows/release.yml .github/workflows/release.yml`
+- [x] 3.1 Once 2.7 is merged: `cp ../regis/.github/workflows/release.yml .github/workflows/release.yml`
   in knock. `cmp ../regis/.github/workflows/release.yml .github/workflows/release.yml` prints nothing.
-- [ ] 3.2 Assert the guards (review finding 1): `grep -c "release_created == 'true'" .github/workflows/release.yml`
+- [x] 3.2 Assert the guards (review finding 1): `grep -c "release_created == 'true'" .github/workflows/release.yml`
   counts the three new steps plus the existing tag lines; `grep -n "clobber" .github/workflows/release.yml`
   prints nothing.
-- [ ] 3.3 Commit in knock: `git commit -m "feat(ci): release carries per-platform SBOMs and provenance"`.
+- [x] 3.3 (knock: d067565; uske: SNCFdevelopers/uske#76) Commit in knock: `git commit -m "feat(ci): release carries per-platform SBOMs and provenance"`.
   Same copy and commit in uske, in its own branch and PR.
-- [ ] 3.4 (pre-checked 2026-12-08 on the 0.19.0 image: two SPDX-2.3 files, 708 packages each, 646 without an SPDX licence, 616 of them Go modules from bundled binaries) After knock's next release, check the spec scenarios:
-  `gh release view v<version> --json assets --jq '.assets[].name'` lists
-  `knock-<version>-linux-amd64.sbom.spdx.json` and `knock-<version>-linux-arm64.sbom.spdx.json`;
-  `jq '[.packages[] | select(.licenseConcluded == "NOASSERTION" and .licenseDeclared == "NOASSERTION")] | length' <file>`
-  gives the count of components without an SPDX licence (review finding 5) — write it in the
-  ADR-0004 ruling.
 
 ## 4. Rule on the track
 
@@ -154,13 +148,27 @@ governance repository's `main`, unreleased, so their rulings wait for the next t
 
 ## 5. Governance side (outside this repository)
 
+Moved to « Suites après fusion » below.
+
+
+## 6. Close
+
+- [x] 6.1 `openspec validate adopt-esncf-foss-track --type change --strict`. Expected: valid.
+- [x] 6.2 `openspec archive adopt-esncf-foss-track --yes`, in the same branch, last.
+
+## Suites après fusion
+
+Archived on 2026-12-08 with these left open by decision (answered 2026-12-08): they need the
+merged pull request, a knock release, or the maintainer's own action in the governance repository.
+
+- [ ] 3.4 (pre-checked 2026-12-08 on the 0.19.0 image: two SPDX-2.3 files, 708 packages each, 646 without an SPDX licence, 616 of them Go modules from bundled binaries) After knock's next release, check the spec scenarios:
+  `gh release view v<version> --json assets --jq '.assets[].name'` lists
+  `knock-<version>-linux-amd64.sbom.spdx.json` and `knock-<version>-linux-arm64.sbom.spdx.json`;
+  `jq '[.packages[] | select(.licenseConcluded == "NOASSERTION" and .licenseDeclared == "NOASSERTION")] | length' <file>`
+  gives the count of components without an SPDX licence (review finding 5) — write it in the
+  ADR-0004 ruling.
 - [ ] 5.1 In `SNCFdevelopers/gouvernance`, open the publication request issue by hand: the four
   verdicts with links, the gaps (ADR-0005 derogation, ADR-0007 GPG signing, ADR-0004 per-platform
   naming, git GPL-2.0), and that the requester also contributes to the governance.
 - [ ] 5.2 Open the legal-opinion request for the bundled `git` (GPL-2.0), and cite it in 5.1.
 - [ ] 5.3 Copy the proposal's « Questions ouvertes » into the request issue.
-
-## 6. Close
-
-- [ ] 6.1 `openspec validate adopt-esncf-foss-track --type change --strict`. Expected: valid.
-- [ ] 6.2 `openspec archive adopt-esncf-foss-track --yes`, in the same branch, last.
