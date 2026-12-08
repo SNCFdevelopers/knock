@@ -167,8 +167,8 @@ merged pull request, a knock release, or the maintainer's own action in the gove
   `jq '[.packages[] | select(.licenseConcluded == "NOASSERTION" and .licenseDeclared == "NOASSERTION")] | length' <file>`
   gives the count of components without an SPDX licence (review finding 5) — write it in the
   ADR-0004 ruling.
-- [ ] 5.1 In `SNCFdevelopers/gouvernance`, open the publication request issue by hand: the four
+- [x] 5.1 (SNCFdevelopers/gouvernance#119) In `SNCFdevelopers/gouvernance`, open the publication request issue by hand: the four
   verdicts with links, the gaps (ADR-0005 derogation, ADR-0007 GPG signing, ADR-0004 per-platform
   naming, git GPL-2.0), and that the requester also contributes to the governance.
-- [ ] 5.2 Open the legal-opinion request for the bundled `git` (GPL-2.0), and cite it in 5.1.
-- [ ] 5.3 Copy the proposal's « Questions ouvertes » into the request issue.
+- [x] 5.2 (comment on #119) Open the legal-opinion request for the bundled `git` (GPL-2.0), and cite it in 5.1.
+- [x] 5.3 Copy the proposal's « Questions ouvertes » into the request issue.
