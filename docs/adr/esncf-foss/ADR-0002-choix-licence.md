@@ -7,7 +7,7 @@ revision: 1
 date: 2026-12-08
 authors: [Tristan Rivoallan]
 supersedes: []
-check: # vide : la commande est nommée dans Decision, aucune ligne de shell ne la porte encore
+check: # vide : la vérification est suivie dans l'issue #88
 instructions:
   - Déclare dans `license` du manifeste racine un identifiant SPDX de la liste de cet ADR, et jamais une expression qui en sort.
   - Si la licence voulue est du second niveau ou hors liste, ouvre la demande d'avis du juridique avant de publier, et cite-la dans la demande de publication.
@@ -47,9 +47,9 @@ Le trait `esncf-foss.license.spdx` porte l'identifiant SPDX que le projet décla
 
 **Licence sortante : la licence du projet publié.**
 
-1. Le projet déclare **un seul identifiant SPDX** de la liste, dans `license` du manifeste racine (`package.json`, `pyproject.toml`) et dans un fichier `LICENSE` à la racine qui porte le texte intégral de la licence. Cet identifiant est la valeur du trait `esncf-foss.license.spdx`.
+1. Le projet déclare **un seul identifiant SPDX** de la liste (première consigne), et un fichier `LICENSE` à la racine porte le texte intégral de la licence.
 2. **Sans avis du juridique** : `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `CECILL-B`, `MIT`.
-3. **Avec avis du juridique**, tracé dans la demande de publication : `CECILL-2.1`, `CECILL-C`, `GPL-3.0-or-later`, `LGPL-3.0-or-later`, `AGPL-3.0-or-later`, `MPL-2.0`, `EPL-2.0`, `EUPL-1.2`. Ces licences imposent une réciprocité : qui redistribue une version modifiée doit publier sa source sous la même licence.
+3. **Avec avis du juridique** (deuxième consigne) : `CECILL-2.1`, `CECILL-C`, `GPL-3.0-or-later`, `LGPL-3.0-or-later`, `AGPL-3.0-or-later`, `MPL-2.0`, `EPL-2.0`, `EUPL-1.2`. Ces licences imposent une réciprocité : qui redistribue une version modifiée doit publier sa source sous la même licence.
 4. **Toute licence hors de ces deux niveaux**, y compris une expression composée (`MIT OR Apache-2.0`) et une licence de données (`etalab-2.0`, `ODbL-1.0`), passe par l'avis du juridique. Le comité de gouvernance l'accorde ensuite sous forme de dérogation.
 5. **Chaque fichier source porte sa licence et son copyright** selon REUSE, et `reuse lint` sort en 0.
 
@@ -61,7 +61,7 @@ Le trait `esncf-foss.license.spdx` porte l'identifiant SPDX que le projet décla
 9. Une dépendance dont la case vaut `Unknown` ou `Check dependency`, **sans licence déclarée**, ou dont la licence est **absente de la matrice** (c'est le cas de `CECILL-B`, `CECILL-2.1` et `CECILL-C`) va au juridique.
 10. La source des dépendances est le **SBOM** que le projet produit à chaque release (ADR du track sur le SBOM) : les licences y sont des identifiants SPDX, comme dans la matrice.
 
-**La commande qui vérifierait la règle** sur un projet publié, à écrire quand une règle l'exigera : comparer la licence déclarée (manifeste ou `LICENSE`) à la liste, puis lancer `reuse lint`, puis comparer les licences du SBOM à la matrice d'OSADL (règles 6 à 10). `check` reste vide d'ici là.
+**Contrôle.** La vérification à écrire est suivie dans l'issue [#88](https://github.com/SNCFdevelopers/gouvernance/issues/88) ; `check` reste vide d'ici là.
 
 **À valider par le juridique avant que le projet qui importe le track ne statue** : le recours à la matrice d'OSADL comme source de compatibilité, et la place des licences de données.
 

@@ -7,7 +7,7 @@ revision: 1
 date: 2026-12-08
 authors: [Tristan Rivoallan]
 supersedes: []
-check: test -z $(grep -L '^permissions:' .github/workflows/*.yml) && ! grep -rEl 'gh pr review|--approve' .github/workflows
+check: npx --no-install esncf-foss-check ADR-0007
 instructions:
   - Ne crée jamais de dépôt, ne change jamais la visibilité d'un dépôt et ne publie jamais un projet : seuls les owners de l'organisation le font, après une demande de publication acceptée.
   - Ne compte pas sur une protection de branche, un ruleset ni un environnement à relecteurs sur un dépôt privé : le plan free de GitHub ne les offre pas. Mets le contrôle dans la CI.
@@ -68,7 +68,7 @@ Adoptée le 2026-12-08. Constaté : `hosting.organization: SNCFdevelopers` (remo
 - `esncf-foss.hosting.commit_signing` : `ssh`.
 - `esncf-foss.hosting.workflow_permissions` : `read`.
 
-**Ce que `check` vérifie.** Que chaque workflow de `.github/workflows/` déclare `permissions:` au niveau racine, et qu'aucun ne contient `gh pr review` ni `--approve`. La signature des commits, la détection des secrets et l'invitation de collaborateurs ne se vérifient pas par une ligne de shell : elles passent par les consignes des agents et par le contrôle périodique de l'organisation.
+**Contrôle.** `esncf-foss-check ADR-0007` vérifie les règles 3 et 4. La signature des commits, la détection des secrets et l'invitation de collaborateurs ne se vérifient pas par une ligne de shell : elles passent par les consignes des agents et par le contrôle périodique de l'organisation.
 
 ## Consequences
 
