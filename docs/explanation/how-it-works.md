@@ -52,7 +52,7 @@ Beyond `reconcile`, the CLI offers:
   so `attach` volume doesn't pile up over time.
 
 See the [roadmap](../roadmap.md) for what is built versus planned, and the
-[design overview](../architecture/design.md) for the architecture.
+[architecture document](../architecture/README.md) for the architecture.
 
 ### Run it as a deployment
 
@@ -98,4 +98,4 @@ knock/
 The current adapters all shell out via `subprocess` (`regctl`, `buildctl`) or use the stdlib —
 there is no HTTP client. This keeps the business logic 100 % unit-testable with in-memory fakes
 (`tests/fakes/*`), and the adapters integration-testable in isolation with fake-bin shell scripts.
-The full picture — and the C4 model — is in [`docs/architecture/`](../architecture/design.md).
+The full picture — and the C4 model — is in [`docs/architecture/`](../architecture/README.md).

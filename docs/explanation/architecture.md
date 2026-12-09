@@ -136,8 +136,8 @@ flowchart LR
 
 ## Go deeper
 
-- [Architecture & design](../architecture/design.md) — full rationale, design decisions, and trade-offs
-- [The full C4 model (Structurizr views)](../architecture/) — System Landscape, Context, Container, Hexagon, Component, and Deployment views
+- [Architecture & design (arc42)](../architecture/README.md) — full rationale, design decisions, and trade-offs
+- [The LikeC4 model and its views](../architecture/README.md#the-model) — System Landscape, Context, Container, Hexagon, Component, and Deployment views
 - [Decision records](../architecture/decisions/) — ADRs linked to specs
 
 For in-depth coverage of specific subsystems, see [transforms and signed attestations](attestations.md), [SBOM generation and attachment](sbom.md), and [deletion and retention policy](deletion-and-retention.md).
