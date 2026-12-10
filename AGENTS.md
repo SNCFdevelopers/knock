@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to coding agents working with code in this repository. Claude Code reads it through `CLAUDE.md`.
+This file provides guidance to coding agents working with code in this repository.
 
 ## What knock is
 
