@@ -1,0 +1,70 @@
+// Element kinds of the knock model, carried over from the Structurizr styles.
+specification {
+  // No person shape: its Font Awesome icon does not render on GitHub.
+  element actor {
+    style {
+      color slate
+    }
+  }
+  element system {
+    style {
+      color primary
+    }
+  }
+  element external {
+    style {
+      color gray
+    }
+  }
+  element downstream {
+    style {
+      color green
+    }
+  }
+  element container {
+    style {
+      color blue
+    }
+  }
+  element component {
+    style {
+      color muted
+    }
+  }
+  element domain {
+    notation "Domain (pure)"
+    style {
+      color green
+    }
+  }
+  element port {
+    notation "Port"
+    style {
+      color indigo
+    }
+  }
+  element adapter {
+    notation "Adapter"
+    style {
+      color amber
+    }
+  }
+  element layer {
+    notation "Layer (Hexagon view only)"
+    style {
+      color sky
+    }
+  }
+
+  relationship data {
+    line dashed
+  }
+
+  deploymentNode environment
+  deploymentNode node
+  deploymentNode infra {
+    style {
+      color gray
+    }
+  }
+}

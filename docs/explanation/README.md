@@ -1,7 +1,7 @@
 # Explanation
 
 Understanding-oriented background: the why behind knock's design. The architecture deep-dive
-lives in [`docs/architecture/design.md`](../architecture/design.md), the roadmap in
+lives in [`docs/architecture/arc42/`](../architecture/README.md), the roadmap in
 [`docs/roadmap.md`](../roadmap.md), and the decision records in
 [`docs/architecture/decisions/`](../architecture/decisions/).
 

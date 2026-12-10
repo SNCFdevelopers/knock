@@ -131,4 +131,4 @@ The stamp carries lineage + owners; the SBOM carries the package inventory. knoc
 
 - `knock reconcile <policy>` — place + stamp + SBOM
 - Docs: https://github.com/SNCFdevelopers/knock/tree/main/docs
-- Architecture deep-dive: `docs/architecture/design.md`
+- Architecture deep-dive: `docs/architecture/arc42/`

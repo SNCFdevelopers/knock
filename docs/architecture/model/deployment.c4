@@ -1,0 +1,198 @@
+// Converted from the Structurizr workspace.dsl (change architecture-arc42-likec4), then kept by hand.
+deployment {
+
+  refEnv = environment "Greenfield — full GitOps platform (Reference B, advanced)" {
+    gitHost = node "Git host (Git server)" {
+      description "github.com/SNCFdevelopers/knock (or a fork) — deploy/argocd/"
+      rfRepo = infra "Manifests repo (git / GitOps)" {
+        description "root.yaml + apps/ + sources/* — a merged PR is the front door"
+      }
+      rfPolicyRepo = infra "Policy repo (org) (git / GitOps)" {
+        description "POLICY_REPO_URL — git-sync clones it; POLICY_DIR=docs/examples/reference (busybox copy + debian rebuild). ArgoCD never touches policies."
+      }
+    }
+    kubernetesCluster = node "Kubernetes cluster (Kubernetes)" {
+      description "kind (the demo) or a real cluster — same manifests (anti-drift)"
+      namespaceArgocd = node "namespace: argocd (Namespace)" {
+        description "ArgoCD controller"
+        rfRoot = infra "Application: knock-root (ArgoCD)" {
+          description "App-of-Apps; syncs the apps/ children from git (no demo/prod split)"
+        }
+        rfArgo = instanceOf argocd
+      }
+      namespaceKnock = node "namespace: knock (Namespace)" {
+        description "knock workloads (wave 1)"
+        cronjobKnockReconcile = node "CronJob: knock-reconcile (Kubernetes CronJob)" {
+          description "BUILDKIT_HOST wired via config (no CronJob patch). On kind: image knock:dev; reconciles the reference policy (copy + rebuild)"
+          rfKnock = instanceOf knock.knockCli
+          rfGit = infra "git-sync sidecar (git-sync)" {
+            description "Clones the policy repo into /policies"
+          }
+        }
+        deploymentBuildkitdOwnApp = node "Deployment: buildkitd (own app) (Kubernetes Deployment)" {
+          description "Rebuild add-on (rootless build engine) — its own ArgoCD Application"
+          rfBuild = instanceOf buildkit
+        }
+        rfEsObj = infra "ExternalSecret + ClusterSecretStore (ExternalSecret)" {
+          description "knock-secret-store → OpenBao (ESO vault provider)"
+        }
+        rfBlast = infra "Job: blast-radius (regctl)" {
+          description "BLAST_REPOS=demo/busybox demo/debian — reads stamps, answers the CVE-time query"
+        }
+        rfGc = infra "CronJob: knock-gc (Kubernetes CronJob)" {
+          description "Weekly knock gc --apply — collects superseded scan referrers (keep=2/older-than=30d). No git-sync/policies; walks the roster only."
+        }
+        rfDt = infra "Deployment: dependency-track (own app) (Kubernetes Deployment)" {
+          description "Worked-example SBOM consumer (apiserver + frontend, embedded H2) — its own ArgoCD Application (ADR 0035). Currency layer: package-level blast-radius. Fed the CycloneDX SBOM referrer knock attaches (KNOCK_SBOM_FORMATS), uploaded by publish-sbom."
+        }
+        rfPublishSbom = infra "Job: knock-publish-sbom (Kubernetes Job)" {
+          description "Fetches the CycloneDX SBOM referrer knock attaches to each placed image and uploads it to DT. regctl + python, no conversion. Twin of the blast-radius consumer."
+        }
+        rfScanAttach = infra "Job: knock-scan-attach (Kubernetes Job)" {
+          description "Off-the-shelf grype evaluates the SBOM referrer knock attached (grype sbom:, no registry creds); knock attach binds the SARIF as a signed referrer on the same digest. regctl + grype + knock, no derived image. grype pulls its CVE DB from the internet (air-gapped => mirror)."
+        }
+        rfMarkedWorkloads = node "marked workloads (team-a/b/c) (Kubernetes Deployment)" {
+          description "pause pods annotated with the placed/bypass digest — the runtime stand-in (namespaces-as-clusters)"
+          rfPausePods = infra "pause pods (Kubernetes Pod)" {
+            description "One pod per namespace (team-a/b/c), annotated with the placed/bypass digest; queried by blast-radius via kube API."
+          }
+        }
+      }
+      namespaceExternalSecrets = node "namespace: external-secrets (Namespace)" {
+        description "ESO operator (wave 0)"
+        rfEso = infra "External Secrets Operator (ESO)" {
+          description "Helm child; materializes the registry roster Secret"
+        }
+      }
+      namespaceOpenbao = node "namespace: openbao (Namespace)" {
+        description "Secret backend (wave 0)"
+        rfBao = infra "OpenBao (OpenBao)" {
+          description "Helm child (dev mode on kind); holds knock/registries"
+        }
+      }
+      namespaceRegistry = node "namespace: registry (Namespace)" {
+        description "Throwaway Zot — OCI registry + built-in web UI (make registry-ui); applied out-of-band by make demo, ArgoCD does not manage it"
+        rfDest = instanceOf destRegistries
+      }
+    }
+    internetOrgNetwork = node "Internet / org network (Network)" {
+      description "External to the cluster"
+      rfSrc = instanceOf sourceRegistries
+    }
+  }
+  localEnv = environment "Brownfield — drop-in to existing intake (make demo-mongobleed / make local)" {
+    operatorHost = node "Operator host (macOS / Linux)" {
+      description "Laptop / CI runner: runs kind, holds the policy clone"
+      loRepo = infra "Policy repo (git / GitOps)" {
+        description "docs/examples/reference — busybox copy + debian rebuild (git-sync’d)"
+      }
+      kindCluster = node "kind cluster (kind)" {
+        description "Single-node Kubernetes — overlay local (self-contained: buildkitd, no operators)"
+        namespaceKnock = node "namespace: knock (Namespace)" {
+          description "knock workloads"
+          cronjobKnockReconcile = node "CronJob: knock-reconcile (Kubernetes CronJob)" {
+            description "Suspended; one-shot via make local. Image knock:dev · team=platform · POLICY_DIR=docs/examples/reference"
+            loKnock = instanceOf knock.knockCli
+            loGit = infra "git-sync sidecar (git-sync)" {
+              description "Clones the policy repo into /policies"
+            }
+          }
+          deploymentBuildkitd = node "Deployment: buildkitd (Kubernetes Deployment)" {
+            description "Rootless build engine; pushes to the plain-HTTP Zot via registry.insecure derived from the roster tls_verify (generic component, no daemon config)"
+            loBuild = instanceOf buildkit
+          }
+          loSecret = infra "Secret: knock-registries (Secret)" {
+            description "Plain secret roster (no operators) — the inner-loop escape hatch"
+          }
+          loBlast = infra "Job: blast-radius (regctl)" {
+            description "BLAST_REPOS=demo/busybox demo/debian"
+          }
+          loGc = infra "CronJob: knock-gc (Kubernetes CronJob)" {
+            description "Suspended (like reconcile); fired on demand. knock gc --apply over the roster."
+          }
+          loDt = infra "Deployment: dependency-track (own app) (Kubernetes Deployment)" {
+            description "Worked-example SBOM consumer (apiserver + frontend, embedded H2) — (ADR 0035). Currency layer: package-level blast-radius. Fed the CycloneDX SBOM referrer knock attaches (KNOCK_SBOM_FORMATS), uploaded by publish-sbom."
+          }
+          loPublishSbom = infra "Job: knock-publish-sbom (Kubernetes Job)" {
+            description "Fetches the CycloneDX SBOM referrer knock attaches to each placed image and uploads it to DT. regctl + python, no conversion. Twin of the blast-radius consumer."
+          }
+          loScanAttach = infra "Job: knock-scan-attach (Kubernetes Job)" {
+            description "grype (off-the-shelf) on the SBOM referrer => knock attach the SARIF. No derived image, no registry creds for grype; grype pulls its CVE DB from the internet (air-gapped => mirror)."
+          }
+          loMarkedWorkloads = node "marked workloads (team-a/b/c) (Kubernetes Deployment)" {
+            description "pause pods annotated with the placed/bypass digest — the runtime stand-in (namespaces-as-clusters)"
+            loPausePods = infra "pause pods (Kubernetes Pod)" {
+              description "One pod per namespace (team-a/b/c), annotated with the placed/bypass digest; queried by blast-radius via kube API."
+            }
+          }
+        }
+        namespaceRegistry = node "namespace: registry (Namespace)" {
+          description "Throwaway Zot — plain HTTP; copied + rebuilt images pushed here; built-in web UI (make registry-ui)"
+          loDest = instanceOf destRegistries
+        }
+      }
+    }
+    internet = node "Internet (Network)" {
+      description "Public registries, external to the cluster"
+      loSrc = instanceOf sourceRegistries
+    }
+  }
+  showcaseEnv = environment "Showcase — public proof (GitHub Actions -> GHCR)" {
+    githubActionsRunner = node "GitHub Actions runner (GitHub Actions)" {
+      description "ubuntu-latest; weekly showcase run + nightly canary (throwaway namespace, non-blocking)"
+      shPolicies = infra "Pinned policy checkout (git)" {
+        description "actions/checkout of this repo at KNOCK_VERSION -> docs/examples/reference (busybox copy + debian-tz rebuild). Never copied into the showcase repo: the visitor verifies the exact file on GitHub."
+      }
+      containerKnock = node "container: knock (Docker)" {
+        description "ghcr.io/<owner>/knock:KNOCK_VERSION, pinned in knock.env and bumped by Renovate (the canary builds from main instead)"
+        shKnock = instanceOf knock.knockCli
+      }
+      containerBuildkitd = node "container: buildkitd (Docker)" {
+        description "moby/buildkit side container (BUILDKIT_HOST); needed by the debian-tz rebuild path. Pushes on its own behalf, so the GHCR docker config must be mounted for it."
+        shBuild = instanceOf buildkit
+      }
+      shBypass = infra "Bypass push (regctl)" {
+        description "regctl image copy of an image that never came through the front door — the manual counter-example the README’s commands fail on."
+      }
+      shVerify = infra "verify.sh (regctl / cosign)" {
+        description "The README’s own commands, replayed against what was just published: read the stamp, list the SBOM referrer, verify the attestation. knock has no transaction, so this is what stops a half-stamped publish from going public."
+      }
+    }
+    githubSigstore = node "GitHub / Sigstore (Internet)" {
+      description "Public services backing the proof"
+      shGhcr = instanceOf destRegistries
+      shSigning = instanceOf signingService
+      shRekor = instanceOf transparencyLog
+    }
+    internet = node "Internet (Network)" {
+      description "Public upstreams (authenticated: a Docker Hub PAT, else the shared runner IPs are throttled)"
+      shSrc = instanceOf sourceRegistries
+    }
+  }
+
+  refEnv.kubernetesCluster.namespaceArgocd.rfArgo -[data]-> refEnv.gitHost.rfRepo "Pulls manifests (App-of-Apps) [git]"
+  refEnv.kubernetesCluster.namespaceArgocd.rfRoot -> refEnv.kubernetesCluster.namespaceKnock.cronjobKnockReconcile.rfKnock "Syncs the knock install [ArgoCD]"
+  refEnv.kubernetesCluster.namespaceArgocd.rfRoot -> refEnv.kubernetesCluster.namespaceKnock.deploymentBuildkitdOwnApp.rfBuild "Syncs the buildkitd app [ArgoCD]"
+  refEnv.kubernetesCluster.namespaceExternalSecrets.rfEso -[data]-> refEnv.kubernetesCluster.namespaceOpenbao.rfBao "Reads knock/registries [vault API]"
+  refEnv.kubernetesCluster.namespaceKnock.rfEsObj -> refEnv.kubernetesCluster.namespaceExternalSecrets.rfEso "Requests the roster Secret [ESO]"
+  refEnv.kubernetesCluster.namespaceKnock.cronjobKnockReconcile.rfKnock -[data]-> refEnv.kubernetesCluster.namespaceKnock.rfEsObj "Reads the registry roster [env (secretRef)]"
+  refEnv.kubernetesCluster.namespaceKnock.cronjobKnockReconcile.rfGit -> refEnv.gitHost.rfPolicyRepo "Pulls policies [git]"
+  refEnv.kubernetesCluster.namespaceKnock.rfBlast -[data]-> refEnv.kubernetesCluster.namespaceRegistry.rfDest "Reads provenance stamps [regctl]"
+  refEnv.kubernetesCluster.namespaceKnock.rfScanAttach -[data]-> refEnv.kubernetesCluster.namespaceRegistry.rfDest "Fetches the SBOM referrer; attaches grype’s SARIF [regctl]"
+  refEnv.kubernetesCluster.namespaceKnock.rfBlast -> refEnv.kubernetesCluster.namespaceKnock.rfMarkedWorkloads.rfPausePods "Lists pods, joins digest -> cluster (kube API) [kubectl / kube API]"
+  refEnv.kubernetesCluster.namespaceKnock.rfGc -[data]-> refEnv.kubernetesCluster.namespaceRegistry.rfDest "Collects superseded scan referrers [regctl]"
+  refEnv.kubernetesCluster.namespaceKnock.rfPublishSbom -[data]-> refEnv.kubernetesCluster.namespaceRegistry.rfDest "Fetches the CycloneDX SBOM referrer [regctl]"
+  refEnv.kubernetesCluster.namespaceKnock.rfPublishSbom -[data]-> refEnv.kubernetesCluster.namespaceKnock.rfDt "Uploads the SBOM [Dependency-Track API]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.cronjobKnockReconcile.loGit -> localEnv.operatorHost.loRepo "Pulls policies [git]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.loBlast -[data]-> localEnv.operatorHost.kindCluster.namespaceRegistry.loDest "Reads provenance stamps [regctl]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.loBlast -> localEnv.operatorHost.kindCluster.namespaceKnock.loMarkedWorkloads.loPausePods "Lists pods, joins digest -> cluster (kube API) [kubectl / kube API]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.loGc -[data]-> localEnv.operatorHost.kindCluster.namespaceRegistry.loDest "Collects superseded scan referrers [regctl]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.loScanAttach -[data]-> localEnv.operatorHost.kindCluster.namespaceRegistry.loDest "Fetches the SBOM referrer; attaches grype’s SARIF [regctl]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.loPublishSbom -[data]-> localEnv.operatorHost.kindCluster.namespaceRegistry.loDest "Fetches the CycloneDX SBOM referrer [regctl]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.loPublishSbom -[data]-> localEnv.operatorHost.kindCluster.namespaceKnock.loDt "Uploads the SBOM [Dependency-Track API]"
+  localEnv.operatorHost.kindCluster.namespaceKnock.cronjobKnockReconcile.loKnock -[data]-> localEnv.operatorHost.kindCluster.namespaceKnock.loSecret "Reads the registry roster [env (secretRef)]"
+  showcaseEnv.githubActionsRunner.containerKnock.shKnock -[data]-> showcaseEnv.githubActionsRunner.shPolicies "Reads the pinned policies [filesystem]"
+  showcaseEnv.githubActionsRunner.shBypass -> showcaseEnv.githubSigstore.shGhcr "Pushes an unstamped, unsigned image [regctl]"
+  showcaseEnv.githubActionsRunner.shVerify -[data]-> showcaseEnv.githubSigstore.shGhcr "Re-reads the stamp and the SBOM referrer [regctl]"
+  showcaseEnv.githubActionsRunner.shVerify -[data]-> showcaseEnv.githubSigstore.shRekor "Verifies the attestation identity [cosign]"
+}

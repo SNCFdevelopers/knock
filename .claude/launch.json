@@ -13,20 +13,18 @@
       "port": 3000
     },
     {
-      "name": "structurizr",
-      "runtimeExecutable": "docker",
+      "name": "likec4",
+      "runtimeExecutable": "npm",
       "runtimeArgs": [
-        "run",
-        "--rm",
-        "-p",
-        "8081:8080",
-        "-v",
-        "./docs/architecture:/usr/local/structurizr",
-        "structurizr/structurizr",
-        "local"
+        "exec",
+        "--prefix",
+        "docs/architecture",
+        "--",
+        "likec4",
+        "start",
+        "docs/architecture/model"
       ],
-      "port": 8081,
-      "autoPort": false
+      "port": 5173
     }
   ]
 }
