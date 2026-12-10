@@ -1,0 +1,448 @@
+// Converted from the Structurizr workspace.dsl (change architecture-arc42-likec4), then kept by hand.
+model {
+
+  platformEng = actor "Platform / Security Engineer" {
+    description "Owns the hardening policy and the registry roster; operates knock as the single front door for external images."
+  }
+  productTeam = actor "Product / Application Team" {
+    description "Declares its imports as MirrorPolicy files and consumes the hardened, stamped images."
+  }
+  incidentResponder = actor "Incident Responder (SRE / Security)" {
+    description "At CVE time, computes the blast-radius from knock’s provenance stamp."
+  }
+  knock = system "knock" {
+    description "Single front door / stamper: mirrors external container images, optionally rebuilds them through a hardening policy, and stamps them with standardized, portable provenance."
+    knockCli = container "knock CLI" {
+      description "Reconcile engine: loads MirrorPolicy files, mirrors or rebuilds images and stamps them with provenance. Runs as a CLI / Job; the runtime image bundles regctl + buildctl."
+      technology "Python · Typer"
+      cliMain = component "main (Typer)" {
+        description "Typer entrypoint; maps exceptions to exit codes."
+        technology "Typer"
+      }
+      cliReconcile = component "reconcile (Typer)" {
+        description "The reconcile command: builds the composition root, runs the loop, renders the report."
+        technology "Typer"
+      }
+      cliPurge = component "purge (Typer)" {
+        description "The purge command: scans pending-deletion marks, queries the usage oracle, applies hard-deletes for safely-unused tags."
+        technology "Typer"
+      }
+      cliAudit = component "audit (Typer)" {
+        description "The audit command: catalog-walks the registry, reports images missing the provenance stamp."
+        technology "Typer"
+      }
+      cliAttach = component "attach (Typer)" {
+        description "The attach command: ingests an upstream scan report and attaches it as a stamped OCI referrer."
+        technology "Typer"
+      }
+      cliGc = component "gc (Typer)" {
+        description "The gc command: catalog-walks the registry and deletes superseded scan-result referrers, keeping the N newest per (tool, format) older than a grace window."
+        technology "Typer"
+      }
+      cliVerify = component "verify (Typer)" {
+        description "The verify command: reads knock’s facts for a digest (signed scan attestation, stamp, SBOM referrer) and produces a single exit-0/1 gate verdict."
+        technology "Typer"
+      }
+      cliScan = component "scan (Typer)" {
+        description "The scan command group (knock-oci[scan] optional extra): reserve, attach, enqueue, reaper sub-commands for the incremental scan pipeline."
+        technology "Typer"
+      }
+      cliRender = component "render (Python)" {
+        description "Formats the RunReport to stdout (text / JSON)."
+        technology "Python"
+      }
+      cliDi = component "_di (Python)" {
+        description "Composition root: wires ports to adapters."
+        technology "Python"
+      }
+      ucLoader = component "loader (Python)" {
+        description "Loads and parses every MirrorPolicy file in a directory."
+        technology "Python"
+      }
+      ucReconcile = component "reconcile_policies (Python)" {
+        description "Driver: enforces the ownership invariant, shards, partitions policies by source class, runs one collision check across every planner’s aliases, then plan-then-apply. Isolated per policy, shardable for scale-out."
+        technology "Python"
+      }
+      ucPolicyPlanner = component "policy_planner (typing.Protocol)" {
+        description "The PolicyPlanner protocol (handles / plan / apply): one implementation per source class. An internal orchestration seam between use cases, deliberately NOT a port — ports/ is reserved for I/O boundaries an adapter implements."
+        technology "typing.Protocol"
+      }
+      ucReconcileRegistry = component "reconcile_registry (Python)" {
+        description "The registry-sourced planner: tag selection, variant expansion, copy or hardening rebuild, stamp, retention and deletion."
+        technology "Python"
+      }
+      ucReconcileGit = component "reconcile_git (Python)" {
+        description "The git-sourced planner: resolve the ref to a revision, compare against the destination’s sha-<revision> tags and moving ref-name alias, then import and/or re-point. Convergence = revision placed AND alias current. Under spec.admit it also signs the placed digest — before the alias, and backfilled onto converged revisions that carry no signature."
+        technology "Python"
+      }
+      ucIntake = component "intake (Python)" {
+        description "Fetch, verify the revision, stamp, package into a byte-reproducible zip and put one skill as an OCI artifact. Refuses a ref that moved between the caller’s resolve and this fetch, before anything is pushed."
+        technology "Python"
+      }
+      ucPurge = component "purge (use case) (Python)" {
+        description "Catalog-walks the registry for pending-deletion referrers; asks the usage oracle per digest; hard-deletes only the safely-unused. Fail-closed: oracle error ⇒ nothing purged."
+        technology "Python"
+      }
+      ucAudit = component "audit (use case) (Python)" {
+        description "Catalog-walks the registry and classifies each image as stamped or not; emits the coverage report + exit code."
+        technology "Python"
+      }
+      ucAttach = component "attach (use case) (Python)" {
+        description "Resolves the subject digest, summarizes the ingested scan report, and puts it as a stamped OCI referrer."
+        technology "Python"
+      }
+      ucGc = component "gc (use case) (Python)" {
+        description "Catalog-walks the registry for scan-result referrers and collects the superseded ones (keep N newest per (tool, format) older than a grace window); pure temporal decision, no usage oracle. Dry-run by default."
+        technology "Python"
+      }
+      ucVerify = component "verify (use case) (Python)" {
+        description "Resolves stamp annotations, SBOM referrers, and verified scan predicates for a digest; delegates to domain evaluate(); returns a VerifyReport. Read-only."
+        technology "Python"
+      }
+      ucScanWorker = component "scan_worker (Python)" {
+        description "handle_reservation + make_scan_and_attach: claims a digest from the queue, runs the scan-and-attach pipeline, and ACKs or NACKs the reservation."
+        technology "Python"
+      }
+      ucReport = component "report (Pydantic)" {
+        description "RunReport contract + worst-wins exit code."
+        technology "Pydantic"
+      }
+      ucRegistrySession = component "registry_session (Python)" {
+        description "Shared use-case helper: configure TLS/CA + login once per host (idempotent via caller-owned logged_in set). Used by reconcile, audit, and attach."
+        technology "Python"
+      }
+      domSchema = domain "policy schema (Pydantic)" {
+        description "MirrorPolicy model + published JSON Schema."
+        technology "Pydantic"
+      }
+      domPlanning = domain "planning pipeline (Pure Python)" {
+        description "Tag selection, aliases, semver, variants, expand, reconcile plan, collision, sharding, retention."
+        technology "Pure Python"
+      }
+      domTransform = domain "transform engine (Pure Python)" {
+        description "Pluggable transform-step vocabulary: base, steps, registry, render, version."
+        technology "Pure Python"
+      }
+      domStamp = domain "provenance stamp (Pure Python)" {
+        description "Builds the OCI-standard + io.knock.* provenance annotations."
+        technology "Pure Python"
+      }
+      domCoverage = domain "coverage (Pure Python)" {
+        description "Pure stamp-presence predicate: is the image knock-stamped?"
+        technology "Pure Python"
+      }
+      domAttestation = domain "attestation predicate (Pure Python)" {
+        description "Builds the in-toto transform Statement (predicate type /v1)."
+        technology "Pure Python"
+      }
+      domScan = domain "scan ingestion (Pure Python)" {
+        description "Detects the scan-report format, parses it (e.g. SARIF), and summarizes it into stamp annotations."
+        technology "Pure Python"
+      }
+      domSbom = domain "SBOM facts (Pure Python)" {
+        description "SBOM format media-types and referrer annotation builder (domain/sbom.py)."
+        technology "Pure Python"
+      }
+      domVerify = domain "verify logic (Pure Python)" {
+        description "Pure gate evaluation: Requirement enum; evaluate() maps stamp/sbom presence and verified scan predicates to a VerifyReport (pass/fail + detail per requirement). Reuses gate_breached; fail-closed on missing/stale/unverifiable attestation."
+        technology "Pure Python"
+      }
+      domScanQueue = domain "scan queue logic (Pure Python)" {
+        description "Pure scan decision logic (domain/scan_queue.py): determines whether a placed digest needs scanning, deduplicates, and builds the ScanOutcome payload. No I/O. Under the ≥90 % domain gate + mypy --strict."
+        technology "Pure Python"
+      }
+      domPackaging = domain "packaging planner (Pure Python)" {
+        description "Pure archive plan over a walked tree (domain/packaging.py): refuses symlinks, escapes, backslashes, collisions, archives over 100 MiB, and trees with no recognisable plugin layout. Excludes VCS metadata at the walker, so every source inherits the protection."
+        technology "Pure Python"
+      }
+      portRegistry = port "RegistryPort (typing.Protocol)" {
+        description "OCI registry ops: list, inspect, copy, annotate, delete, login, referrer list/put/delete; list_repositories (catalog walk for purge)."
+        technology "typing.Protocol"
+      }
+      portBuilder = port "ImageBuilderPort (typing.Protocol)" {
+        description "Build and push an image from a Dockerfile + context."
+        technology "typing.Protocol"
+      }
+      portReporter = port "Reporter (typing.Protocol)" {
+        description "In-flight reconcile event journal."
+        technology "typing.Protocol"
+      }
+      portClock = port "ClockPort (typing.Protocol)" {
+        description "Injectable now()."
+        technology "typing.Protocol"
+      }
+      portUsageOracle = port "UsageOraclePort (typing.Protocol)" {
+        description "Was this image digest seen in prod since a given timestamp? (stateless, point-in-time query)."
+        technology "typing.Protocol"
+      }
+      portAttestor = port "AttestorPort (typing.Protocol)" {
+        description "Sign an in-toto Statement (DSSE) + attach it as an OCI referrer. Verify: cosign verify-attestation over a predicate type → list[VerifiedPredicate]. sign()/verify_signature() are the admission half, ref-generic: an image digest or a git-placed artifact digest alike."
+        technology "typing.Protocol"
+      }
+      portSbomGenerator = port "SbomGeneratorPort (typing.Protocol)" {
+        description "Generate package-level SBOM(s) for a placed image by digest; returns one document per format."
+        technology "typing.Protocol"
+      }
+      portQueue = port "QueuePort (typing.Protocol)" {
+        description "Enqueue a placed-image digest for scanning; claim the next Reservation (XAUTOCLAIM semantics); ACK or NACK. Optional — only present when knock-oci[scan] is installed."
+        technology "typing.Protocol"
+      }
+      portSource = port "SourcePort (typing.Protocol)" {
+        description "Non-registry upstream ingestion. resolve(origin, ref) returns the immutable revision WITHOUT materialising a tree, so the plan phase never clones; fetch(origin, ref, workdir) materialises it. The two must agree for the same inputs. Generic on purpose: git is the first such source, not the only one."
+        technology "typing.Protocol"
+      }
+      portArchiver = port "ArchiverPort (typing.Protocol)" {
+        description "Walks a fetched tree and writes a byte-reproducible zip from a planned entry list. Deliberately never faked — its defects are properties of a real filesystem."
+        technology "typing.Protocol"
+      }
+      adRegctl = adapter "RegctlAdapter (regctl)" {
+        description "Drives the regctl CLI via subprocess."
+        technology "regctl"
+      }
+      adBuildkit = adapter "BuildkitAdapter (buildctl)" {
+        description "Drives buildctl against buildkitd via subprocess (provenance attestation; no SBOM — superseded by SyftAdapter)."
+        technology "buildctl"
+      }
+      adReporter = adapter "StructlogReporter (structlog)" {
+        description "Writes the event journal to stderr."
+        technology "structlog"
+      }
+      adClock = adapter "SystemClock (stdlib)" {
+        description "OS wall clock."
+        technology "stdlib"
+      }
+      adUsageOracle = adapter "CommandUsageAdapter (subprocess)" {
+        description "Shells out to KNOCK_USAGE_ORACLE_CMD; passes digest + idle window via stdin (JSON); expects {last_seen} on stdout."
+        technology "subprocess"
+      }
+      adCosign = adapter "CosignAdapter (cosign)" {
+        description "Drives the cosign CLI via subprocess (keyless | kms | key)."
+        technology "cosign"
+      }
+      adSyft = adapter "SyftAdapter (syft)" {
+        description "Drives the syft CLI via subprocess; config-file auth/TLS; lazy binary resolution."
+        technology "syft"
+      }
+      adRedisStreams = adapter "RedisStreamsAdapter (redis-py 8)" {
+        description "Drives redis-py 8 Streams (XADD / XAUTOCLAIM / XACK / XTRIM); consumer-group semantics; RESP3. Part of the knock-oci[scan] optional extra."
+        technology "redis-py 8"
+      }
+      adGit = adapter "GitAdapter (git)" {
+        description "Drives the git CLI via subprocess: ls-remote to resolve a ref without cloning, depth-1 fetch + checkout to materialise the tree. Refuses a non-empty workdir; ’--’ before positionals blocks option injection from a policy field."
+        technology "git"
+      }
+      adArchiver = adapter "LocalArchiver (stdlib)" {
+        description "Walks a real filesystem tree and writes the reproducible zip (fixed date_time, explicit ZipInfo, atomic replace)."
+        technology "stdlib"
+      }
+      config = component "config (Pydantic Settings)" {
+        description "Reads KNOCK_* settings + roster resolvers — the only os.environ reader."
+        technology "Pydantic Settings"
+      }
+      layCli = layer "cli (driving side)" {
+        description "Thin Typer entrypoint + composition root (_di)."
+        technology "driving side"
+      }
+      layUc = layer "use cases (application)" {
+        description "Orchestrates the reconcile flow; depends only on ports."
+        technology "application"
+      }
+      layDomain = layer "domain (pure core)" {
+        description "Pure core: policy schema, planning, transforms, provenance — no I/O."
+        technology "pure core"
+      }
+      layPorts = layer "ports (boundary)" {
+        description "typing.Protocol interfaces — the hexagon’s boundary."
+        technology "boundary"
+      }
+      layAdapters = layer "adapters (driven side)" {
+        description "Implement the ports; reach the external systems (subprocess / stdlib)."
+        technology "driven side"
+      }
+    }
+  }
+  redisBroker = external "Redis (Streams)" {
+    description "Message broker for the scan pipeline: reconcile enqueues placed-image digests; scan workers claim reservations via XAUTOCLAIM (consumer groups). Optional — only required when the knock-oci[scan] extra is installed."
+  }
+  sourceRegistries = external "Source Registries" {
+    description "External public OCI registries (Docker Hub, Quay, GHCR) the images originate from."
+  }
+  sourceRepositories = external "Source Repositories (git)" {
+    description "External git hosts holding source-derived artifacts — agent skills and other content that is published as a repository rather than as an image. knock resolves a ref to an immutable commit and fetches that tree; it never writes back."
+  }
+  destRegistries = external "Destination Registries" {
+    description "The organization’s private OCI registries — any dist-spec registry (Harbor, Zot, …); destination for the stamped images, addressed generically via regctl."
+  }
+  buildkit = external "BuildKit" {
+    description "OCI build engine knock drives to rebuild and harden images."
+  }
+  packageMirror = external "Internal Package Mirror" {
+    description "The organization’s internal apt/apk mirror; the hardening rebuild rewrites the image’s package sources to it."
+  }
+  observability = downstream "Observability / CMDB" {
+    description "The organization’s existing query stack; reads the provenance stamp to answer blast-radius questions during an incident."
+  }
+  reaper = downstream "Deletion reaper (external)" {
+    description "Verifies prod usage and purges tags knock marked pending-deletion."
+  }
+  usageOracle = external "Usage oracle / observability" {
+    description "Answers ’was this image’s content seen in production lately?’ (e.g. Datadog). Queried point-in-time by knock purge; never owned by knock."
+  }
+  signingService = external "Signing / Key service" {
+    description "KMS or Fulcio (keyless CA) that knock’s attestor uses to sign in-toto attestations (DSSE). Trust is org configuration, not baked in."
+  }
+  transparencyLog = downstream "Transparency log (Rekor)" {
+    description "Optional append-only signature log; blank in air-gapped orgs. knock can point at one but never deploys it."
+  }
+  upstreamScanner = external "Upstream Scanner" {
+    description "Produces vulnerability / EOL scan reports (CI pipeline, registry-native scanner, or scan service). knock ingests the report; it never calls the scanner."
+  }
+  argocd = external "ArgoCD" {
+    description "GitOps controller: the App-of-Apps that syncs the knock install from git. This IS the reference deployment — and the demo on kind. The kubectl apply -k overlays/local path is the inner-loop escape hatch, not a separate blueprint."
+  }
+
+  platformEng -> knock "Configures the hardening policy + registry roster, runs / schedules reconcile [CLI]"
+  productTeam -> knock "Declares its imports as MirrorPolicy files [YAML]"
+  knock -> sourceRegistries "Lists tags, inspects digests, copies images [regctl]"
+  knock -> sourceRepositories "Resolves a ref to a commit; fetches the tree at that revision [git]"
+  knock -> destRegistries "Reads mirror state; copies, stamps, retags, deletes [regctl (dist-spec)]"
+  knock -> buildkit "Submits the hardening rebuild (internal CA trust, package mirror) [buildctl]"
+  buildkit -> packageMirror "Pulls packages during the hardening rebuild [apt / apk]"
+  productTeam -> destRegistries "Pulls the hardened images [docker pull (OCI)]"
+  observability -[data]-> destRegistries "Reads provenance stamps on images [scan / API]"
+  incidentResponder -> observability "Queries blast-radius (at CVE time) [Query UI]"
+  reaper -[data]-> destRegistries "Discovers pending-deletion referrers, verifies usage, purges [OCI referrers API]"
+  knock -> usageOracle "Queries prod usage at purge time (knock purge) [subprocess (KNOCK_USAGE_ORACLE_CMD)]"
+  knock -> signingService "Signs in-toto attestations (DSSE) [cosign]"
+  knock -> transparencyLog "Records the signature (optional; blank => skipped) [cosign / rekor]"
+  upstreamScanner -> knock "Produces scan reports ingested by [SARIF / file]"
+  knock -> redisBroker "Enqueues placed-image digests; scan workers claim reservations (knock-oci[scan] optional) [redis-py 8 / RESP3 Streams]"
+  argocd -> knock "Syncs the install manifests from git into the cluster (App-of-Apps reference) [GitOps]"
+  platformEng -> knock.knockCli.cliReconcile "Configures policy + roster, runs / schedules reconcile [CLI]"
+  productTeam -> knock.knockCli.ucLoader "Provides MirrorPolicy files [YAML]"
+  knock.knockCli.cliMain -> knock.knockCli.cliReconcile "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliPurge "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliAudit "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliAttach "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliGc "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliVerify "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliScan "Registers the command group (knock-oci[scan]) [Typer]"
+  knock.knockCli.cliAudit -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliAudit -> knock.knockCli.ucAudit "Runs the audit [Python]"
+  knock.knockCli.ucAudit -> knock.knockCli.domCoverage "Classifies each image [Python]"
+  knock.knockCli.ucAudit -> knock.knockCli.portRegistry "Catalog-walks + reads annotations [Protocol]"
+  knock.knockCli.ucAudit -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.cliAttach -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliAttach -> knock.knockCli.ucAttach "Runs the ingest [Python]"
+  upstreamScanner -> knock.knockCli.ucAttach "Provides scan reports [SARIF / file]"
+  knock.knockCli.ucAttach -> knock.knockCli.domScan "Detects format, parses & summarizes the report [Python]"
+  knock.knockCli.ucAttach -> knock.knockCli.portRegistry "Resolves the subject digest + puts the scan referrer [Protocol]"
+  knock.knockCli.ucAttach -> knock.knockCli.portClock "Reads now() [Protocol]"
+  knock.knockCli.ucAttach -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry (host-match or --registry override) [Python]"
+  knock.knockCli.cliPurge -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliPurge -> knock.knockCli.ucPurge "Runs the purge [Python]"
+  knock.knockCli.cliPurge -> knock.knockCli.portClock "Reads now() [Protocol]"
+  knock.knockCli.cliGc -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliGc -> knock.knockCli.ucGc "Runs the gc [Python]"
+  knock.knockCli.cliGc -> knock.knockCli.portClock "Reads now() [Protocol]"
+  knock.knockCli.cliVerify -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliVerify -> knock.knockCli.ucVerify "Runs the gate evaluation [Python]"
+  knock.knockCli.cliVerify -> knock.knockCli.portClock "Reads now() [Protocol]"
+  knock.knockCli.cliReconcile -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliReconcile -> knock.knockCli.ucLoader "Loads policies [Python]"
+  knock.knockCli.cliReconcile -> knock.knockCli.ucReconcile "Runs reconciliation [Python]"
+  knock.knockCli.cliReconcile -> knock.knockCli.cliRender "Renders the report [Python]"
+  knock.knockCli.cliReconcile -> knock.knockCli.portClock "Reads now() [Protocol]"
+  knock.knockCli.cliDi -> knock.knockCli.config "Reads KNOCK_* settings [Pydantic Settings]"
+  knock.knockCli.cliDi -> knock.knockCli.adRegctl "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adBuildkit "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adReporter "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adClock "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adUsageOracle "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adGit "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adArchiver "Wires [DI]"
+  knock.knockCli.ucLoader -> knock.knockCli.domSchema "Parses MirrorPolicy [Pydantic]"
+  knock.knockCli.ucReconcile -> knock.knockCli.ucReport "Builds the RunReport [Python]"
+  knock.knockCli.ucReconcile -> knock.knockCli.domPlanning "Enforces the ownership invariant, shards, and detects dest-repo + alias collisions across every planner [Python]"
+  knock.knockCli.ucReconcile -> knock.knockCli.portReporter "Uses [Protocol]"
+  knock.knockCli.ucReconcile -> knock.knockCli.ucPolicyPlanner "Dispatches plan / apply through [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucPolicyPlanner "Implements [Protocol]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.ucPolicyPlanner "Implements [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.domPlanning "Computes the import / update / delete plan [Python]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.domTransform "Renders & versions transforms [Python]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.domStamp "Builds provenance annotations [Python]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.portRegistry "Uses [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.portBuilder "Uses [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.portReporter "Uses [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.portSource "resolve(): the plan-phase read that keeps --dry-run from cloning [Protocol]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.portRegistry "Lists the destination’s tags; reads the alias stamp; copies the alias onto the revision tag [Protocol]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.portReporter "Uses [Protocol]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.ucIntake "Places one revision (passes the planned revision as expected_revision) [Python]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.portAttestor "Signs the placed artifact at admission (spec.admit), before the alias designates it [Protocol]"
+  knock.knockCli.ucIntake -> knock.knockCli.portSource "fetch(): materialises the tree at the ref [Protocol]"
+  knock.knockCli.ucIntake -> knock.knockCli.portArchiver "Walks the tree and writes the reproducible zip [Protocol]"
+  knock.knockCli.ucIntake -> knock.knockCli.domPackaging "Plans the archive; refuses an unsafe or oversized tree [Python]"
+  knock.knockCli.ucIntake -> knock.knockCli.domStamp "Builds the base-less source-derived provenance annotations [Python]"
+  knock.knockCli.ucIntake -> knock.knockCli.portRegistry "put_artifact: pushes the stamped OCI artifact [Protocol]"
+  knock.knockCli.ucPurge -> knock.knockCli.portRegistry "Lists repos + referrers; hard-deletes purged tags [Protocol]"
+  knock.knockCli.ucPurge -> knock.knockCli.portUsageOracle "Was this digest seen in prod? [Protocol]"
+  knock.knockCli.ucPurge -> knock.knockCli.portClock "Computes idle window [Protocol]"
+  knock.knockCli.ucGc -> knock.knockCli.portRegistry "Lists repos + scan referrers; deletes superseded ones [Protocol]"
+  knock.knockCli.ucGc -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucVerify -> knock.knockCli.domVerify "Evaluates stamp / sbom / scan-pass outcomes [Python]"
+  knock.knockCli.ucVerify -> knock.knockCli.portRegistry "Reads annotations + lists SBOM referrers [Protocol]"
+  knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns list[VerifiedPredicate] [Protocol]"
+  knock.knockCli.ucVerify -> knock.knockCli.portClock "Reads now() for freshness [Protocol]"
+  knock.knockCli.ucVerify -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucRegistrySession -> knock.knockCli.portRegistry "Calls configure_registry + login [Protocol]"
+  knock.knockCli.adRegctl -> knock.knockCli.portRegistry "Implements [Protocol]"
+  knock.knockCli.adBuildkit -> knock.knockCli.portBuilder "Implements [Protocol]"
+  knock.knockCli.adReporter -> knock.knockCli.portReporter "Implements [Protocol]"
+  knock.knockCli.adClock -> knock.knockCli.portClock "Implements [Protocol]"
+  knock.knockCli.adUsageOracle -> knock.knockCli.portUsageOracle "Implements [Protocol]"
+  knock.knockCli.adGit -> knock.knockCli.portSource "Implements [Protocol]"
+  knock.knockCli.adArchiver -> knock.knockCli.portArchiver "Implements [Protocol]"
+  knock.knockCli.adRegctl -> sourceRegistries "Lists tags, inspects digests, copies images [regctl]"
+  knock.knockCli.adRegctl -> destRegistries "Reads mirror state; copies, stamps, retags, deletes [regctl (dist-spec)]"
+  knock.knockCli.adBuildkit -> buildkit "Submits the hardening rebuild (internal CA trust, package mirror) [buildctl]"
+  knock.knockCli.adUsageOracle -> usageOracle "Queries prod usage (KNOCK_USAGE_ORACLE_CMD) [subprocess (stdin/stdout JSON)]"
+  knock.knockCli.adGit -> sourceRepositories "ls-remote to resolve the ref; depth-1 fetch of the tree [git]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.domAttestation "Builds the transform Statement (rebuild path) [Python]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.portAttestor "Signs the transform + SBOM predicates (both paths) [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.domSbom "Builds SBOM referrer annotations (both paths) [Python]"
+  knock.knockCli.cliDi -> knock.knockCli.adCosign "Wires [DI]"
+  knock.knockCli.adCosign -> knock.knockCli.portAttestor "Implements [Protocol]"
+  knock.knockCli.adCosign -> signingService "Signs attestations (DSSE) [cosign]"
+  knock.knockCli.adCosign -> transparencyLog "Records the signature (optional) [cosign / rekor]"
+  knock.knockCli.cliDi -> knock.knockCli.adSyft "Wires [DI]"
+  knock.knockCli.adSyft -> knock.knockCli.portSbomGenerator "Implements [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.portSbomGenerator "Generates SBOM(s) after placing each image (both paths) [Protocol]"
+  knock.knockCli.adSyft -> destRegistries "Scans the placed image by digest [syft]"
+  knock.knockCli.cliScan -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliScan -> knock.knockCli.ucScanWorker "Runs reserve / attach / reaper [Python]"
+  knock.knockCli.cliScan -> knock.knockCli.portQueue "Enqueues (enqueue sub-command) [Protocol]"
+  knock.knockCli.ucScanWorker -> knock.knockCli.domScanQueue "Pure scan decision logic [Python]"
+  knock.knockCli.ucScanWorker -> knock.knockCli.portQueue "Claims and ACKs/NACKs reservations [Protocol]"
+  knock.knockCli.ucScanWorker -> knock.knockCli.ucAttach "Runs the scan-and-attach pipeline per reservation [Python]"
+  knock.knockCli.cliDi -> knock.knockCli.adRedisStreams "Wires (knock-oci[scan] only) [DI]"
+  knock.knockCli.adRedisStreams -> knock.knockCli.portQueue "Implements [Protocol]"
+  knock.knockCli.adRedisStreams -> redisBroker "XADD / XAUTOCLAIM / XACK / XTRIM via RESP3 [redis-py 8]"
+  platformEng -> knock.knockCli.layCli "Runs / schedules reconcile [CLI]"
+  productTeam -> knock.knockCli.layCli "Provides MirrorPolicy files [YAML]"
+  knock.knockCli.layCli -> knock.knockCli.layUc "Invokes use cases [Python]"
+  knock.knockCli.layCli -> knock.knockCli.config "Reads settings [Pydantic Settings]"
+  knock.knockCli.layCli -> knock.knockCli.layAdapters "Wires (composition root) [DI]"
+  knock.knockCli.layUc -> knock.knockCli.layDomain "Orchestrates pure logic [Python]"
+  knock.knockCli.layUc -> knock.knockCli.layPorts "Depends on [Protocol]"
+  knock.knockCli.layAdapters -> knock.knockCli.layPorts "Implement [Protocol]"
+  knock.knockCli.layAdapters -> sourceRegistries "Lists, inspects, copies images [regctl]"
+  knock.knockCli.layAdapters -> sourceRepositories "Resolves refs; fetches source trees [git]"
+  knock.knockCli.layAdapters -> destRegistries "Copies, stamps, retags, deletes [regctl]"
+  knock.knockCli.layAdapters -> buildkit "Submits the hardening rebuild [buildctl]"
+  knock.knockCli.layAdapters -> usageOracle "Queries prod usage (purge) [subprocess]"
+  knock.knockCli.layAdapters -> signingService "Signs attestations [cosign]"
+  knock.knockCli.layAdapters -> transparencyLog "Records the signature (optional) [cosign]"
+  knock.knockCli.layAdapters -> redisBroker "Enqueues / claims scan reservations (knock-oci[scan] optional) [redis-py 8]"
+}

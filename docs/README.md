@@ -2,7 +2,7 @@
 
 > **Documentation map** — [Tutorials](tutorials/README.md) (start with [Getting started](tutorials/getting-started.md))
 > · [How-to guides](how-to/README.md) · [Reference](reference/README.md) · [Explanation](explanation/README.md)
-> · [Architecture](architecture/README.md) ([design](architecture/design.md), [decisions](architecture/decisions/))
+> · [Architecture](architecture/README.md) ([arc42](architecture/arc42/01-introduction-and-goals.md), [decisions](architecture/decisions/))
 > · [Roadmap](roadmap.md)
 
 ## 2 a.m. A critical CVE drops.
@@ -122,4 +122,4 @@ outlives the tool that wrote it.
 
 *Convinced, or want to see it run? → [Getting started](tutorials/getting-started.md)
 · [Example policies](reference/examples/README.md) · [Reference](reference/schemas/mirror-policy.md)
-· [The provenance contract](architecture/design.md)*
+· [The provenance contract](architecture/arc42/08-cross-cutting-concepts.md#provenance-stamp--the-label-is-the-product)*

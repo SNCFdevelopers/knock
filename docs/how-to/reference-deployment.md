@@ -14,7 +14,7 @@ If your team already runs a skopeo → Harbor intake and wants to drop knock in 
 The Argo reference reads its children **from git**, so it reflects what is *pushed*; `make local`
 is what you reach for to iterate on a local branch. Design rationale:
 [the spec](../superpowers/specs/2026-06-11-reference-deployment-design.md) and the C4
-[Deployment view](../architecture/workspace.dsl).
+[Deployment view](../architecture/arc42/07-deployment-view.md).
 
 Rendered, the reference stack `make demo` brings up on kind (the production blueprint, minus the optional add-ons) looks like this:
 

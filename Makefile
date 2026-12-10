@@ -262,19 +262,22 @@ demo-mongobleed: up-brownfield seed-incident ## Brownfield demo end-to-end: mong
 	    scripts/demo-gate.sh
 
 # ---- Contrat commun à regis, knock et uske : la CI n'appelle que ces cibles ----
-.PHONY: ci-tools lint test security image smoke settings
+.PHONY: ci-tools lint test security image smoke settings views
 
 CI_IMAGE ?= knock:ci
 
-ci-tools: ## Installe redis-server, que les tests d'intégration lancent eux-mêmes
+ci-tools: ## Installe redis-server, que les tests d'intégration lancent eux-mêmes, et la CLI LikeC4
 	sudo apt-get update -q && sudo apt-get install -y --no-install-recommends redis-server
+	npm ci --prefix docs/architecture --ignore-scripts --no-audit --no-fund
 
-lint: ## ruff, mypy strict, référence à jour
+lint: ## ruff, mypy strict, référence à jour, modèle LikeC4 et vues à jour
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy knock
 	$(MAKE) reference
 	test -z "$$(git status --porcelain -- docs/reference)" || { git status --short -- docs/reference; echo "docs/reference est périmé : lancer 'make reference' et commiter."; exit 1; }
+	npm exec --prefix docs/architecture -- likec4 validate docs/architecture/model
+	python3 docs/architecture/embed_views.py --check
 
 test: ## Tests et couverture de branches (90 %)
 	uv run python -m pytest
@@ -296,3 +299,6 @@ smoke: ## Vérifie qu'une image démarre : make smoke CI_IMAGE=<ref>
 
 settings: ## Applique .github/settings.json au dépôt
 	.github/apply-settings.sh
+
+views: ## Écrit les vues du modèle LikeC4 dans les sections arc42
+	python3 docs/architecture/embed_views.py

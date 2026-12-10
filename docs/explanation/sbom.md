@@ -51,5 +51,5 @@ a raw binary.
 knock produces the queryable inventory; it never runs the query. CVE matching (`version → CVE-xxxx`)
 and fleet-wide blast-radius live downstream in the org's observability stack — knock's standing
 non-goal. For the mechanism rationale, see
-[Architecture & design](../architecture/design.md)
+[Architecture & design](../architecture/README.md)
 and [ADR 0034](../architecture/decisions/0034-unify-sbom-on-syft.md).

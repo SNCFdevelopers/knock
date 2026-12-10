@@ -1,0 +1,57 @@
+// The views of the Structurizr workspace, one for one. Layers appear only in the Hexagon view.
+views {
+
+  view landscape {
+    title "Landscape"
+    description "knock in its enterprise context, through to incident-time blast-radius."
+    include *
+  }
+
+  view context {
+    title "Context"
+    description "knock and the systems it integrates with directly."
+    include knock, * -> knock, knock -> *, productTeam -> destRegistries
+  }
+
+  view container of knock {
+    title "Container"
+    description "knock as a single deployable CLI container, and the external systems it drives."
+    include *, productTeam -> destRegistries
+  }
+
+  view hexagon of knock.knockCli {
+    title "Hexagon"
+    description "Synthetic hexagonal overview: cli, use cases, domain, with ports and adapters making the dependency inversion explicit."
+    include
+      knock.knockCli.layCli,
+      knock.knockCli.layUc,
+      knock.knockCli.layDomain,
+      knock.knockCli.layPorts,
+      knock.knockCli.layAdapters,
+      knock.knockCli.config,
+      platformEng, productTeam, sourceRegistries, destRegistries, buildkit,
+      usageOracle, signingService, transparencyLog, redisBroker
+  }
+
+  view component of knock.knockCli {
+    title "Component"
+    description "Inside the knock CLI: every fine-grained component of the hexagonal layers."
+    include *, productTeam -> destRegistries
+    exclude knock.knockCli.layCli, knock.knockCli.layUc, knock.knockCli.layDomain, knock.knockCli.layPorts, knock.knockCli.layAdapters
+  }
+
+  deployment view deployReference {
+    title "Greenfield — full GitOps platform (Reference B, advanced)"
+    include refEnv.**
+  }
+
+  deployment view deployLocal {
+    title "Brownfield — drop-in to existing intake (make demo-mongobleed / make local)"
+    include localEnv.**
+  }
+
+  deployment view deployShowcase {
+    title "Showcase — public proof (GitHub Actions -> GHCR)"
+    include showcaseEnv.**
+  }
+}
