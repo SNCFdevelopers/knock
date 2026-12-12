@@ -13,10 +13,10 @@ traits:
   localization:
     language:
       default: english
-      documentation:
-      commits:
-      code:
-      comments:
+      documentation: english
+      commits: english
+      code: english
+      comments: english
 ---
 
 # Localization
@@ -61,7 +61,7 @@ is something to react to instead of a blank page: keep it, amend it or set
 it aside. A team that works in French and writes for itself has good
 reasons to rule `default: french` with `code: english`.
 
-**Ruling.** The recommendation is adopted as is: English for everything, with no override. Carried over from [SDR-0002](../local/SDR-0002-localization.md) (2026-10-17), which already ruled `default: anglais` with no override; confirmed by Tristan Rivoallan on 2026-12-12 for commit messages, and pull request titles and bodies, too. `knock` is a public-facing open-source project read outside the team.
+**Ruling.** English for everything: `default` and every override key (`documentation`, `commits`, `code`, `comments`) are set to `english`, ruled by Tristan Rivoallan on 2026-12-12 for regis, knock and uske alike. Carried over from [SDR-0002](../local/SDR-0002-localization.md) (2026-10-17), which ruled `default: anglais` with no override; confirmed by Tristan Rivoallan on 2026-12-12 for commit messages, and pull request titles and bodies, too. `knock` is a public-facing open-source project read outside the team.
 
 No trait carries the language of pull requests: it is recorded here. Commit messages already in the history stay as they are. The French SDRs (`docs/adr/local/SDR-*`) are a legacy: they are frozen and not rewritten.
 
