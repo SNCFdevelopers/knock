@@ -2,23 +2,23 @@
 adr: ADR-0018
 slug: dependencies
 title: Dependencies
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0018
 traits:
   dependencies:
-    updater:
-    automerge:
+    updater: dependabot
+    automerge: patch
 ---
 
 # Dependencies
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -128,32 +128,7 @@ updates:
 **Dependabot updates a SHA pin, it does not create one.** An action
 written `@v4` stays a tag; rule 3 of ADR-0011 is still enforced by review.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. It reads the keys you ruled and checks
-that the files they imply are committed, not what those files say:
-
-- `dependencies.updater`: with `dependabot`, `.github/dependabot.yml` (or
-  `.yaml`); with `renovate`, a `renovate.json`, `renovate.json5`,
-  `.renovaterc`, `.renovaterc.json`, or one of the first two under `.github/`;
-- `dependencies.automerge`: with `patch` or `minor` and `dependabot`, a
-  workflow uses `dependabot/fetch-metadata`. **In GitHub Actions**, it also
-  reads that "Allow auto-merge" is on in the repository settings, which
-  `gh pr merge --auto` needs and which changes with no pull request. Give the
-  step the job's token (`GH_TOKEN: ${{ github.token }}`); read access is
-  enough. Outside GitHub Actions, the setting is not read. With `renovate`,
-  automerge lives in its configuration and has nothing to check.
-
-`none` has nothing to check: a `.github/dependabot.yml` left behind after
-ruling `none` is not reported.
-
-Any other value has nothing to check, and passes.
-
-With ADR-0011's `forge.vendor: gitlab`, `dependabot` is not measured: the check says
-so, and passes without reading anything for it.
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-12, as in `regis`. knock still runs a self-hosted Renovate (`renovate.yml`, `.github/renovate.json5`), part of the CI socle shared with `regis` and `uske`.
 
 ## Consequences
 

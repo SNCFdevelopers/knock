@@ -2,22 +2,22 @@
 adr: ADR-0023
 slug: license
 title: License
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0023
 traits:
   license:
-    spdx:
+    spdx: Apache-2.0
 ---
 
 # License
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -74,20 +74,7 @@ problem: the notice stays in its `LICENSE`, and MIT costs nothing.
    the licence file's copyright line and nowhere else. It is not a key: it
    is needed once, to write the file, and read from it afterwards.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root:
-
-- each committed root manifest (`package.json`, `pyproject.toml`) has a
-  licence field equal to `license.spdx`;
-- unless the value is `UNLICENSED`, a licence file is committed at the root.
-
-It reads neither the licence file's text nor the manifests in subfolders:
-a `LICENSE` holding another licence than the one declared passes it, and
-review catches it.
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-12. Observed: `LICENSE` and `NOTICE` (Apache License 2.0).
 
 ## Consequences
 

@@ -2,28 +2,28 @@
 adr: ADR-0012
 slug: delivery
 title: Delivery
-status: proposed
+status: accepted
 revision: 3
-date:
-authors: []
-supersedes: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
+supersedes: [local/SDR-0011]
 check: npx --no-install ontrack-engineering-check ADR-0012
 traits:
   delivery:
-    target:
-    environments:
-    release_tool:
-    release_notes:
-    registry:
+    target: container
+    environments: []
+    release_tool: release-please
+    release_notes: highlights
+    registry: ghcr.io/sncfdevelopers
   deployment:
-    manifests:
+    manifests: none
 ---
 
 # Delivery
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -133,24 +133,7 @@ Whatever a check can verify belongs in a check, so the pipeline catches it
 next time; review covers the rest. Nothing else waits for the release,
 except the highlights when `delivery.release_notes` is `highlights`.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. It reads the keys you ruled and checks
-only that the files they imply are committed, not what those files say:
-
-- `delivery.release_tool`: with `release-please`, a workflow uses
-  `googleapis/release-please-action`;
-- `delivery.target`: with `container`, a `Dockerfile` or `Containerfile`;
-- `deployment.manifests`: with a relative path, at least one committed file
-  under it. A URL has nothing to check.
-
-Any other value has nothing to check, and passes.
-
-With ADR-0011's `forge.vendor: gitlab`, `release-please` is not measured: the check says
-so, and passes without reading anything for it.
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-12, superseding [SDR-0011](../local/SDR-0011-delivery.md). knock ships as a container image that Release Please versions; `release.yml` pushes it to `ghcr.io/sncfdevelopers/knock`, so the SDR's `ghcr.io/trivoallan/knock` is outdated. No environment is deployed by this repository: the manifests under `deploy/` are reference deployments for users, not knock's own. `release_notes: highlights`: no release carries a highlights text yet.
 
 ## Consequences
 

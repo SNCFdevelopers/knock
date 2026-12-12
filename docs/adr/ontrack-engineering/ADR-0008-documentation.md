@@ -13,7 +13,6 @@ traits:
     tool: none
     root: docs/
     audience: public
-    channels:
 ---
 
 # Documentation

@@ -2,24 +2,24 @@
 adr: ADR-0010
 slug: architecture-documentation
 title: Architecture documentation
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0010
 traits:
   architecture:
-    document:
-    model:
-    diagrams:
+    document: arc42
+    model: likec4
+    diagrams: mermaid
 ---
 
 # Architecture documentation
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -109,20 +109,7 @@ means the diagrams, if any, are drawn by hand. For
 `architecture.diagrams`, `plantuml` is the other text format, and `none`
 means the section files hold no diagram outside the model's views.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. It reads the keys you ruled and checks
-only that the files they imply are committed, not what those files say:
-
-- `architecture.document`: with `arc42`, all twelve files `01-*` to
-  `12-*`, each `.md` or `.mdx`, under `docs/architecture/arc42/`, whatever
-  ADR-0008's `docs.root` says; the check names each missing section;
-- `architecture.model`: with `likec4`, at least one `.c4` or `.likec4` file.
-
-Any other value has nothing to check, and passes.
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-12, as recommended. Observed: arc42 is already one file per section under `docs/architecture/arc42/`, its structure diagrams are views of the LikeC4 model in `docs/architecture/model/`, and `make views` writes them into the sections as Mermaid. The SDR-0003 key `architecture.document: ailleurs` is replaced by this ruling.
 
 ## Consequences
 
