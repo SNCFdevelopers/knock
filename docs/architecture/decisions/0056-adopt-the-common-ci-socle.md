@@ -4,7 +4,8 @@ Date: 2026-10-16
 
 ## Status
 
-Accepted. Supersedes in part [18. Publish a signed, attested image to GHCR on release](0018-publish-image-ghcr.md)
+Accepted; **the common CI socle is superseded by [ADR 0063](0063-drop-the-shared-ci-socle.md)**.
+Supersedes in part [18. Publish a signed, attested image to GHCR on release](0018-publish-image-ghcr.md)
 (the workflow and token that publish the image) and
 [37. Docs polish — published architecture narrative + deck](0037-docs-polish-presentation.md)
 (the published docs site the narrative was written for).

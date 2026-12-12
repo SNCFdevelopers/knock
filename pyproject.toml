@@ -53,10 +53,7 @@ target-version = "py313"
 # to a 100-column rule degrades the document to satisfy a tool that was never meant
 # to judge it. Python files are unaffected; this only stops the formatter reaching
 # into prose.
-#
-# `.github`: the CI socle's Python (`pip-audit-gate.py`) is copied byte-identical from regis,
-# which lints it under its own rules; socle-drift fails if knock reformats it.
-extend-exclude = ["ci", "*.md", ".github"]
+extend-exclude = ["ci", "*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "RUF"]
