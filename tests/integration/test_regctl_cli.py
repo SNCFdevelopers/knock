@@ -55,7 +55,7 @@ def test_inspect_index_pins_concrete_platform(
     # `image config` on an index defaults to the host's platform; that fails when the
     # image lacks it (a single-platform rebuild read on a different-arch node). inspect
     # must pin a platform the index actually has — skipping the unknown/unknown
-    # attestation entry. Surfaced by `make local` on arm64 reading an amd64 rebuild.
+    # attestation entry. Surfaced by `mise run local` on arm64 reading an amd64 rebuild.
     monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "index-amd64")
     log = _log(tmp_path, monkeypatch)
     RegctlAdapter().inspect("registry/demo/debian:bookworm-slim-eu")

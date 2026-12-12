@@ -1,6 +1,6 @@
 # Reference policy
 
-The reference policy that both `make demo` (the Argo App-of-Apps) and `make local` (the inner-loop overlay) reconcile. One pass demonstrates the **copy path** (busybox) and the **rebuild path** (debian-tz with timezone variants) in a single, self-contained run — no Harbor, no org config required. See the [Getting started](../../tutorials/getting-started.md) tutorial for a guided walkthrough of the copy half.
+The reference policy that both `mise run demo` (the Argo App-of-Apps) and `mise run local` (the inner-loop overlay) reconcile. One pass demonstrates the **copy path** (busybox) and the **rebuild path** (debian-tz with timezone variants) in a single, self-contained run — no Harbor, no org config required. See the [Getting started](../../tutorials/getting-started.md) tutorial for a guided walkthrough of the copy half.
 
 [`docs/examples/reference/busybox/busybox.yml`](../../examples/reference/busybox/busybox.yml)
 

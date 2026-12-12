@@ -1,7 +1,7 @@
 # Published schemas
 
 The machine-readable contracts knock publishes, rendered for humans. Each page has a matching
-`.schema.json` for editor and CI validation. `make reference` writes both.
+`.schema.json` for editor and CI validation. `mise run reference` writes both.
 
 - [MirrorPolicy](mirror-policy.md) ([`mirror-policy.schema.json`](mirror-policy.schema.json))
 - [Scan attestation predicate (/scan/v1)](scan-predicate.md) ([`scan-predicate.schema.json`](scan-predicate.schema.json))

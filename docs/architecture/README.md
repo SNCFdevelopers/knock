@@ -19,13 +19,13 @@ The architecture document follows [arc42](https://arc42.org), one file per secti
 ## The model
 
 The structure diagrams of sections 3, 5 and 7 are views of one [LikeC4](https://likec4.dev)
-model in [`model/`](model/). `make views` exports them to Mermaid and writes them between the
-`<!-- likec4:<view> -->` markers of the sections; `make lint` validates the model and fails when a
+model in [`model/`](model/). `mise run views` exports them to Mermaid and writes them between the
+`<!-- likec4:<view> -->` markers of the sections; `mise run lint` validates the model and fails when a
 section is out of step with it. Other diagrams (sequences, flows, hierarchies) are plain Mermaid
 in the sections.
 
 The LikeC4 CLI is a devDependency of [`package.json`](package.json), installed from its lock by
-`make ci-tools`. To browse the model interactively:
+`mise run ci-tools`. To browse the model interactively:
 
 ```sh
 npm exec --prefix docs/architecture -- likec4 start docs/architecture/model
@@ -35,7 +35,7 @@ npm exec --prefix docs/architecture -- likec4 start docs/architecture/model
 
 Whenever a spec adds or changes an **actor**, an **external system** or an **integration**
 (anything visible in the Landscape or Context views), update the model **in the same change as
-the spec**, then run `make views`. A spec under `docs/superpowers/specs/` that shifts the
+the spec**, then run `mise run views`. A spec under `docs/superpowers/specs/` that shifts the
 architecture is not complete until the model reflects it.
 
 A **new spec** gets a thin ADR in [`decisions/`](decisions/) (next `NNNN-`, status, date and the

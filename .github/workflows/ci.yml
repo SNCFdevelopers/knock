@@ -1,4 +1,4 @@
-# Repository-specific steps live in the Makefile.
+# Repository-specific steps live in the mise.toml tasks.
 name: ci
 
 on:
@@ -11,6 +11,7 @@ permissions:
 
 env:
   UV_LOCKED: "1" # uv run échoue si uv.lock ne correspond plus à pyproject.toml
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -57,8 +58,13 @@ jobs:
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           enable-cache: true
-      - run: make ci-tools
-      - run: make lint
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          install: false # the tasks call no mise tool; mise.toml has no lockfile yet
+          cache: false
+      - run: mise run ci-tools
+      - run: mise run lint
 
   test:
     runs-on: ubuntu-latest
@@ -69,8 +75,13 @@ jobs:
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           enable-cache: true
-      - run: make ci-tools
-      - run: make test
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          install: false # the tasks call no mise tool; mise.toml has no lockfile yet
+          cache: false
+      - run: mise run ci-tools
+      - run: mise run test
 
   security:
     runs-on: ubuntu-latest
@@ -81,7 +92,12 @@ jobs:
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           enable-cache: true
-      - run: make security
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          install: false # the tasks call no mise tool; mise.toml has no lockfile yet
+          cache: false
+      - run: mise run security
 
   image:
     runs-on: ubuntu-latest
@@ -89,4 +105,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: make image
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          install: false # the tasks call no mise tool; mise.toml has no lockfile yet
+          cache: false
+      - run: mise run image

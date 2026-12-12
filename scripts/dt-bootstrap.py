@@ -149,7 +149,7 @@ def enable_osv(jwt):
     # OSV is keyless; DT stores the enabled ecosystems as a ';'-separated list in a single
     # `google.osv.enabled` property (e.g. 'Debian;Alpine' — Debian is on by default). Ensure
     # 'Debian' is present (idempotent). The mirror itself only runs on the next DT restart
-    # (`make dt-vulns`); enabling the ecosystem alone does nothing without that.
+    # (`mise run dt-vulns`); enabling the ecosystem alone does nothing without that.
     props = json.load(_req("GET", "/api/v1/configProperty", jwt=jwt))
     osv = next((p for p in props if p.get("propertyName") == "google.osv.enabled"), None)
     if osv is None:

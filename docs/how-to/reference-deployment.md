@@ -4,19 +4,19 @@ The blessed way to run knock: a Kubernetes **CronJob** that `knock reconcile`s a
 git-sync'd policy repo. There are **two** entry points, and they share the same `deploy/base`:
 
 - **`deploy/argocd/`** — the single **reference**. An Argo **App-of-Apps** that is *both* the
-  production blueprint *and* the kind demo (no demo/prod split). Run it on kind with `make demo`.
+  production blueprint *and* the kind demo (no demo/prod split). Run it on kind with `mise run demo`.
 - **`deploy/overlays/local`** — the **inner-loop escape hatch**: a plain `kubectl apply -k`
   overlay (no Argo, no operators) that renders your **local, uncommitted** manifests. Run it with
-  `make local`.
+  `mise run local`.
 
-If your team already runs a skopeo → Harbor intake and wants to drop knock in without a Kubernetes migration first, see [Drop knock into an existing Jenkins/skopeo/Harbor intake](./brownfield-drop-in.md) — `make demo-mongobleed` is the headline path for that case. The Argo App-of-Apps described here is the greenfield "Reference B" for GitOps-native platforms.
+If your team already runs a skopeo → Harbor intake and wants to drop knock in without a Kubernetes migration first, see [Drop knock into an existing Jenkins/skopeo/Harbor intake](./brownfield-drop-in.md) — `mise run demo-mongobleed` is the headline path for that case. The Argo App-of-Apps described here is the greenfield "Reference B" for GitOps-native platforms.
 
-The Argo reference reads its children **from git**, so it reflects what is *pushed*; `make local`
+The Argo reference reads its children **from git**, so it reflects what is *pushed*; `mise run local`
 is what you reach for to iterate on a local branch. Design rationale:
 [the spec](../superpowers/specs/2026-06-11-reference-deployment-design.md) and the C4
 [Deployment view](../architecture/arc42/07-deployment-view.md).
 
-Rendered, the reference stack `make demo` brings up on kind (the production blueprint, minus the optional add-ons) looks like this:
+Rendered, the reference stack `mise run demo` brings up on kind (the production blueprint, minus the optional add-ons) looks like this:
 
 ```mermaid
 flowchart LR
@@ -68,9 +68,9 @@ deploy/
   base/                       CronJob(knock) + git-sync + blast-radius Job + config
   components/buildkitd/       rebuild-path add-on (rootless buildkitd + NetworkPolicy)
   components/keda-buildkitd/  OPTIONAL buildkitd autoscaling (KEDA + Prometheus)
-  argocd/                     App-of-Apps reference: ESO + OpenBao (wave 0),     ← make demo
+  argocd/                     App-of-Apps reference: ESO + OpenBao (wave 0),     ← mise run demo
                               knock + buildkitd (wave 1); Zot out-of-band
-  overlays/local/             kind: base + buildkitd + Zot, no operators         ← make local
+  overlays/local/             kind: base + buildkitd + Zot, no operators         ← mise run local
 ```
 
 ## Prerequisites
@@ -82,21 +82,21 @@ deploy/
   `docker run --privileged --rm tonistiigi/binfmt --install arm64` once per kind node, or use
   native arm64 workers. See [Rebuild for several platforms](rebuild-and-harden.md#6-rebuild-for-several-platforms).
 
-## The reference — `make demo` (Argo App-of-Apps)
+## The reference — `mise run demo` (Argo App-of-Apps)
 
 ```sh
-make demo             # kind up → install argo-cd → apply root → sync from git → seed OpenBao
+mise run demo         # kind up → install argo-cd → apply root → sync from git → seed OpenBao
                       #   → Zot out-of-band → reconcile → report
-make demo-run         # another one-shot reconcile from the synced CronJob
-make scan             # grype on the SBOM -> knock attach (front-door scan provenance)
-make blast-radius     # re-read the stamp and print blast radius (now with a SCAN column)
-make registry-ui      # port-forward Zot's built-in UI to http://localhost:8082
-make argocd-ui        # ArgoCD UI (admin creds printed) at https://localhost:8083
-make logs             # tail the reconcile logs
-make down             # tear down the cluster
+mise run demo-run     # another one-shot reconcile from the synced CronJob
+mise run scan         # grype on the SBOM -> knock attach (front-door scan provenance)
+mise run blast-radius # re-read the stamp and print blast radius (now with a SCAN column)
+mise run registry-ui  # port-forward Zot's built-in UI to http://localhost:8082
+mise run argocd-ui    # ArgoCD UI (admin creds printed) at https://localhost:8083
+mise run logs         # tail the reconcile logs
+mise run down         # tear down the cluster
 ```
 
-`make demo` brings up the **whole reference stack on kind and reconciles the reference policy
+`mise run demo` brings up the **whole reference stack on kind and reconciles the reference policy
 end-to-end**:
 
 1. applies the App-of-Apps root (`deploy/argocd/root.yaml`); ArgoCD then pulls the four child
@@ -108,11 +108,11 @@ end-to-end**:
 4. waits for the secret + CronJob, fires a one-shot reconcile, and runs blast-radius.
 
 Zot ships a **built-in web UI** (the `search` + `ui` extensions), so after a reconcile
-`make registry-ui` port-forwards it to <http://localhost:8082>, where you can browse the mirrored
+`mise run registry-ui` port-forwards it to <http://localhost:8082>, where you can browse the mirrored
 repos/tags and read the provenance annotations on each manifest — the stamp, made visible. The UI is
 served by the registry itself (no second component, no CORS plumbing); it is demo-only — a real
 cluster browses its own Harbor/Zot console. The reconcile/blast-radius Jobs log in **human-readable
-text** (`KNOCK_LOG_FORMAT=text`) so `make logs` reads cleanly; point `KNOCK_LOG_FORMAT=json` where a
+text** (`KNOCK_LOG_FORMAT=text`) so `mise run logs` reads cleanly; point `KNOCK_LOG_FORMAT=json` where a
 log pipeline ingests the structured events instead.
 
 The policy front door defaults to the bundled **reference example**
@@ -121,7 +121,7 @@ The policy front door defaults to the bundled **reference example**
 exercises the copy path *and* the rebuild/stamp path. The image defaults to the locally-built
 `knock:dev`, so it runs the current code against a real policy with no edits.
 
-`make` applies **only** `root.yaml`; ArgoCD pulls the children from git and syncs them. It also
+`mise run demo` applies **only** `root.yaml`; ArgoCD pulls the children from git and syncs them. It also
 installs argo-cd and patches `argocd-cm` with
 `kustomize.buildOptions: --load-restrictor LoadRestrictionsNone` (a global build option, required
 because `base` references `scripts/blast-radius.sh` outside `deploy/`; ArgoCD has no per-Application
@@ -129,29 +129,29 @@ equivalent).
 
 Expect the blast-radius report to list the mirrored `demo/busybox` + `demo/debian` artifacts grouped
 by `base.digest` and by `owners`, and to flag any artifact carrying no stamp as a
-**coverage gap** (run `make blast-radius` *before* the first reconcile to see the gap, then again
+**coverage gap** (run `mise run blast-radius` *before* the first reconcile to see the gap, then again
 after to see it close — coverage gates the value).
 
 > [!NOTE]
 > **Branch ceiling**
 >
-> ArgoCD reads the child Applications **from git**, so the demo reflects what is *pushed*, not local edits. To demo your branch, push it to your fork and run `ARGOCD_REPO_URL=https://github.com/you/knock ARGOCD_REPO_REF=your-branch make demo`. To iterate on **uncommitted** changes, use `make local` instead.
+> ArgoCD reads the child Applications **from git**, so the demo reflects what is *pushed*, not local edits. To demo your branch, push it to your fork and run `ARGOCD_REPO_URL=https://github.com/you/knock ARGOCD_REPO_REF=your-branch mise run demo`. To iterate on **uncommitted** changes, use `mise run local` instead.
 
-## The inner-loop escape hatch — `make local` (`kubectl apply -k`)
+## The inner-loop escape hatch — `mise run local` (`kubectl apply -k`)
 
 ```sh
-make local            # kind up → build+load knock:dev → apply overlays/local → reconcile → report
-make local-run        # another one-shot reconcile (idempotent — unchanged tags are skipped)
+mise run local        # kind up → build+load knock:dev → apply overlays/local → reconcile → report
+mise run local-run    # another one-shot reconcile (idempotent — unchanged tags are skipped)
 ```
 
-`make local` renders **`deploy/overlays/local`** — `base` + the buildkitd component + a
+`mise run local` renders **`deploy/overlays/local`** — `base` + the buildkitd component + a
 plain-secret registry roster + a throwaway Zot, with the CronJob suspended and fired on
 demand. It uses **no operators** (no ESO, no OpenBao) and renders your **local, uncommitted**
 manifests, so it is the fast path for iterating on a branch. It reconciles the same reference
-policy (copy + rebuild) as `make demo`.
+policy (copy + rebuild) as `mise run demo`.
 
 > [!NOTE]
-> `make local` renders with `kubectl kustomize --load-restrictor LoadRestrictionsNone` (then `apply -f -`) because the blast-radius `configMapGenerator` references the canonical `scripts/blast-radius.sh`, kept outside `deploy/` so it is also runnable standalone against the examples. `kubectl apply -k` cannot pass the flag, so render-then-apply.
+> `mise run local` renders with `kubectl kustomize --load-restrictor LoadRestrictionsNone` (then `apply -f -`) because the blast-radius `configMapGenerator` references the canonical `scripts/blast-radius.sh`, kept outside `deploy/` so it is also runnable standalone against the examples. `kubectl apply -k` cannot pass the flag, so render-then-apply.
 
 ## Adopting it in real prod
 
@@ -164,7 +164,7 @@ policy (copy + rebuild) as `make demo`.
    brings it into the pod each run.
 3. **Secrets:** the reference bootstraps OpenBao in **dev mode** (kind-demoable only). The two
    demo-only glue steps below wire ESO to it (never committed — credential *values* stay out of
-   git); `make openbao-seed` runs exactly these:
+   git); `mise run openbao-seed` runs exactly these:
    ```sh
    # (a) the token ESO authenticates with — dev root token is "root"
    kubectl -n openbao create secret generic openbao-token --from-literal=token=root
@@ -209,7 +209,7 @@ every policy in one pod, exactly as before.
 
 The [`keda-buildkitd`](../../deploy/components/keda-buildkitd/) component autoscales `buildkitd` from a
 **warm floor of 1** to `K` replicas under build load. It is an **opt-in add-on** — layer it into a
-deployment (it is **not** on the default path of either `make demo` or `make local`). Design:
+deployment (it is **not** on the default path of either `mise run demo` or `mise run local`). Design:
 [ADR 0016](../architecture/decisions/0016-buildkitd-autoscaling.md) /
 [the autoscaling spec](../superpowers/specs/2026-06-12-buildkitd-autoscaling-design.md).
 
@@ -274,29 +274,29 @@ In a real deployment you point your existing stack at the *same* annotations:
 knock does not call any of these — the coupling is the data. That is the whole point: the
 label is the product.
 
-### Scan at the front door — `make scan`
+### Scan at the front door — `mise run scan`
 
-The reference demo wires one such consumer end-to-end. `make scan` runs a one-shot Job: an
+The reference demo wires one such consumer end-to-end. `mise run scan` runs a one-shot Job: an
 off-the-shelf grype container evaluates the SBOM knock already attached to each placed
 image (`grype sbom:` — no registry credentials), and `knock attach` binds grype's SARIF as a signed
 referrer on the *same* digest. Swap grype for any SARIF-emitting tool and nothing else changes —
 knock is analyzer-agnostic and never the gate.
 
 ```bash
-make demo            # places + stamps + SBOMs the front-door images
-make scan            # grype on the SBOM → knock attach, per placed image
-make blast-radius    # the report now has a SCAN column, read by digest
+mise run demo        # places + stamps + SBOMs the front-door images
+mise run scan        # grype on the SBOM → knock attach, per placed image
+mise run blast-radius    # the report now has a SCAN column, read by digest
 ```
 
-`make blast-radius` gains a **SCAN** column: placed images show grype's real findings (e.g. the
+`mise run blast-radius` gains a **SCAN** column: placed images show grype's real findings (e.g. the
 `debian-xz` fixture as `C145 H324 M663 L156`, or `clean`), while the **bypass image** shows `-` — it
 never went through the front door, so it has no scan referrer. grype pulls its CVE database from the
 internet on first run; an air-gapped deployment mirrors it internally.
 
 Two caveats to run it cleanly:
 
-- **Run `make scan` right after the reconcile that placed the images** (`make demo` / `demo-run`),
-  and `make blast-radius` right after — no reconcile in between. Referrers are bound to a **digest**;
+- **Run `mise run scan` right after the reconcile that placed the images** (`mise run demo` / `demo-run`),
+  and `mise run blast-radius` right after — no reconcile in between. Referrers are bound to a **digest**;
   a later reconcile that re-places an image strands the prior scan on the old digest.
 - **Rebuilt images built with provenance show `-` for now** (known limitation). A provenance rebuild
   is an OCI **index**, and knock's SBOM/scan referrers don't currently land on the digest the tag

@@ -4,7 +4,7 @@ This policy reproduces the **XZ backdoor** in the demo so the package-level blas
 up on a real incident. A deliberately-vulnerable fixture (`xz-utils 5.6.1-1`, built from a Debian sid
 snapshot) is seeded into the demo registry as a pretend-upstream; this policy **rebuilds** it through
 knock, which attaches a **CycloneDX SBOM referrer** capturing `xz-utils 5.6.1-1`
-(`KNOCK_SBOM_FORMATS` includes `cyclonedx-json`). `make publish-sbom` fetches that referrer and
+(`KNOCK_SBOM_FORMATS` includes `cyclonedx-json`). `mise run publish-sbom` fetches that referrer and
 uploads it, and Dependency-Track flags `DEBIAN-CVE-2024-3094`.
 
 **What this does NOT claim.** knock does **not** detect or block the backdoor — nothing did, pre-
@@ -14,9 +14,9 @@ door with a signed package inventory.
 
 **The contrast.** `bypassed/debian-xz` is the same vulnerable image pushed *directly* into the
 registry — never through knock. It has no stamp and no SBOM, so the coverage report
-(`make blast-radius`, the "⚠ carry NO knock stamp" line) flags it as the blind spot: what never came
+(`mise run blast-radius`, the "⚠ carry NO knock stamp" line) flags it as the blind spot: what never came
 through the mandated door is ungovernable.
 
-Run it as part of the demo: `make local` (or `make demo`) seeds the fixture + bypass, reconciles this
-policy, publishes the SBOM to Dependency-Track, then `make dt-vulns` populates OSV and `make dt-ui`
+Run it as part of the demo: `mise run local` (or `mise run demo`) seeds the fixture + bypass, reconciles this
+policy, publishes the SBOM to Dependency-Track, then `mise run dt-vulns` populates OSV and `mise run dt-ui`
 shows `demo/debian-xz` flagged.

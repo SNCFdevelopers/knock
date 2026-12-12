@@ -46,7 +46,7 @@ views {
   }
 
   deployment view deployLocal {
-    title "Brownfield — drop-in to existing intake (make demo-mongobleed / make local)"
+    title "Brownfield — drop-in to existing intake (mise run demo-mongobleed / mise run local)"
     include localEnv.**
   }
 

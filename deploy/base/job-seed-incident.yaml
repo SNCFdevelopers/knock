@@ -1,7 +1,7 @@
 # Seeds the XZ incident fixture into the demo registry, IN-CLUSTER: builds the deliberately-
 # vulnerable image via buildkitd (Docker Desktop's host daemon can't reach a host port-forward)
 # and pushes it as the pretend-upstream + a direct bypass copy. Must run before the reconcile
-# that sources upstream/debian-xz. Re-runnable via `make seed-incident`.
+# that sources upstream/debian-xz. Re-runnable via `mise run seed-incident`.
 apiVersion: batch/v1
 kind: Job
 metadata:

@@ -38,7 +38,7 @@ kubectl exec deploy/scan-queue-redis -n knock -- \
 ```
 
 The signal you have succeeded: a non-empty `knock:scan:confirmed` and a `SCAN` column in
-`make blast-radius` output. The elapsed time from `kubectl create job` to the first entry in
+`mise run blast-radius` output. The elapsed time from `kubectl create job` to the first entry in
 `knock:scan:confirmed` is your **pipeline latency baseline** — record it, since the KEDA idle
 threshold below is a multiple of it.
 

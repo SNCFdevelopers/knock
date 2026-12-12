@@ -58,7 +58,7 @@ spec:
       volumes:
         - name: data
           # Persisted (not emptyDir) so the OSV/NVD vuln mirror — which only refreshes on
-          # restart — survives the `make dt-vulns` restart that triggers it. H2 + Lucene + the
+          # restart — survives the `mise run dt-vulns` restart that triggers it. H2 + Lucene + the
           # mirror live here. ponytail: kind's local-path SC; production sizes a real volume.
           persistentVolumeClaim:
             claimName: dependency-track-data

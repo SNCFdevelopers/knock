@@ -10,7 +10,7 @@ Markdown generator.
 Everything is committed; CI re-runs this and fails on any diff, so the reference
 can never drift from the models or the CLI definition.
 
-Run via `make reference` (uses the `docs` dependency group).
+Run via `mise run reference` (uses the `docs` dependency group).
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 # node-pullable, and the cluster leg is a stand-in regardless (namespaces-as-clusters). Each pod runs
 # a node-pullable pause image and is MARKED with the placed/bypass digest (annotation) + its cluster
 # (label). The consumer (scripts/blast-radius.sh) lists these pods and joins digest -> cluster.
-# Digests are substituted by `make incident-deploy`. Upgrade path: the org's real runtime inventory
+# Digests are substituted by `mise run incident-deploy`. Upgrade path: the org's real runtime inventory
 # reports the genuinely-running digest — same join, same key.
 apiVersion: v1
 kind: Namespace

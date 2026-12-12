@@ -61,7 +61,7 @@ buildkitd, a blast-radius consumer) — the same `deploy/` manifests serve a loc
 production blueprint. Fastest taste:
 
 ```bash
-make demo             # kind up, sync the Argo reference, reconcile the example, print blast radius
+mise run demo         # kind up, sync the Argo reference, reconcile the example, print blast radius
 ```
 
 See [docs/how-to/reference-deployment.md](../how-to/reference-deployment.md).

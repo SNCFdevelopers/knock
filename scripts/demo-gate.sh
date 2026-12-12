@@ -22,7 +22,7 @@ set -uo pipefail
 
 REG="${REG:?set REG to the demo registry host, e.g. localhost:5000}"
 : "${KNOCK_REGISTRIES:?set KNOCK_REGISTRIES (the registry roster JSON)}"
-REF="${REF:-${REG}/upstream/debian-xz:5.6.1}"   # seeded by make seed-incident
+REF="${REF:-${REG}/upstream/debian-xz:5.6.1}"   # seeded by mise run seed-incident
 THRESHOLD="${THRESHOLD:-high}"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 
