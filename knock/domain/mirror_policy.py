@@ -548,7 +548,7 @@ def parse_mirror_policy(text: str) -> MirrorPolicy:
 def mirror_policy_json_schema() -> dict[str, Any]:
     """The JSON Schema for a MirrorPolicy, keyed by the public (camelCase) field names.
 
-    Published for editor/CI validation of policy files (see CLAUDE.md: JSON Schema
+    Published for editor/CI validation of policy files (see AGENTS.md: JSON Schema
     systematically). Derived from the Pydantic models — never hand-written.
 
     Note: transform steps are authored in YAML as a single-key map ``{stepName: params}``.

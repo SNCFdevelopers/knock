@@ -1,6 +1,6 @@
 """subprocess wrapper around syft: generate package-level SBOM(s) for a placed image.
 
-Fail-fast like the other adapters (CLAUDE.md: no retry logic). Registry auth/TLS
+Fail-fast like the other adapters (AGENTS.md: no retry logic). Registry auth/TLS
 travel through a syft config file (JSON is valid YAML) so the adapter never touches
 os.environ — config.py stays the sole reader. Binary resolution is lazy (cf.
 buildkit/cosign): constructing the Container is not blocked where syft is absent.

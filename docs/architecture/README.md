@@ -45,4 +45,4 @@ The **Hexagon**, **Container** and **Component** views track the *code* rather t
 when knock grows a port and adapter pair, a domain concern or a changed layer boundary, update
 them in the same change as the code.
 
-The same rule lives in the repository [`CLAUDE.md`](../../CLAUDE.md) so every session sees it.
+The same rule lives in the repository [`AGENTS.md`](../../AGENTS.md) so every session sees it.

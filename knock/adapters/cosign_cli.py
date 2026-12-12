@@ -2,7 +2,7 @@
 attaches it as an OCI referrer to the subject digest, and signs the image itself
 at admission (`cosign sign`).
 
-Fail-fast like regctl/buildctl (CLAUDE.md: no retry logic in adapters —
+Fail-fast like regctl/buildctl (AGENTS.md: no retry logic in adapters —
 cosign handles its own network retries internally). The trust model
 (keyless | kms | key) is a *configuration* of the same port.
 """

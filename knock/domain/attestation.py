@@ -143,7 +143,7 @@ def build_transform_statement(
 def transform_predicate_json_schema() -> dict[str, Any]:
     """Published JSON Schema for the transform predicate (frozen public API /v1).
 
-    Derived from the Pydantic model — never hand-written (CLAUDE.md).
+    Derived from the Pydantic model — never hand-written (AGENTS.md).
     """
     return TransformPredicate.model_json_schema(by_alias=True)
 

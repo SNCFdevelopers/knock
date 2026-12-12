@@ -1,6 +1,16 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Instructions for coding agents working on `knock`. This file is the single
+source; there is no `CLAUDE.md`. The conventions this repository ruled on
+are in the ontrack block below, generated from `docs/adr/` by
+`npx ontrack apply`; never edit that block by hand.
+
+## Where knowledge lives
+
+- **Conventions**: ADRs under `docs/adr/` (`ontrack-engineering/` for the track's rulings, `local/` for the legacy SDRs), summarised in the ontrack block below.
+- **Product decisions**: thin ADRs under `docs/architecture/decisions/`, each linking to its spec under `docs/superpowers/specs/`.
+- **Architecture**: arc42, one file per section under `docs/architecture/arc42/`.
+- **Product heading**: `docs/roadmap.md`.
 
 ## What knock is
 
@@ -99,11 +109,11 @@ place rather than appending at the end. Pages are plain GitHub Markdown: no fron
 
 ## Git workflow & commits
 
-- Feature/bug branches flow to a PR against `main`; never start implementation directly on `main`/`master` without explicit consent.
+Branching, merge method and prefixes are ruled in ADR-0009; the commit format, scopes and language in ADR-0006 and ADR-0002 (ontrack block below). In addition:
+
+- Never start implementation directly on `main` without explicit consent.
 - **Always rebase feature branches on the latest `main` — never merge `main` back into them.**
-- **Conventional Commits**, and **scopes are mandatory**. Scope is the layer or area touched: `domain`, `ports`, `adapters`, `cli`, `config`, `errors`, `image` (Dockerfile), `ci`, `deps`, `docs`, `tests`. Example: `feat(adapters): RegctlAdapter copy with provenance annotations`.
 - Favor the functional aspect in the subject; technical detail goes in the body.
-- End commit messages with the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`.
 
 ## CI/CD
 
@@ -126,3 +136,130 @@ building. Repository settings are versioned in `.github/settings.json` and appli
 - **OCI provenance** is stamped by `domain/stamp.build_stamp_annotations(prefix=...)`. The immutable build facts use **OCI-standard annotation keys** (`org.opencontainers.image.source` / `.revision` / `.base.name` / `.base.digest` / `.created`) so any scanner reads them for free; `{prefix}.*` carries the knock-specific facts (artifact type, the three-level `policy` / `import` / `variant` identity, `owners` (comma-joined Backstage entity-ref strings, sourced from the `owners` field on `Defaults`/`ImportProfile`), and `transform.steps` / `transform.version` lineage). The prefix comes from `KNOCK_LABEL_PREFIX` (default `io.knock`); an empty prefix ⇒ only the OCI-standard keys are emitted. No location fact is ever stamped — the same digest can live in many registries. **`.revision` semantics:** knock propagates the revision declared by the source image (manifest annotation wins over config label); when the source declares none, the key is omitted entirely — knock never fabricates a value from the digest or tag. This matches the OCI spec (`.revision` = SCM commit of the packaged software) and avoids the earlier redundancy where `.revision` duplicated `base.digest`.
 - **Git-sourced stamps** (`build_git_stamp_annotations`) carry no `org.opencontainers.image.base.*` — there is no base image, and ADR 0020 forbids fabricating one; `.revision` is the upstream commit. They therefore **require a non-empty `KNOCK_LABEL_PREFIX`** (`ConfigError` otherwise): the empty-prefix coverage fallback anchors on `base.digest`, so such a stamp would never read back as covered.
 - This is the public open-source repo: **keep it generic — no organization-specific references** (internal hostnames, registries, credentials, legacy product names) anywhere in code, config, or docs. Org-specific hardening must become *configuration* of generic primitives, never hardcoded behavior.
+
+<!-- ontrack:begin -->
+## Project instructions (ontrack)
+
+When asked to review, rule on or supersede an ADR, run `npx -p @trivoallan/ontrack ontrack review [adr]` and follow its output. When asked to record a new decision, run `npx -p @trivoallan/ontrack ontrack decide` and follow its output. Before pushing, run `npx -p @trivoallan/ontrack ontrack check` and fix what it reports.
+
+### Forge and continuous integration (local/SDR-0010-forge-and-ci)
+
+```yaml
+forge:
+  vendor: github
+  gate: bloquante
+```
+
+### Delivery (local/SDR-0011-delivery)
+
+```yaml
+hosting:
+  offer: caas
+delivery:
+  environments: [{name: ghcr, trigger: tag}]
+  release_tool: release-please
+  registry: ghcr.io/trivoallan/knock
+deployment:
+  manifests: aucun
+```
+
+### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
+
+```yaml
+record-architecture-decisions:
+  format: nygard
+```
+
+### Localization (ontrack-engineering/ADR-0002-localization)
+
+```yaml
+localization:
+  language:
+    default: english
+    documentation:
+    commits:
+    code:
+    comments:
+```
+
+- Write documentation, commit messages, code and comments in the language the matching `localization.language` key rules (`localization.language.default` when that key is empty) from the first draft, and never write English first to translate it.
+
+### Software architecture (ontrack-engineering/ADR-0003-architecture)
+
+```yaml
+architecture:
+  pattern: hexagonal
+```
+
+### Languages (ontrack-engineering/ADR-0004-languages)
+
+```yaml
+languages:
+  main:
+    name: Python
+```
+
+### Validation (ontrack-engineering/ADR-0005-validation)
+
+```yaml
+validation:
+  boundary: pydantic
+  data_files: json-schema
+```
+
+### Commits (ontrack-engineering/ADR-0006-commits)
+
+```yaml
+commits:
+  scopes: [domain, ports, adapters, cli, config, errors, image, ci, deps, docs, tests, deploy, architecture, roadmap]
+  tool: none
+```
+
+### Tests (ontrack-engineering/ADR-0007-tests)
+
+```yaml
+tests:
+  coverage_target: 90
+```
+
+### Documentation (ontrack-engineering/ADR-0008-documentation)
+
+```yaml
+docs:
+  tool: none
+  root: docs/
+  audience: public
+  channels:
+```
+
+### Branching (ontrack-engineering/ADR-0009-branching)
+
+```yaml
+branching:
+  model: github-flow
+  merge: squash
+  prefixes: [feat, fix, docs, chore, ci, build]
+```
+
+### Not yet decided
+
+- Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
+- Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
+- Delivery (ontrack-engineering/ADR-0012-delivery)
+- Work tracking (ontrack-engineering/ADR-0014-work-tracking)
+- Secrets (ontrack-engineering/ADR-0015-secrets)
+- Changes (ontrack-engineering/ADR-0016-changes)
+- Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)
+- Dependencies (ontrack-engineering/ADR-0018-dependencies)
+- Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)
+- Adding a dependency (ontrack-engineering/ADR-0020-adding-dependencies)
+- Build provenance (ontrack-engineering/ADR-0021-build-provenance)
+- Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
+- License (ontrack-engineering/ADR-0023-license)
+- Code scanning (ontrack-engineering/ADR-0024-code-scanning)
+- Tools outside the package manager (ontrack-engineering/ADR-0025-tools)
+- Agent identity (ontrack-engineering/ADR-0026-agent-identity)
+- Infrastructure (ontrack-engineering/ADR-0027-infrastructure)
+- Writing (ontrack-engineering/ADR-0028-writing)
+
+<!-- ontrack:end -->
