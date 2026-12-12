@@ -2,7 +2,6 @@
 
 **Bring external images into your registry, each one stamped with provenance and an SBOM.**
 
-<!-- trio:begin -->
 > **regis** says whether. **knock** does. **uske** beats time, and records.
 
 Together they form an admission gate for container images. [knock](https://github.com/SNCFdevelopers/knock)
@@ -21,7 +20,6 @@ flowchart LR
   end
   place --> registry[("Your OCI registry")]
 ```
-<!-- trio:end -->
 
 ## Why
 

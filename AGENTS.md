@@ -107,9 +107,9 @@ place rather than appending at the end. Pages are plain GitHub Markdown: no fron
 
 ## CI/CD
 
-GitHub Actions with the CI socle shared by `regis`, `knock` and `uske` (`ci`, `pr-title`,
-`release`, `renovate`, `settings`, `socle-drift`), copied byte-identical from `regis` and checked
-weekly by `socle-drift`; what is knock-specific lives in the `Makefile`, in `.github/settings.json`
+GitHub Actions (`ci`, `pr-title`, `release`, `renovate`, `settings`). knock owns its CI; the
+rules shared with `regis` and `uske` come from the ontrack-engineering ADRs. What is
+knock-specific lives in the `Makefile`, in `.github/settings.json`
 (`description`, `topics`) and in `.github/images.json`, and knock-only workflows are named
 `extra-*.yml` (`extra-demo-mongobleed.yml`, `extra-manifests.yml`). The required checks are
 `lint`, `test`, `security`, `image` and `pr-title` (the PR title is a Conventional Commit).
@@ -119,7 +119,7 @@ publishes the signed multi-arch image to GHCR (`main` on every push to `main`, `
 building. Repository settings are versioned in `.github/settings.json` and applied by
 `.github/apply-settings.sh` (`make settings`). Renovate is self-hosted (`renovate.yml`, config in
 `.github/renovate.json5`). Workflows that write use the `oci-ci-ttc` GitHub App
-(`CI_APP_CLIENT_ID`, `CI_APP_PRIVATE_KEY`). ADR 0056 records the move.
+(`CI_APP_CLIENT_ID`, `CI_APP_PRIVATE_KEY`). ADR 0056 records the move; ADR 0063 drops the shared socle.
 
 ## Gotchas
 
