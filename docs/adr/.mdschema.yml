@@ -8,7 +8,7 @@
 # Se lance DEPUIS CE RÉPERTOIRE — la découverte du schéma remonte depuis le
 # répertoire courant, jamais depuis le fichier vérifié :
 #
-#   cd docs/adr && npx @jackchuka/mdschema@0.15.1 check '*.md'
+#   cd docs/adr && npx @jackchuka/mdschema@0.15.1 check 'local/*.md'
 #
 # C'EST LUI QUI VOUS ACCUSE quand un trait est resté vide. Les `enum` sont
 # `optional` : une clé ABSENTE passe — vos propres ADR n'exposent pas de traits —

@@ -1,0 +1,4 @@
+# Tools outside uv. lychee: same version as lycheeverse/lychee-action in .github/workflows/ci.yml,
+# so `mise exec -- lychee ...` checks links locally as CI does.
+[tools]
+"aqua:lycheeverse/lychee" = "0.24.2"
