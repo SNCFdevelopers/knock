@@ -6,7 +6,7 @@ name: demo-mongobleed
 # Two gates:
 #   1. spike-mongobleed.sh — regression guard: grype+trivy report 0 CVE-2025-14847,
 #      syft inventory ≥ 1.  Catches scanner-DB drift early, before the full demo.
-#   2. make demo-mongobleed — full kind e2e: local stack up, mongo corpus seeded,
+#   2. mise run demo-mongobleed — full kind e2e: local stack up, mongo corpus seeded,
 #      brownfield reconcile, Act 1 (scanner blind spot) + Act 2 (XZ gate).
 
 on:
@@ -121,5 +121,12 @@ jobs:
           kind create cluster --name knock-demo
           kind load docker-image knock:dev --name knock-demo
 
-      - name: make demo-mongobleed
-        run: make demo-mongobleed
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          install: false # the tasks call no mise tool; mise.toml has no lockfile yet
+          cache: false
+      - name: mise run demo-mongobleed
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        run: mise run demo-mongobleed

@@ -1,5 +1,5 @@
 # The reference consumer: reads the provenance stamp and computes blast radius.
-# On-demand (re-run with `make blast-radius`); ttl-cleaned after it finishes.
+# On-demand (re-run with `mise run blast-radius`); ttl-cleaned after it finishes.
 apiVersion: batch/v1
 kind: Job
 metadata:

@@ -1,7 +1,7 @@
 """Drift test for the published JSON Schemas under docs/reference/schemas/.
 
 Runs without the `docs` dependency group, so a model change that is not followed by
-`make reference` fails `uv run pytest`, not only the CI reference diff.
+`mise run reference` fails `uv run pytest`, not only the CI reference diff.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ def test_committed_schema_matches_the_model(slug: str) -> None:
     schema_fn, title = SCHEMAS[slug]
     expected: dict[str, Any] = {**schema_fn(), "title": title}
     committed = json.loads((SCHEMAS_OUT / f"{slug}.schema.json").read_text())
-    assert committed == expected, f"{slug}.schema.json is stale — run 'make reference'"
+    assert committed == expected, f"{slug}.schema.json is stale — run 'mise run reference'"
 
 
 def test_coverage_report_schema_is_published() -> None:

@@ -24,30 +24,30 @@ Everything runs through `uv` (the project manager — non-negotiable, no pip/poe
 
 ```bash
 uv sync                          # install deps into .venv (do NOT rm -rf .venv; recreate via uv sync if needed)
-make lint                        # ruff check + format --check, mypy strict, docs/reference up to date
-make test                        # full suite with branch coverage (fails under 90 %)
-make security                    # pip-audit on the runtime deps, blocking from HIGH
-make image                       # build the runtime image (knock:ci) and smoke-test it; ~5 min
-make reference                   # regenerate docs/reference/ (policy + config + CLI) from the schemas and Typer app
+mise run lint                    # ruff check + format --check, mypy strict, docs/reference up to date
+mise run test                    # full suite with branch coverage (fails under 90 %)
+mise run security                # pip-audit on the runtime deps, blocking from HIGH
+mise run image                   # build the runtime image (knock:ci) and smoke-test it; ~5 min
+mise run reference               # regenerate docs/reference/ (policy + config + CLI) from the schemas and Typer app
 uv run pytest tests/unit/domain/test_selection.py::test_exclude_regex_drops_matches -v --no-cov   # single test
 uv run pytest tests/integration -v --no-cov                                                       # integration only
 uv run ruff format .             # format
 ```
 
-CI's build steps only call these `make` targets (`make ci-tools` first, which installs
+CI's build steps only call these mise tasks (`mise run ci-tools` first, which installs
 `redis-server` for the scan-pipeline integration tests; locally they spawn `redis-server` from
-`PATH`, use `REDIS_TEST_ADDR=host:port`, or skip). `make kind-image` builds `knock:dev` and loads it
+`PATH`, use `REDIS_TEST_ADDR=host:port`, or skip). `mise run kind-image` builds `knock:dev` and loads it
 into the kind demo cluster. Documentation is plain Markdown in `docs/` (entry point
 `docs/README.md`), read on GitHub — there is no docs site.
 
 `docs/reference/` (the `MirrorPolicy` + `KNOCK_*` reference) is **generated** from the Pydantic
-models via `json-schema-for-humans` (the `docs` dep group) and committed; `make lint` fails on
-drift, so after any model change touching user-facing fields, run `make reference` and commit.
+models via `json-schema-for-humans` (the `docs` dep group) and committed; `mise run lint` fails on
+drift, so after any model change touching user-facing fields, run `mise run reference` and commit.
 Field prose lives as `Field(description=...)` on the models — the single source of truth for
 schema *and* docs. The hand-written `README.md` index pages under `docs/reference/` are not
 generated.
 
-Coverage gate (enforced in CI by `make test`, must stay green): **≥ 90 % global branch coverage**
+Coverage gate (enforced in CI by `mise run test`, must stay green): **≥ 90 % global branch coverage**
 (`--cov-fail-under=90` in `[tool.pytest.ini_options]`). `--no-cov` disables it for a fast loop.
 
 ## Architecture — hexagonal, and the rules are load-bearing
@@ -81,7 +81,7 @@ When adding a new external dependency, the pattern is always: **port (Protocol +
 
 **Spec-driven, composable workflows.** Use Claude Code skills as stacked building blocks: the Superpowers skills supply engineering discipline (`brainstorming` → `writing-plans` → `subagent-driven-development` → `test-driven-development` → `finishing-a-development-branch`). **Plans never land on `main`** — `docs/superpowers/plans/` is gitignored, so a plan is a local working artifact for the duration of its feature branch only (never committed, never merged). Specs *do* persist, under `docs/superpowers/specs/`. When a recurring task lacks a skill, author one rather than re-improvising.
 
-**Architecture docs stay in sync with specs (C4).** The architecture document is arc42, one file per section under `docs/architecture/arc42/`. Its structure diagrams (sections 3, 5 and 7) are views of one LikeC4 model in `docs/architecture/model/`: **Landscape** and **Context** (section 3), **Hexagon** (a synthetic layer overview), **Container** and **Component** (section 5), and one **Deployment** view per worked example plus the showcase (section 7). `make views` writes them into the sections as Mermaid; `make lint` validates the model and fails when a section is out of step (see `docs/architecture/README.md`). The model is the source of truth for the context and landscape levels; the **Hexagon**, **Container** and **Component** views document knock's internal structure (layers, ports, adapters) as built. Whenever a spec adds or changes an **actor**, an **external system** or an **integration** (anything visible at context or landscape level), update the model **in the same change as the spec** and run `make views`; likewise, when the code's internal structure shifts (a new port/adapter pair, a new domain concern, a changed layer boundary), keep the **Hexagon**/**Container**/**Component** views in step. A spec under `docs/superpowers/specs/` that shifts the architecture is not complete until the model reflects it, and each spec is mirrored as a thin ADR under `docs/architecture/decisions/` (linking to the full spec), which section 9 points to. The model must never drift from the specs.
+**Architecture docs stay in sync with specs (C4).** The architecture document is arc42, one file per section under `docs/architecture/arc42/`. Its structure diagrams (sections 3, 5 and 7) are views of one LikeC4 model in `docs/architecture/model/`: **Landscape** and **Context** (section 3), **Hexagon** (a synthetic layer overview), **Container** and **Component** (section 5), and one **Deployment** view per worked example plus the showcase (section 7). `mise run views` writes them into the sections as Mermaid; `mise run lint` validates the model and fails when a section is out of step (see `docs/architecture/README.md`). The model is the source of truth for the context and landscape levels; the **Hexagon**, **Container** and **Component** views document knock's internal structure (layers, ports, adapters) as built. Whenever a spec adds or changes an **actor**, an **external system** or an **integration** (anything visible at context or landscape level), update the model **in the same change as the spec** and run `mise run views`; likewise, when the code's internal structure shifts (a new port/adapter pair, a new domain concern, a changed layer boundary), keep the **Hexagon**/**Container**/**Component** views in step. A spec under `docs/superpowers/specs/` that shifts the architecture is not complete until the model reflects it, and each spec is mirrored as a thin ADR under `docs/architecture/decisions/` (linking to the full spec), which section 9 points to. The model must never drift from the specs.
 
 **Examples stay in sync with specs.** When a spec designs or changes a user-facing feature, update `docs/examples/` **in the same change** — add or revise an example (a `MirrorPolicy` + the README walkthrough) demonstrating it. If the feature isn't implemented yet, add the example marked as such: it documents the design now and becomes runnable when the feature lands. Examples must never drift from the specs.
 
@@ -109,7 +109,7 @@ place rather than appending at the end. Pages are plain GitHub Markdown: no fron
 
 GitHub Actions (`ci`, `pr-title`, `release`, `renovate`, `settings`). knock owns its CI; the
 rules shared with `regis` and `uske` come from the ontrack-engineering ADRs. What is
-knock-specific lives in the `Makefile`, in `.github/settings.json`
+knock-specific lives in the `mise.toml` tasks, in `.github/settings.json`
 (`description`, `topics`) and in `.github/images.json`, and knock-only workflows are named
 `extra-*.yml` (`extra-demo-mongobleed.yml`, `extra-manifests.yml`). The required checks are
 `lint`, `test`, `security`, `image` and `pr-title` (the PR title is a Conventional Commit).
@@ -117,7 +117,7 @@ knock-specific lives in the `Makefile`, in `.github/settings.json`
 publishes the signed multi-arch image to GHCR (`main` on every push to `main`, `X.Y.Z` / `X.Y` /
 `latest` on a release); a manual `workflow_dispatch` on `main` only re-signs given digests, without
 building. Repository settings are versioned in `.github/settings.json` and applied by
-`.github/apply-settings.sh` (`make settings`). Renovate is self-hosted (`renovate.yml`, config in
+`.github/apply-settings.sh` (`mise run settings`). Renovate is self-hosted (`renovate.yml`, config in
 `.github/renovate.json5`). Workflows that write use the `oci-ci-ttc` GitHub App
 (`CI_APP_CLIENT_ID`, `CI_APP_PRIVATE_KEY`). ADR 0056 records the move; ADR 0063 drops the shared socle.
 

@@ -71,7 +71,7 @@ deployment {
         }
       }
       namespaceRegistry = node "namespace: registry (Namespace)" {
-        description "Throwaway Zot — OCI registry + built-in web UI (make registry-ui); applied out-of-band by make demo, ArgoCD does not manage it"
+        description "Throwaway Zot — OCI registry + built-in web UI (mise run registry-ui); applied out-of-band by mise run demo, ArgoCD does not manage it"
         rfDest = instanceOf destRegistries
       }
     }
@@ -80,7 +80,7 @@ deployment {
       rfSrc = instanceOf sourceRegistries
     }
   }
-  localEnv = environment "Brownfield — drop-in to existing intake (make demo-mongobleed / make local)" {
+  localEnv = environment "Brownfield — drop-in to existing intake (mise run demo-mongobleed / mise run local)" {
     operatorHost = node "Operator host (macOS / Linux)" {
       description "Laptop / CI runner: runs kind, holds the policy clone"
       loRepo = infra "Policy repo (git / GitOps)" {
@@ -91,7 +91,7 @@ deployment {
         namespaceKnock = node "namespace: knock (Namespace)" {
           description "knock workloads"
           cronjobKnockReconcile = node "CronJob: knock-reconcile (Kubernetes CronJob)" {
-            description "Suspended; one-shot via make local. Image knock:dev · team=platform · POLICY_DIR=docs/examples/reference"
+            description "Suspended; one-shot via mise run local. Image knock:dev · team=platform · POLICY_DIR=docs/examples/reference"
             loKnock = instanceOf knock.knockCli
             loGit = infra "git-sync sidecar (git-sync)" {
               description "Clones the policy repo into /policies"
@@ -127,7 +127,7 @@ deployment {
           }
         }
         namespaceRegistry = node "namespace: registry (Namespace)" {
-          description "Throwaway Zot — plain HTTP; copied + rebuilt images pushed here; built-in web UI (make registry-ui)"
+          description "Throwaway Zot — plain HTTP; copied + rebuilt images pushed here; built-in web UI (mise run registry-ui)"
           loDest = instanceOf destRegistries
         }
       }

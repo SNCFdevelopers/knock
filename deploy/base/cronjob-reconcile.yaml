@@ -58,7 +58,7 @@ spec:
                 # Source-registry auth (opt-in). DOCKER_CONFIG is read by BOTH regctl
                 # (copy path) and buildctl (rebuild path); REGCTL_CONFIG keeps regctl's
                 # own destination logins on the writable /tmp mount, off the read-only
-                # Docker config. Seed the secret with `make docker-auth` to authenticate.
+                # Docker config. Seed the secret with `mise run docker-auth` to authenticate.
                 - name: DOCKER_CONFIG
                   value: /docker-config
                 - name: REGCTL_CONFIG

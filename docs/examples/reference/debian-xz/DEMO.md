@@ -50,10 +50,10 @@ The deployment that runs this is in [step 1](#1-bring-the-stack-up).
 ## 1. Bring the stack up
 
 ```bash
-make local
+mise run local
 ```
 
-`make local` builds the knock runtime image, creates a kind cluster, and
+`mise run local` builds the knock runtime image, creates a kind cluster, and
 brings up four components inside the `knock` namespace:
 
 - **knock** — the reconcile CronJob (fires immediately via `local-run`)
@@ -61,9 +61,9 @@ brings up four components inside the `knock` namespace:
 - **buildkitd** — the in-cluster build daemon knock drives for the rebuild path
 - **Dependency-Track** (apiserver + frontend) — the SCA platform that receives the SBOMs
 
-`make local` is the inner-loop shortcut (`kubectl apply -k`, no operators). The
+`mise run local` is the inner-loop shortcut (`kubectl apply -k`, no operators). The
 Argo App-of-Apps equivalent — with ExternalSecretOperator, OpenBao, and
-ArgoCD — is `make demo`.
+ArgoCD — is `mise run demo`.
 
 The deployed topology — and the incident loop running through it:
 
@@ -128,11 +128,11 @@ for the cut-over how-to.
 
 ## 3. Seed the incident
 
-`make local` already calls `seed-incident` internally, but you can re-run it
+`mise run local` already calls `seed-incident` internally, but you can re-run it
 independently at any time:
 
 ```bash
-make seed-incident
+mise run seed-incident
 ```
 
 This builds a Dockerfile fixture in-cluster (via buildkitd) that installs
@@ -147,7 +147,7 @@ the demo Zot:
 ## 4. Place through the front door
 
 ```bash
-make local-run
+mise run local-run
 ```
 
 `local-run` fires a one-shot reconcile from the suspended CronJob. knock reads
@@ -167,7 +167,7 @@ each placed image:
 ## 5. Run the marked workloads
 
 ```bash
-make incident-deploy
+mise run incident-deploy
 ```
 
 `incident-deploy` resolves the live digests of `demo/debian-xz:5.6.1` and
@@ -186,7 +186,7 @@ These are the runtime stand-ins. The digest join is real; see
 ## 6. Light up the CVE
 
 ```bash
-make dt-bootstrap && make dt-vulns
+mise run dt-bootstrap && mise run dt-vulns
 ```
 
 `dt-bootstrap` mints a Dependency-Track API key and enables the **keyless OSV
@@ -197,13 +197,13 @@ mirror across restarts). The mirror takes a few minutes to complete.
 Once the mirror is done, re-upload the SBOMs so DT re-analyzes them:
 
 ```bash
-make publish-sbom
+mise run publish-sbom
 ```
 
 Then open the UI:
 
 ```bash
-make dt-ui
+mise run dt-ui
 ```
 
 Browse to the `demo/debian-xz` project. DT flags **DEBIAN-CVE-2024-3094** on
@@ -215,7 +215,7 @@ uploaded, because it has no SBOM referrer.
 ## 7. The join
 
 ```bash
-make blast-radius
+mise run blast-radius
 ```
 
 The blast-radius consumer script reads the knock stamp from each digest in the
@@ -286,7 +286,7 @@ disclosure day; turning it into a notification is the next layer up.
 ## Tear down
 
 ```bash
-make down
+mise run down
 ```
 
 Deletes the kind cluster and all resources.

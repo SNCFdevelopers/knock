@@ -1,7 +1,7 @@
 # Drop knock into an existing Jenkins/skopeo/Harbor intake
 
 > [!NOTE]
-> This page is the decision view: the two queries and the honest pitch. The step-by-step `make demo-mongobleed` walkthrough is in the [**Run it**](#run-it) section below.
+> This page is the decision view: the two queries and the honest pitch. The step-by-step `mise run demo-mongobleed` walkthrough is in the [**Run it**](#run-it) section below.
 
 This is for a platform team that already mirrors external images (skopeo → Harbor) from a per-image YAML, adds OCI labels, and queries them in PowerBI/Datadog. knock replaces the intake step: same per-image policy, but every placed image now carries **digest-pinned** provenance, a first-class **owner** label, and a package **SBOM** — so the incident-time question becomes one query.
 
@@ -50,7 +50,7 @@ To find and fetch the SBOM behind that inventory query, see [Inspect an image's 
 ## Run it
 
 ```bash
-make demo-mongobleed
+mise run demo-mongobleed
 ```
 
 This seeds two mongobleed-affected MongoDB images (with a re-pointed `8.0` tag), runs them through knock's copy-path intake (`knock reconcile docs/examples/brownfield`), then:

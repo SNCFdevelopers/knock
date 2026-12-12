@@ -68,7 +68,7 @@ def main() -> int:
         for section in stale:
             print(
                 f"{section.relative_to(HERE.parent.parent)}: out of step with the model;"
-                " run make views"
+                " run mise run views"
             )
         return 1
     return 0

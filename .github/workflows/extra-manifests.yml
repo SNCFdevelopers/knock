@@ -1,7 +1,7 @@
 name: extra-manifests
 
 # Renders the reference deployment manifests so a broken kustomization or ArgoCD Application
-# fails the PR. Kept out of ci.yml, which only calls the make targets.
+# fails the PR. Kept out of ci.yml, which only calls the mise tasks.
 
 on:
   pull_request:

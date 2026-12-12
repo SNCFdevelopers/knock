@@ -5,7 +5,7 @@ Apache License 2.0, as section 5 of the [LICENSE](LICENSE) states. No CLA or sig
 
 ## Before you open a pull request
 
-- Run `make lint test security` locally. The CI runs the same targets.
+- Run `mise run lint`, `mise run test` and `mise run security` locally. The CI runs the same tasks.
 - Title the pull request with [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat: …`, `fix(cli): …`). The title becomes the squashed commit, and it drives the
   version and the changelog.
@@ -17,11 +17,11 @@ Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS
 
 ```bash
 uv sync                                          # install deps
-make lint                                        # ruff, mypy strict, docs/reference up to date
-make test                                        # full suite with the coverage gate
-make security                                    # pip-audit, blocking from HIGH
-make image                                       # build the runtime image and smoke-test it
+mise run lint                                    # ruff, mypy strict, docs/reference up to date
+mise run test                                    # full suite with the coverage gate
+mise run security                                # pip-audit, blocking from HIGH
+mise run image                                   # build the runtime image and smoke-test it
 uv run python -m pytest --no-cov <path>          # a single test file or test, no coverage gate
 ```
 
-The CI runs the same `make` targets. Coverage gate: **≥ 90 % global branch coverage**.
+The CI runs the same mise tasks. Coverage gate: **≥ 90 % global branch coverage**.

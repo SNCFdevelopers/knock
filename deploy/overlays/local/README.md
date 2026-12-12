@@ -6,21 +6,21 @@ path** (busybox) and the **rebuild path** (debian) against the reference policy 
 in-cluster **[Zot](https://zotregistry.dev)** as the mirror destination.
 
 ```bash
-make local     # build image → up stack → reconcile → bootstrap DT → publish SBOMs → blast-radius report
-make dt-vulns  # trigger DT's keyless OSV (Debian) vuln mirror, then re-run `make publish-sbom`
-make dt-ui     # browse Dependency-Track (the package-level blast-radius consumer)
+mise run local      # build image → up stack → reconcile → bootstrap DT → publish SBOMs → blast-radius report
+mise run dt-vulns   # trigger DT's keyless OSV (Debian) vuln mirror, then re-run `mise run publish-sbom`
+mise run dt-ui      # browse Dependency-Track (the package-level blast-radius consumer)
 ```
 
 No Harbor, no ExternalSecret, no CA/mirror config — everything needed to run knock
 end-to-end fits in this single overlay.
 
-knock's lineage stamp answers *which images derive from base X* (`make blast-radius`); the CycloneDX
-SBOM referrer knock attaches, fetched by `make publish-sbom` and uploaded to Dependency-Track,
+knock's lineage stamp answers *which images derive from base X* (`mise run blast-radius`); the CycloneDX
+SBOM referrer knock attaches, fetched by `mise run publish-sbom` and uploaded to Dependency-Track,
 answers the **package**-level question *which images ship the vulnerable package X*. Component inventory works offline; CVE/severity
 correlation needs a mirrored vuln source. `dt-bootstrap` enables DT's **keyless OSV** Debian
-ecosystem; `make dt-vulns` restarts the apiserver to run the mirror (DT only mirrors on restart —
+ecosystem; `mise run dt-vulns` restarts the apiserver to run the mirror (DT only mirrors on restart —
 hence the data PVC, so the mirror isn't wiped). After it finishes (a few minutes, online), re-run
-`make publish-sbom` to re-analyze and the CVEs show on the projects. (NVD is keyed + slow, so the
+`mise run publish-sbom` to re-analyze and the CVEs show on the projects. (NVD is keyed + slow, so the
 demo uses OSV; production can add an NVD API key.)
 
 The demo reproduces a real incident: `demo/debian-xz` ships the backdoored `xz-utils 5.6.1-1`
@@ -29,14 +29,14 @@ blind spot. See `docs/examples/reference/debian-xz/`.
 
 > **Heads-up — DT is RAM-hungry.** Dependency-Track hard-requires a **4 GB heap** (it refuses
 > to boot below that), so the apiserver pod requests 4 Gi / limits 6 Gi. Give your kind/Docker
-> VM ≥ 8 GB or the apiserver pod stays `Pending`/`OOMKilled` and `make dt-ui` finds no service.
+> VM ≥ 8 GB or the apiserver pod stays `Pending`/`OOMKilled` and `mise run dt-ui` finds no service.
 
 Zot ships a **built-in web UI** (the `search` + `ui` extensions), so you can *see* what
 knock pushed — browse the mirrored repos/tags and the provenance annotations on each
 manifest, the stamp made visible:
 
 ```bash
-make registry-ui   # port-forward svc/registry → http://localhost:8082
+mise run registry-ui   # port-forward svc/registry → http://localhost:8082
 ```
 
 The UI is served by the registry itself (no second component, no CORS plumbing) on the
@@ -69,8 +69,8 @@ rate-limited; if a run fails with `toomanyrequests` / `429`, authenticate the so
 Docker Hub username + access token:
 
 ```bash
-DOCKER_USER=<user> DOCKER_PASS=<token> make docker-auth   # seeds the optional knock-docker-config secret
-make local
+DOCKER_USER=<user> DOCKER_PASS=<token> mise run docker-auth   # seeds the optional knock-docker-config secret
+mise run local
 ```
 
 `docker-auth` builds an **inline-auth** Docker `config.json` from those vars — portable, unlike

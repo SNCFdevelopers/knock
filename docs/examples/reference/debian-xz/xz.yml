@@ -1,5 +1,5 @@
 # Incident reproduction — XZ backdoor (CVE-2024-3094). Sources the deliberately-vulnerable fixture
-# (seeded into the demo Zot by `make seed-incident`) and REBUILDS it through the front door, so
+# (seeded into the demo Zot by `mise run seed-incident`) and REBUILDS it through the front door, so
 # knock attaches a CycloneDX SBOM referrer capturing xz-utils 5.6.1-1 that DT flags. The setTimezone
 # transform forces the rebuild path (the front door hardens). NOT standalone: needs the fixture in a registry.
 #

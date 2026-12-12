@@ -1,4 +1,4 @@
-# LOCAL-BROWNFIELD overlay — the runtime for `make demo-mongobleed`.
+# LOCAL-BROWNFIELD overlay — the runtime for `mise run demo-mongobleed`.
 #
 # It is the `overlays/local` stack MINUS the dependency-track and scan-pipeline
 # components: the brownfield demo is the copy-path intake + the SBOM-inventory query

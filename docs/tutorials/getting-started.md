@@ -18,7 +18,7 @@ idempotent — unchanged tags are skipped via the recorded `base.digest`.
 > [!WARNING]
 > **Docker Hub rate limits**
 >
-> Pulls from `docker.io` are rate-limited when anonymous. If a reconcile fails with `429 / toomanyrequests`, authenticate: in the kind demo run `DOCKER_USER=<user> DOCKER_PASS=<token> make docker-auth` to seed the optional `knock-docker-config` secret with an inline-auth Docker config — both the copy (regctl) and rebuild (buildctl) paths then pull authenticated.
+> Pulls from `docker.io` are rate-limited when anonymous. If a reconcile fails with `429 / toomanyrequests`, authenticate: in the kind demo run `DOCKER_USER=<user> DOCKER_PASS=<token> mise run docker-auth` to seed the optional `knock-docker-config` secret with an inline-auth Docker config — both the copy (regctl) and rebuild (buildctl) paths then pull authenticated.
 
 ## 1. Start a local destination registry
 

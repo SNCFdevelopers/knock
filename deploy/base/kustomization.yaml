@@ -1,7 +1,7 @@
 # knock reference deployment — runtime-neutral core.
 #
-# This base is identical across the Argo reference (make demo) and the local
-# escape hatch (make local); they change ONLY the registry target, the secret
+# This base is identical across the Argo reference (mise run demo) and the local
+# escape hatch (mise run local); they change ONLY the registry target, the secret
 # source (ESO->OpenBao vs a plain Secret), the image, and whether the CronJob is
 # suspended (the buildkitd rebuild add-on is present in both).
 # That identity is what guarantees "the demo IS the blueprint" (no drift).
@@ -32,7 +32,7 @@ configMapGenerator:
   - name: knock-config
     literals:
       - KNOCK_LABEL_PREFIX=io.knock
-      # Human-readable console logs in the reconcile/blast-radius Jobs — `make logs`
+      # Human-readable console logs in the reconcile/blast-radius Jobs — `mise run logs`
       # and `kubectl logs` are read by a person watching the demo, so text beats JSON
       # here (and matches knock's own default). Flip to json where a log pipeline
       # (Loki/ELK) ingests these structured events instead.
