@@ -1,7 +1,7 @@
 """RedisStreamsAdapter — the scan-queue I/O boundary. Decisions live in
 knock.domain.scan_queue; this is the broker adapter (QueuePort). INVARIANT:
 XACK is always the last op — every durable side-effect completes first. No retry
-logic (CLAUDE.md): a connection loss raises QueueUnavailableError; the worker pod
+logic (AGENTS.md): a connection loss raises QueueUnavailableError; the worker pod
 exits, k8s restarts it, and stream redelivery covers the entry."""
 
 from __future__ import annotations

@@ -30,3 +30,4 @@ docs/architecture/build/
 # No trailing slash: git sees a symlink as a file, and `.nanopm/` would not match it.
 .nanopm
 /CONTEXT.md
+node_modules/

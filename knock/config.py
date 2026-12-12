@@ -256,7 +256,7 @@ class Settings(BaseSettings):
     )
 
     # SLSA/in-toto attestation (off by default). Flat KNOCK_ATTEST_* fields keep the
-    # single-Settings + single-underscore config invariant (CLAUDE.md); `.attest`
+    # single-Settings + single-underscore config invariant (AGENTS.md); `.attest`
     # groups them into the typed DTO the cosign adapter consumes.
     attest_signer: Literal["", "keyless", "kms", "key"] = Field(
         default="",
