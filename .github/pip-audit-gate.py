@@ -78,7 +78,7 @@ def _fetch_severities(vuln_ids: Iterable[str], cache: dict[str, str | None]) -> 
         headers={"Accept": "application/json", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:  # nosec B310
+        with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310  # nosec B310 (fixed https URL)
             payload = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
         for vuln_id in ids:
@@ -186,14 +186,11 @@ def main() -> int:
     blocking = [
         finding
         for finding in findings
-        if finding.severity in SEVERITY_RANK
-        and SEVERITY_RANK[finding.severity] >= min_rank
+        if finding.severity in SEVERITY_RANK and SEVERITY_RANK[finding.severity] >= min_rank
     ]
     # UNKNOWN + fix available → block (patch exists, no excuse to skip)
     unknown_fixable = [
-        finding
-        for finding in findings
-        if finding.severity == "UNKNOWN" and finding.fix_versions
+        finding for finding in findings if finding.severity == "UNKNOWN" and finding.fix_versions
     ]
     # UNKNOWN + no fix → warn only (severity genuinely unclear, no patch exists)
     unknown_unfixable = [
@@ -209,30 +206,29 @@ def main() -> int:
     if blocking:
         print(f"Found {len(blocking)} vulnerabilities at or above {args.min_severity}:")
         for finding in blocking:
-            print(
-                f"- {finding.package}=={finding.version}: {finding.vuln_id} ({finding.severity})"
-            )
+            print(f"- {finding.package}=={finding.version}: {finding.vuln_id} ({finding.severity})")
 
     if unknown_fixable:
         print(
-            f"Found {len(unknown_fixable)} vulnerabilities with unknown severity but available fixes; "
+            f"Found {len(unknown_fixable)} vulnerabilities with unknown severity "
+            "but available fixes; "
             "treating as blocking:"
         )
         for finding in unknown_fixable:
             fix_str = ", ".join(finding.fix_versions)
             print(
-                f"- {finding.package}=={finding.version}: {finding.vuln_id} (UNKNOWN, fix: {fix_str})"
+                f"- {finding.package}=={finding.version}: {finding.vuln_id} "
+                f"(UNKNOWN, fix: {fix_str})"
             )
 
     if unknown_unfixable:
         print(
-            f"Found {len(unknown_unfixable)} vulnerabilities with unknown severity and no fix available; "
+            f"Found {len(unknown_unfixable)} vulnerabilities with unknown severity "
+            "and no fix available; "
             "warning only:"
         )
         for finding in unknown_unfixable:
-            print(
-                f"- {finding.package}=={finding.version}: {finding.vuln_id} (UNKNOWN, no fix)"
-            )
+            print(f"- {finding.package}=={finding.version}: {finding.vuln_id} (UNKNOWN, no fix)")
 
     if blocking or unknown_fixable:
         return 1

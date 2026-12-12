@@ -1,8 +1,7 @@
 name: extra-manifests
 
-# knock-only (not part of the CI socle): renders the reference deployment manifests so a broken
-# kustomization or ArgoCD Application fails the PR. Kept out of the socle's ci.yml, which only
-# calls the shared make targets.
+# Renders the reference deployment manifests so a broken kustomization or ArgoCD Application
+# fails the PR. Kept out of ci.yml, which only calls the make targets.
 
 on:
   pull_request:
