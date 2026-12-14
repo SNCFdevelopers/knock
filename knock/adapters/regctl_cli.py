@@ -21,6 +21,24 @@ from knock.ports.registry import ImageInfo, Referrer
 # call sites use .fullmatch().
 _DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 
+# Manifests and image configs nest about five levels. The limit is checked before parsing:
+# the parser recurses on the C stack, which a worker thread has little of.
+_MAX_JSON_DEPTH = 100
+_JSON_STRING_OR_BRACKET = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|[\[\]{}]', re.DOTALL)
+
+
+def _too_deep(text: str) -> bool:
+    depth = 0
+    for token in _JSON_STRING_OR_BRACKET.finditer(text):
+        char = token[0]
+        if char in ("[", "{"):
+            depth += 1
+            if depth > _MAX_JSON_DEPTH:
+                return True
+        elif char in ("]", "}"):
+            depth -= 1
+    return False
+
 
 class RegctlAdapter:
     def __init__(self, binary: str | None = None) -> None:
@@ -157,7 +175,14 @@ class RegctlAdapter:
             return None
 
     def _json(self, args: list[str]) -> dict[str, object]:
-        out = self._run(args)
+        return self._parse_object(self._run(args), args)
+
+    @staticmethod
+    def _parse_object(out: str, args: list[str]) -> dict[str, object]:
+        if _too_deep(out):
+            raise RegctlError(
+                f"JSON from regctl {' '.join(args)} is nested deeper than {_MAX_JSON_DEPTH} levels"
+            )
         try:
             payload = json.loads(out)
         except json.JSONDecodeError as e:
