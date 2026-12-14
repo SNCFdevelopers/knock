@@ -39,6 +39,12 @@ have a reaper, `deletionMode: mark` still works; just don't run `knock purge`.
    # purge  myimage:old-tag  [deleted]
    ```
 
+> [!WARNING]
+> An upgrade can widen what `--apply` deletes. knock now reads every page of the catalog
+> ([ADR 0065](../architecture/decisions/0065-audit-a-registry-in-shards.md)). On a registry that pages
+> its catalog by default (not Harbor), it used to read only the first page. Set
+> `KNOCK_DRY_RUN_DELETIONS=true` before you upgrade, read one dry run, then unset it.
+
 ## Fail-closed
 
 If the usage oracle errors, times out, or returns an unparseable answer for a candidate,

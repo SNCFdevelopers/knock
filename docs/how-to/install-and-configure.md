@@ -59,7 +59,7 @@ list is the generated [config reference](../reference/configuration.md) (and
 | `KNOCK_REGISTRIES` | yes¹ | `{}` | JSON map of logical registry name → `RegistryConfig` (source and destination registries; see below). |
 | `KNOCK_LABEL_PREFIX` | no | `io.knock` | Prefix for knock's own provenance annotations (empty ⇒ no knock labels). |
 | `KNOCK_BUILD_PLATFORM` | no | `linux/amd64` | Platform of a rebuild whose policy declares no `platforms`. |
-| `KNOCK_MAX_CONCURRENCY` | no | `4` | Max parallel tag operations per run (`1` = sequential). Override per run with `--concurrency` / `-j`. |
+| `KNOCK_MAX_CONCURRENCY` | no | `4` | Max parallel registry operations per run: tag operations, and `knock audit` reads (`1` = sequential). Override per run with `--concurrency` / `-j`. |
 | `KNOCK_WORK_DIR` | no | `/tmp/knock-work` | Scratch directory for build contexts. |
 | `KNOCK_TRANSFORM_CA_CERTS` | no | `{}` | JSON map of name → CA source, resolved by the `injectCA` transform. |
 | `KNOCK_TRANSFORM_PACKAGE_MIRRORS` | no | `{}` | JSON map of name → package mirror, resolved by `rewritePackageSources`. |

@@ -28,6 +28,12 @@ uv run knock gc --keep 2 --older-than-days 30 --apply
 # [apply] collected=3 error=0
 ```
 
+> [!WARNING]
+> An upgrade can widen what `--apply` deletes. knock now reads every page of the catalog
+> ([ADR 0065](../architecture/decisions/0065-audit-a-registry-in-shards.md)). On a registry that pages
+> its catalog by default (not Harbor), it used to read only the first page. Set
+> `KNOCK_DRY_RUN_DELETIONS=true` before you upgrade, read one dry run, then unset it.
+
 `KNOCK_DRY_RUN_DELETIONS=1` is the deployment-wide kill-switch: it forces dry-run even with
 `--apply` (shared with `reconcile` / `purge`).
 

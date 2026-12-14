@@ -158,8 +158,8 @@ The pure planning pipeline, all in `domain/`:
 - `reconcile.py` — compute the `to_import` / `to_update` / `to_delete` plan (pure; source state,
   mirror state, and `now` are all inputs).
 - `collision.py` — fail fast if two policies write the same alias to the same destination repo.
-- `sharding.py` — stable SHA-256 assignment of policies to shards (`policy_shard` / `owns`) for
-  horizontal scale-out across pods.
+- `sharding.py` — stable SHA-256 assignment of policies (`reconcile`) and repositories (`audit`) to
+  shards (`policy_shard` / `owns`) for horizontal scale-out across pods.
 
 ## Error model & exit codes
 
@@ -200,7 +200,8 @@ flowchart LR
 Anything not under `KnockError` (e.g. a stray `KeyError`) ⇒ exit 4. Pydantic `ValidationError` /
 settings errors ⇒ exit 3 (config). When `reconcile` accumulates per-policy failures, the process
 exit code is the **worst** (max) of the failed policies' codes (`report_exit_code`). There is no
-retry logic anywhere — the current adapters shell out and surface failures immediately.
+retry logic in the adapters: they shell out and surface failures immediately. `knock audit` attempts
+each failed read a second time, in its use case (ADR 0065).
 
 ## Configuration
 
@@ -243,7 +244,8 @@ Six commands (`knock …`):
   roster entry (parity with `reconcile`, overriding ref host-matching); `--fail-on <severity>` turns
   the command into a CI gate — exit non-zero on any finding at or above the threshold (the first
   enforcement lever).
-- **`audit [--registry NAME] [--fail-on-uncovered] [--signed] [--fail-on-unsigned] [--sbom]`** —
+- **`audit [--registry NAME] [--fail-on-uncovered] [--signed] [--fail-on-unsigned] [--sbom]
+  [--concurrency N] [--shard-index I --shard-count N] [--limit N]`** —
   coverage-gap report: walk the registry and list images that do **not** carry knock's stamp;
   `--fail-on-uncovered` makes it a CI gate. `--signed` additionally probes each stamped image for a
   signed-attestation referrer (reporting `signed` / `unsigned`), and `--fail-on-unsigned` gates on it

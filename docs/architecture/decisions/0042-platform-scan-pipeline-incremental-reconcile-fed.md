@@ -4,7 +4,9 @@ Date: 2026-06-25
 
 ## Status
 
-Accepted (reworked 2026-06-25 after a benchmark refuted the original walk-based backbone)
+Accepted (reworked 2026-06-25 after a benchmark refuted the original walk-based backbone).
+Amended by [65. Audit a whole registry, in shards](0065-audit-a-registry-in-shards.md):
+`knock audit` may walk the whole registry; the scan pipeline stays incremental.
 
 ## Context
 
