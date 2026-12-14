@@ -286,12 +286,9 @@ class RegctlAdapter:
             args += ["--cacert", ca_cert]
         self._run(args)
 
-    def login(self, host: str, *, username: str, password: str, tls_verify: bool) -> None:
-        args = ["registry", "login", "--user", username, "--pass-stdin"]
-        if not tls_verify:
-            args += ["--tls", "disabled"]
-        args.append(host)
-        self._run(args, stdin=password)
+    def login(self, host: str, *, username: str, password: str) -> None:
+        # No TLS option here, regctl has none: it reads what `registry set` stored.
+        self._run(["registry", "login", "--user", username, "--pass-stdin", host], stdin=password)
 
     def list_referrers(self, image_ref: str, artifact_type: str | None = None) -> list[Referrer]:
         args = ["artifact", "list", image_ref]

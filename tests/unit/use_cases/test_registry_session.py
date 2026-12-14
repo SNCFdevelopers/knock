@@ -13,7 +13,7 @@ def test_configures_and_logs_in_with_credentials() -> None:
     logged_in: set[str] = set()
     ensure_registry_session(reg, cfg, logged_in)
     assert reg.configured == [("harbor.corp", False, "/ca.pem")]
-    assert reg.logins == [("harbor.corp", "u", False)]
+    assert reg.logins == [("harbor.corp", "u")]
     assert logged_in == {"harbor.corp"}
 
 
@@ -41,7 +41,7 @@ def test_logs_in_with_the_bare_host_when_the_entry_is_path_prefixed() -> None:
     logged_in: set[str] = set()
     ensure_registry_session(reg, cfg, logged_in)
     assert reg.configured == [("ghcr.io", True, None)]
-    assert reg.logins == [("ghcr.io", "u", True)]
+    assert reg.logins == [("ghcr.io", "u")]
     assert logged_in == {"ghcr.io"}
 
 

@@ -177,7 +177,7 @@ def test_reconcile_copies_new_tags_and_stamps() -> None:
     )
     report = _run([POLICY], registry=fake)
     assert isinstance(report, RunReport)
-    assert fake.logins == [("harbor.corp", "robot", True)]
+    assert fake.logins == [("harbor.corp", "robot")]
     assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis:7.2.0") in fake.copied
     assert ("docker.io/library/redis@sha256:b", "harbor.corp/lib/redis:7.3.0") in fake.copied
     stamped = {ref: ann for ref, ann in fake.annotated}
@@ -233,7 +233,7 @@ spec:
     assert fake.copied == [("docker.io/library/redis@sha256:a", "ghcr.io/acme/demo/redis:7.2.0")]
     # …and the session behind it was established against the bare host.
     assert fake.configured == [("ghcr.io", True, None)]
-    assert fake.logins == [("ghcr.io", "u", True)]
+    assert fake.logins == [("ghcr.io", "u")]
 
 
 GIT_POLICY = parse_mirror_policy("""

@@ -35,7 +35,6 @@ def ensure_registry_session(
             host,
             username=cfg.username,
             password=cfg.password.get_secret_value(),
-            tls_verify=cfg.tls_verify,
         )
     logged_in.add(host)
 

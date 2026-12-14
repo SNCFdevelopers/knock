@@ -51,7 +51,7 @@ class FakeRegistryPort:
         self._lose_referrers = lose_referrers
         self.annotated: list[tuple[str, dict[str, str]]] = []
         self.deleted: list[str] = []
-        self.logins: list[tuple[str, str, bool]] = []
+        self.logins: list[tuple[str, str]] = []
         self.configured: list[tuple[str, bool, str | None]] = []
         self.marked: list[tuple[str, str, dict[str, str]]] = []
         self.unmarked: list[str] = []
@@ -113,8 +113,8 @@ class FakeRegistryPort:
             raise RegctlError(f"fake delete failure for {image_ref}")
         self.deleted.append(image_ref)
 
-    def login(self, host: str, *, username: str, password: str, tls_verify: bool) -> None:
-        self.logins.append((host, username, tls_verify))
+    def login(self, host: str, *, username: str, password: str) -> None:
+        self.logins.append((host, username))
 
     def list_referrers(self, image_ref: str, artifact_type: str | None = None) -> list[Referrer]:
         # Journalled like `listed_tags`: a use case that must NOT pay this read (the

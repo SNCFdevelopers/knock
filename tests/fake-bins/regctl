@@ -200,7 +200,12 @@ case "$cmd" in
             *) printf '{"created":"2026-01-02T03:04:05Z","architecture":"amd64","os":"linux"}\n' ;;
         esac
         ;;
-    "registry login"|"registry set")
+    "registry login")
+        # Real regctl has no --tls on login (verified against v0.11.5).
+        case "$*" in
+            *--tls*) echo 'unknown flag: --tls' >&2; exit 1 ;;
+        esac ;;
+    "registry set")
         : ;;
     "image copy"|"image mod"|"tag rm"|"manifest delete")
         : ;;
