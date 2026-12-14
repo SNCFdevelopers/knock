@@ -45,6 +45,25 @@ _DIGEST_AND_ANNOTATIONS = (
 )
 
 
+# Manifests and image configs nest about five levels. The limit is checked before parsing:
+# the parser recurses on the C stack, which a worker thread has little of.
+_MAX_JSON_DEPTH = 100
+_JSON_STRING_OR_BRACKET = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|[\[\]{}]', re.DOTALL)
+
+
+def _too_deep(text: str) -> bool:
+    depth = 0
+    for token in _JSON_STRING_OR_BRACKET.finditer(text):
+        char = token[0]
+        if char in ("[", "{"):
+            depth += 1
+            if depth > _MAX_JSON_DEPTH:
+                return True
+        elif char in ("]", "}"):
+            depth -= 1
+    return False
+
+
 def _says_unknown(error: RegctlError) -> bool:
     """True when the registry answered NAME_UNKNOWN.
 
@@ -249,6 +268,10 @@ class RegctlAdapter:
 
     @staticmethod
     def _parse_object(out: str, args: list[str]) -> dict[str, object]:
+        if _too_deep(out):
+            raise RegctlError(
+                f"JSON from regctl {' '.join(args)} is nested deeper than {_MAX_JSON_DEPTH} levels"
+            )
         try:
             payload = json.loads(out)
         except ValueError as e:  # JSONDecodeError is only one of its causes

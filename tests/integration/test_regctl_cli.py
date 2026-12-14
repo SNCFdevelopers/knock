@@ -930,3 +930,15 @@ def test_put_artifact_blob_path_permission_error_is_adapter_error(
     finally:
         os.chmod(locked_dir, 0o755)
     assert not log.exists()  # never spawned regctl
+
+
+def test_json_deeper_than_the_limit_is_a_regctl_error() -> None:
+    deep = '{"x":' + "[" * 9000 + "]" * 9000 + "}"
+    with pytest.raises(RegctlError, match="nested deeper than"):
+        RegctlAdapter._parse_object(deep, ["manifest", "get"])
+
+
+def test_brackets_inside_json_strings_do_not_count_as_nesting() -> None:
+    label = '\\"' + "[{" * 500
+    payload = {"config": {"Labels": {"x": label}}}
+    assert RegctlAdapter._parse_object(json.dumps(payload), []) == payload
