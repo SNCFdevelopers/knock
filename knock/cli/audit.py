@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from typing import Annotated
 
+import structlog
 import typer
 
 from knock.cli._di import build_container
@@ -20,7 +21,9 @@ def audit(
     fail_on_uncovered: Annotated[
         bool,
         typer.Option(
-            "--fail-on-uncovered", help="Exit non-zero if any image lacks the stamp (CI gate)."
+            "--fail-on-uncovered",
+            help="Exit non-zero if any image lacks the stamp, or if there is nothing to "
+            "audit (CI gate).",
         ),
     ] = False,
     signed: Annotated[
@@ -33,7 +36,8 @@ def audit(
         bool,
         typer.Option(
             "--fail-on-unsigned",
-            help="Exit non-zero if any stamped image is unsigned (implies --signed).",
+            help="Exit non-zero if any stamped image is unsigned, or if there is nothing to "
+            "audit (implies --signed).",
         ),
     ] = False,
     sbom: Annotated[
@@ -44,14 +48,41 @@ def audit(
         int | None,
         typer.Option(
             "--limit",
-            help="Stop after N images — bounded smoke-check / walk benchmark over a slice.",
+            min=1,
+            help="Stop after N images per shard — bounded smoke-check / walk benchmark over a "
+            "slice. Not allowed with a --fail-on gate.",
         ),
     ] = None,
+    concurrency: Annotated[
+        int | None,
+        typer.Option(
+            "--concurrency",
+            "-j",
+            min=1,
+            help="Max parallel reads (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).",
+        ),
+    ] = None,
+    shard_index: Annotated[
+        int | None,
+        typer.Option(
+            "--shard-index",
+            min=0,
+            help="This shard's 0-based index, required with --shard-count above 1 (pass "
+            "$JOB_COMPLETION_INDEX in an Indexed Job).",
+        ),
+    ] = None,
+    shard_count: Annotated[
+        int,
+        typer.Option("--shard-count", min=1, help="Total shards N (1 = audit every repository)."),
+    ] = 1,
 ) -> None:
     """Walk the registry and report images that do NOT carry knock's provenance stamp.
 
     With KNOCK_LOG_FORMAT=json, stdout is one JSON document: `apiVersion` (knock.io/v1alpha1),
-    `kind` (CoverageReport), `registries`, `counts`, and `outcomes` — one per image, with
+    `kind` (CoverageReport), `registries`, `counts` (images, plus `repositories` walked,
+    `repositories_without_images` and `repositories_errored`), `shard` (null unless
+    --shard-count), `repository_errors` (repositories whose tags could not be listed; any makes
+    the exit code non-zero) and `outcomes` — one per image, with
     `image_ref`, `digest`, `covered`, `policy`, `signed` (with --signed), `sbom` and
     `sbom_formats` (with --sbom: the SBOM formats found, e.g. ["cyclonedx-json", "spdx-json"]),
     and `error`. A probe that did not run is null. Within one apiVersion, fields are only added;
@@ -62,6 +93,8 @@ def audit(
     configure(format_=settings.log_format, level=settings.log_level)
     check_signed = signed or fail_on_unsigned  # the gate implies the probe
     check_sbom = sbom
+    gated = fail_on_uncovered or fail_on_unsigned
+    log = structlog.get_logger("knock.audit")
     report = audit_coverage(
         registry=container.registry,
         roster=settings.registries,
@@ -70,6 +103,11 @@ def audit(
         check_signed=check_signed,
         check_sbom=check_sbom,
         limit=limit,
+        max_concurrency=concurrency if concurrency is not None else settings.max_concurrency,
+        shard_index=shard_index,
+        shard_count=shard_count,
+        require_repositories=gated,
+        on_progress=lambda images: log.info("audit_progress", images=images),
     )
     _render(report, fmt=settings.log_format, check_signed=check_signed, check_sbom=check_sbom)
     raise typer.Exit(
@@ -83,6 +121,8 @@ def _render(report: CoverageReport, *, fmt: str, check_signed: bool, check_sbom:
     if fmt == "json":
         sys.stdout.write(report.model_dump_json(by_alias=True) + "\n")
         return
+    for r in report.repository_errors:
+        sys.stdout.write(f"ERROR     {r.repository}  {r.error.message}\n")
     # Text: list only the gaps (uncovered, unsigned, no-sbom, read errors); summary carries totals.
     for o in report.outcomes:
         if o.error is not None:
@@ -96,7 +136,15 @@ def _render(report: CoverageReport, *, fmt: str, check_signed: bool, check_sbom:
     c = report.counts
     signed_part = f"signed={c.signed} unsigned={c.unsigned} " if check_signed else ""
     sbom_part = f"with_sbom={c.with_sbom} without_sbom={c.without_sbom} " if check_sbom else ""
+    repos_part = (
+        f" repositories={c.repositories}"
+        f" repositories_without_images={c.repositories_without_images}"
+    )
+    if report.shard is not None:
+        repos_part += f" shard={report.shard.index}/{report.shard.count}"
+    if c.repositories_errored:
+        repos_part += f" repositories_errored={c.repositories_errored}"
     sys.stdout.write(
         f"\naudit  scanned={c.scanned} covered={c.covered} "
-        f"uncovered={c.uncovered} {signed_part}{sbom_part}errored={c.errored}\n"
+        f"uncovered={c.uncovered} {signed_part}{sbom_part}errored={c.errored}{repos_part}\n"
     )

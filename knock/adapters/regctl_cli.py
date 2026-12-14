@@ -21,6 +21,39 @@ from knock.ports.registry import ImageInfo, Referrer
 # call sites use .fullmatch().
 _DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 
+# Catalog paging. The template prints one name per line, then one `Link: ...` line per Link
+# header of the response (none on the last page). A repository name holds no space, so the
+# prefix cannot be mistaken for one. Checked against regctl 0.11.5: an absent header prints
+# nothing; a present one prints its value.
+_CATALOG_PAGE = 100
+# RFC 8288 allows the relation unquoted (`rel=next`), in any case.
+_REL_NEXT = re.compile(r'\brel="?next\b', re.IGNORECASE)
+_LINK_PREFIX = "Link: "
+_CATALOG_FORMAT = (
+    "--format={{range .Repositories}}{{println .}}{{end}}"
+    '{{range index .RawHeaders "Link"}}{{println "Link:" .}}{{end}}'
+)
+
+
+# regctl's Docker schema 1 manifest types have no GetAnnotations: asking one fails the call, so
+# an old image would be an error instead of an unstamped one. They carry none.
+_DIGEST_AND_ANNOTATIONS = (
+    "{{ .GetDescriptor.Digest }} {{$t := .GetDescriptor.MediaType}}"
+    '{{if or (eq $t "application/vnd.docker.distribution.manifest.v1+json") '
+    '(eq $t "application/vnd.docker.distribution.manifest.v1+prettyjws")}}'
+    "null{{else}}{{json .GetAnnotations}}{{end}}"
+)
+
+
+def _says_unknown(error: RegctlError) -> bool:
+    """True when the registry answered NAME_UNKNOWN.
+
+    regctl's message repeats the repository name, so the match is case-sensitive, on text a
+    name cannot hold: repository names are lowercase and have no space (distribution spec).
+    """
+    said = str(error)
+    return "NAME_UNKNOWN" in said or "not known to registry" in said
+
 
 class RegctlAdapter:
     def __init__(self, binary: str | None = None) -> None:
@@ -44,14 +77,52 @@ class RegctlAdapter:
         return self._bin
 
     def list_repositories(self, registry: str) -> list[str]:
+        # `repo ls` returns one page and exits 0 whatever is left, so page until the registry
+        # has nothing more. A short page proves nothing: registries cap pages differently.
         try:
-            out = self._run(["repo", "ls", registry])
+            names, more = self._repository_page(registry)
         except RegctlError as e:
-            msg = str(e).lower()
-            if "name_unknown" in msg or "not known to registry" in msg:
+            if _says_unknown(e):
                 return []
             raise
-        return [line.strip() for line in out.splitlines() if line.strip()]
+        found: dict[str, None] = {}  # insertion-ordered set
+        while True:
+            if not names:
+                if more:
+                    raise self._incomplete(registry, "an empty page announced a next one")
+                return list(found)
+            before = len(found)
+            found.update(dict.fromkeys(names))
+            if len(found) == before:
+                raise self._incomplete(
+                    registry, f"the registry returned the same page again after {names[-1]!r}"
+                )
+            names, more = self._repository_page(registry, last=names[-1])
+
+    @staticmethod
+    def _incomplete(registry: str, why: str) -> RegctlError:
+        return RegctlError(f"the catalog of {registry} could not be read completely: {why}")
+
+    def _repository_page(self, registry: str, *, last: str | None = None) -> tuple[list[str], bool]:
+        """One page of names in the registry's order, and whether it announces a next page.
+
+        The template, not regctl's default output: that one is sorted bytewise, so its last
+        name is not necessarily the registry's, and the cursor would skip or repeat names.
+        `--limit` is always sent: Harbor ignores `last` without a page size.
+        """
+        after = [] if last is None else [f"--last={last}"]
+        out = self._run(
+            ["repo", "ls", f"--limit={_CATALOG_PAGE}", *after, _CATALOG_FORMAT, registry]
+        )
+        names: list[str] = []
+        more = False
+        for raw in out.splitlines():
+            line = raw.strip()
+            if line.startswith(_LINK_PREFIX):
+                more = more or _REL_NEXT.search(line) is not None
+            elif line:
+                names.append(line)
+        return names, more
 
     def list_tags(self, repo_ref: str) -> list[str]:
         try:
@@ -59,8 +130,7 @@ class RegctlAdapter:
         except RegctlError as e:
             # A never-pushed repo → dist-spec NAME_UNKNOWN; that means "no tags", not a
             # hard error (else the first reconcile of an empty mirror would always fail).
-            msg = str(e).lower()
-            if "name_unknown" in msg or "not known to registry" in msg:
+            if _says_unknown(e):
                 return []
             raise
         return [line.strip() for line in out.splitlines() if line.strip()]
@@ -98,10 +168,28 @@ class RegctlAdapter:
         )
 
     def get_annotations(self, image_ref: str) -> tuple[str, dict[str, str]]:
-        digest = self._run(["image", "digest", image_ref]).strip()
-        manifest = self._json(["manifest", "get", image_ref, "--format", "{{json .}}"])
-        raw = manifest.get("annotations")
-        annotations = {str(k): str(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+        # One call for both, so the annotations always belong to the digest returned with them.
+        # regctl extracts them, so the rest of the manifest is never parsed here. `null` when
+        # there are none.
+        args = [
+            "manifest",
+            "get",
+            image_ref,
+            "--format",
+            _DIGEST_AND_ANNOTATIONS,
+        ]
+        digest, _, body = self._run(args).partition(" ")
+        if not _DIGEST_RE.fullmatch(digest):
+            raise RegctlError(f"regctl manifest get returned no digest for {image_ref}")
+        try:
+            raw = json.loads(body)
+        except ValueError as e:
+            raise RegctlError(f"invalid JSON from regctl {' '.join(args)}: {e}") from e
+        if raw is None:
+            return digest, {}
+        if not isinstance(raw, dict):
+            raise RegctlError(f"expected JSON object from regctl {' '.join(args)}: {raw!r}")
+        annotations = {str(k): str(v) for k, v in raw.items()}
         return digest, annotations
 
     def copy(self, src_ref: str, dst_ref: str, *, referrers: bool = False) -> None:
@@ -157,10 +245,13 @@ class RegctlAdapter:
             return None
 
     def _json(self, args: list[str]) -> dict[str, object]:
-        out = self._run(args)
+        return self._parse_object(self._run(args), args)
+
+    @staticmethod
+    def _parse_object(out: str, args: list[str]) -> dict[str, object]:
         try:
             payload = json.loads(out)
-        except json.JSONDecodeError as e:
+        except ValueError as e:  # JSONDecodeError is only one of its causes
             raise RegctlError(f"invalid JSON from regctl {' '.join(args)}: {e}") from e
         if not isinstance(payload, dict):
             raise RegctlError(f"expected JSON object from regctl {' '.join(args)}: {payload!r}")
@@ -331,6 +422,9 @@ class RegctlAdapter:
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise RegctlError(str(e)) from e
+        except UnicodeDecodeError as e:
+            # `str(e)` names a byte and a position, never the text, so it is always writable.
+            raise RegctlError(f"regctl {' '.join(args)} printed invalid UTF-8: {e}") from e
         if r.returncode != 0:
             raise RegctlError(f"regctl {' '.join(args)} failed: {r.stderr.strip()}")
         return r.stdout

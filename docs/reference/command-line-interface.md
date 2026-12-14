@@ -119,7 +119,10 @@ $ knock attach [OPTIONS] {image_ref}
 Walk the registry and report images that do NOT carry knock's provenance stamp.
 
 With KNOCK_LOG_FORMAT=json, stdout is one JSON document: `apiVersion` (knock.io/v1alpha1),
-`kind` (CoverageReport), `registries`, `counts`, and `outcomes` — one per image, with
+`kind` (CoverageReport), `registries`, `counts` (images, plus `repositories` walked,
+`repositories_without_images` and `repositories_errored`), `shard` (null unless
+--shard-count), `repository_errors` (repositories whose tags could not be listed; any makes
+the exit code non-zero) and `outcomes` — one per image, with
 `image_ref`, `digest`, `covered`, `policy`, `signed` (with --signed), `sbom` and
 `sbom_formats` (with --sbom: the SBOM formats found, e.g. ["cyclonedx-json", "spdx-json"]),
 and `error`. A probe that did not run is null. Within one apiVersion, fields are only added;
@@ -134,11 +137,14 @@ $ knock audit [OPTIONS]
 **Options**:
 
 * `--registry <str>`: Bound the walk to one registry from the roster.
-* `--fail-on-uncovered`: Exit non-zero if any image lacks the stamp (CI gate).
+* `--fail-on-uncovered`: Exit non-zero if any image lacks the stamp, or if there is nothing to audit (CI gate).
 * `--signed`: Also probe each stamped image for a signed attestation referrer.
-* `--fail-on-unsigned`: Exit non-zero if any stamped image is unsigned (implies --signed).
+* `--fail-on-unsigned`: Exit non-zero if any stamped image is unsigned, or if there is nothing to audit (implies --signed).
 * `--sbom`: Also probe each stamped image for a package SBOM referrer.
-* `--limit <int>`: Stop after N images — bounded smoke-check / walk benchmark over a slice.
+* `--limit <int range>`: Stop after N images per shard — bounded smoke-check / walk benchmark over a slice. Not allowed with a --fail-on gate.  [x>=1]
+* `-j, --concurrency <int range>`: Max parallel reads (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
+* `--shard-index <int range>`: This shard's 0-based index, required with --shard-count above 1 (pass $JOB_COMPLETION_INDEX in an Indexed Job).  [x>=0]
+* `--shard-count <int range>`: Total shards N (1 = audit every repository).  [default: 1; x>=1]
 * `--help`: Show this message and exit.
 
 ## `knock gc`

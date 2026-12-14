@@ -35,8 +35,8 @@ class RegistryPort(Protocol):
     def list_tags(self, repo_ref: str) -> list[str]: ...
     def inspect(self, image_ref: str) -> ImageInfo: ...
     def get_annotations(self, image_ref: str) -> tuple[str, dict[str, str]]:
-        """Return (manifest digest, OCI annotations) for a ref — two reads (digest + manifest),
-        no config blob.
+        """Return (manifest digest, OCI annotations) for a ref — one read, so the annotations are
+        those of the manifest the digest names, even if the tag moves meanwhile. No config blob.
 
         Cheaper than `inspect` (skips the image-config fetch) — for whole-registry coverage
         sweeps that also need the digest as a stable, replication-surviving join key.

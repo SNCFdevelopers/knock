@@ -1,5 +1,25 @@
 {
   "$defs": {
+    "AuditShard": {
+      "properties": {
+        "index": {
+          "description": "0-based index of this shard.",
+          "title": "Index",
+          "type": "integer"
+        },
+        "count": {
+          "description": "Number of shards the audit was split into.",
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "count"
+      ],
+      "title": "AuditShard",
+      "type": "object"
+    },
     "CoverageCounts": {
       "properties": {
         "scanned": {
@@ -40,6 +60,23 @@
         "errored": {
           "default": 0,
           "title": "Errored",
+          "type": "integer"
+        },
+        "repositories": {
+          "default": 0,
+          "description": "Repositories read by this audit, those whose tags could not be listed included.",
+          "title": "Repositories",
+          "type": "integer"
+        },
+        "repositories_without_images": {
+          "default": 0,
+          "description": "Repositories listed without error that yielded no image: no tags, unknown to the registry, or only referrers fallback tags. Alone it does not affect the exit code: only an unsharded --fail-on gate fails when no repository has an image.",
+          "title": "Repositories Without Images",
+          "type": "integer"
+        },
+        "repositories_errored": {
+          "default": 0,
+          "title": "Repositories Errored",
           "type": "integer"
         }
       },
@@ -168,6 +205,25 @@
       ],
       "title": "ErrorInfo",
       "type": "object"
+    },
+    "RepositoryError": {
+      "description": "A repository whose tags could not be listed: none of its images are in `outcomes`.",
+      "properties": {
+        "repository": {
+          "description": "The repository, as `<registry>/<repository>`.",
+          "title": "Repository",
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/ErrorInfo"
+        }
+      },
+      "required": [
+        "repository",
+        "error"
+      ],
+      "title": "RepositoryError",
+      "type": "object"
     }
   },
   "description": "The `knock audit` JSON report. Compatibility rule: within one `apiVersion`, only optional\nfields are added; removing, renaming, retyping or changing the meaning of a field bumps it.",
@@ -200,6 +256,26 @@
       },
       "title": "Outcomes",
       "type": "array"
+    },
+    "repository_errors": {
+      "description": "Repositories whose tags could not be listed. Non-empty fails the audit.",
+      "items": {
+        "$ref": "#/$defs/RepositoryError"
+      },
+      "title": "Repository Errors",
+      "type": "array"
+    },
+    "shard": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AuditShard"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Which part of the registry this report covers. Null for all."
     }
   },
   "required": [

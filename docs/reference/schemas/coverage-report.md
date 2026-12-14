@@ -13,6 +13,9 @@
   - [4.6. Property `with_sbom`](#counts_with_sbom)
   - [4.7. Property `without_sbom`](#counts_without_sbom)
   - [4.8. Property `errored`](#counts_errored)
+  - [4.9. Property `repositories`](#counts_repositories)
+  - [4.10. Property `repositories_without_images`](#counts_repositories_without_images)
+  - [4.11. Property `repositories_errored`](#counts_repositories_errored)
 - [5. Property `outcomes`](#outcomes)
   - [5.1. CoverageOutcome](#outcomes_items)
     - [5.1.1. Property `image_ref`](#outcomes_items_image_ref)
@@ -39,6 +42,15 @@
         - [5.1.8.1.2. Property `message`](#outcomes_items_error_anyOf_i0_message)
         - [5.1.8.1.3. Property `exit_code`](#outcomes_items_error_anyOf_i0_exit_code)
       - [5.1.8.2. Property `item 1`](#outcomes_items_error_anyOf_i1)
+- [6. Property `repository_errors`](#repository_errors)
+  - [6.1. RepositoryError](#repository_errors_items)
+    - [6.1.1. Property `repository`](#repository_errors_items_repository)
+    - [6.1.2. Property `error`](#repository_errors_items_error)
+- [7. Property `shard`](#shard)
+  - [7.1. Property `AuditShard`](#shard_anyOf_i0)
+    - [7.1.1. Property `index`](#shard_anyOf_i0_index)
+    - [7.1.2. Property `count`](#shard_anyOf_i0_count)
+  - [7.2. Property `item 1`](#shard_anyOf_i1)
 
 **Title:** CoverageReport (knock audit JSON output)
 
@@ -51,13 +63,15 @@
 **Description:** The `knock audit` JSON report. Compatibility rule: within one `apiVersion`, only optional
 fields are added; removing, renaming, retyping or changing the meaning of a field bumps it.
 
-| Property                     | Pattern | Type            | Deprecated | Definition                | Title/Description |
-| ---------------------------- | ------- | --------------- | ---------- | ------------------------- | ----------------- |
-| - [apiVersion](#apiVersion ) | No      | const           | No         | -                         | Apiversion        |
-| - [kind](#kind )             | No      | const           | No         | -                         | Kind              |
-| + [registries](#registries ) | No      | array of string | No         | -                         | Registries        |
-| + [counts](#counts )         | No      | object          | No         | In #/$defs/CoverageCounts | CoverageCounts    |
-| + [outcomes](#outcomes )     | No      | array           | No         | -                         | Outcomes          |
+| Property                                   | Pattern | Type            | Deprecated | Definition                | Title/Description                                            |
+| ------------------------------------------ | ------- | --------------- | ---------- | ------------------------- | ------------------------------------------------------------ |
+| - [apiVersion](#apiVersion )               | No      | const           | No         | -                         | Apiversion                                                   |
+| - [kind](#kind )                           | No      | const           | No         | -                         | Kind                                                         |
+| + [registries](#registries )               | No      | array of string | No         | -                         | Registries                                                   |
+| + [counts](#counts )                       | No      | object          | No         | In #/$defs/CoverageCounts | CoverageCounts                                               |
+| + [outcomes](#outcomes )                   | No      | array           | No         | -                         | Outcomes                                                     |
+| - [repository_errors](#repository_errors ) | No      | array           | No         | -                         | Repository Errors                                            |
+| - [shard](#shard )                         | No      | Combination     | No         | -                         | Which part of the registry this report covers. Null for all. |
 
 ## <a name="apiVersion"></a>1. Property `apiVersion`
 
@@ -122,16 +136,19 @@ Specific value: `"CoverageReport"`
 | **Additional properties** | Any type allowed       |
 | **Defined in**            | #/$defs/CoverageCounts |
 
-| Property                                | Pattern | Type    | Deprecated | Definition | Title/Description |
-| --------------------------------------- | ------- | ------- | ---------- | ---------- | ----------------- |
-| - [scanned](#counts_scanned )           | No      | integer | No         | -          | Scanned           |
-| - [covered](#counts_covered )           | No      | integer | No         | -          | Covered           |
-| - [uncovered](#counts_uncovered )       | No      | integer | No         | -          | Uncovered         |
-| - [signed](#counts_signed )             | No      | integer | No         | -          | Signed            |
-| - [unsigned](#counts_unsigned )         | No      | integer | No         | -          | Unsigned          |
-| - [with_sbom](#counts_with_sbom )       | No      | integer | No         | -          | With Sbom         |
-| - [without_sbom](#counts_without_sbom ) | No      | integer | No         | -          | Without Sbom      |
-| - [errored](#counts_errored )           | No      | integer | No         | -          | Errored           |
+| Property                                                              | Pattern | Type    | Deprecated | Definition | Title/Description           |
+| --------------------------------------------------------------------- | ------- | ------- | ---------- | ---------- | --------------------------- |
+| - [scanned](#counts_scanned )                                         | No      | integer | No         | -          | Scanned                     |
+| - [covered](#counts_covered )                                         | No      | integer | No         | -          | Covered                     |
+| - [uncovered](#counts_uncovered )                                     | No      | integer | No         | -          | Uncovered                   |
+| - [signed](#counts_signed )                                           | No      | integer | No         | -          | Signed                      |
+| - [unsigned](#counts_unsigned )                                       | No      | integer | No         | -          | Unsigned                    |
+| - [with_sbom](#counts_with_sbom )                                     | No      | integer | No         | -          | With Sbom                   |
+| - [without_sbom](#counts_without_sbom )                               | No      | integer | No         | -          | Without Sbom                |
+| - [errored](#counts_errored )                                         | No      | integer | No         | -          | Errored                     |
+| - [repositories](#counts_repositories )                               | No      | integer | No         | -          | Repositories                |
+| - [repositories_without_images](#counts_repositories_without_images ) | No      | integer | No         | -          | Repositories Without Images |
+| - [repositories_errored](#counts_repositories_errored )               | No      | integer | No         | -          | Repositories Errored        |
 
 ### <a name="counts_scanned"></a>4.1. Property `scanned`
 
@@ -206,6 +223,40 @@ Specific value: `"CoverageReport"`
 ### <a name="counts_errored"></a>4.8. Property `errored`
 
 **Title:** Errored
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `0`       |
+
+### <a name="counts_repositories"></a>4.9. Property `repositories`
+
+**Title:** Repositories
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `0`       |
+
+**Description:** Repositories read by this audit, those whose tags could not be listed included.
+
+### <a name="counts_repositories_without_images"></a>4.10. Property `repositories_without_images`
+
+**Title:** Repositories Without Images
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `0`       |
+
+**Description:** Repositories listed without error that yielded no image: no tags, unknown to the registry, or only referrers fallback tags. Alone it does not affect the exit code: only an unsharded --fail-on gate fails when no repository has an image.
+
+### <a name="counts_repositories_errored"></a>4.11. Property `repositories_errored`
+
+**Title:** Repositories Errored
 
 |              |           |
 | ------------ | --------- |
@@ -519,6 +570,130 @@ Specific value: `"CoverageReport"`
 | **Required** | Yes       |
 
 ##### <a name="outcomes_items_error_anyOf_i1"></a>5.1.8.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+## <a name="repository_errors"></a>6. Property `repository_errors`
+
+**Title:** Repository Errors
+
+|              |         |
+| ------------ | ------- |
+| **Type**     | `array` |
+| **Required** | No      |
+
+**Description:** Repositories whose tags could not be listed. Non-empty fails the audit.
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be             | Description                                                                        |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [RepositoryError](#repository_errors_items) | A repository whose tags could not be listed: none of its images are in 'outcomes'. |
+
+### <a name="repository_errors_items"></a>6.1. RepositoryError
+
+**Title:** RepositoryError
+
+|                           |                         |
+| ------------------------- | ----------------------- |
+| **Type**                  | `object`                |
+| **Required**              | No                      |
+| **Additional properties** | Any type allowed        |
+| **Defined in**            | #/$defs/RepositoryError |
+
+**Description:** A repository whose tags could not be listed: none of its images are in `outcomes`.
+
+| Property                                             | Pattern | Type   | Deprecated | Definition                                           | Title/Description |
+| ---------------------------------------------------- | ------- | ------ | ---------- | ---------------------------------------------------- | ----------------- |
+| + [repository](#repository_errors_items_repository ) | No      | string | No         | -                                                    | Repository        |
+| + [error](#repository_errors_items_error )           | No      | object | No         | Same as [ErrorInfo](#outcomes_items_error_anyOf_i0 ) | ErrorInfo         |
+
+#### <a name="repository_errors_items_repository"></a>6.1.1. Property `repository`
+
+**Title:** Repository
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** The repository, as `<registry>/<repository>`.
+
+#### <a name="repository_errors_items_error"></a>6.1.2. Property `error`
+
+**Title:** ErrorInfo
+
+|                           |                                             |
+| ------------------------- | ------------------------------------------- |
+| **Type**                  | `object`                                    |
+| **Required**              | Yes                                         |
+| **Additional properties** | Any type allowed                            |
+| **Same definition as**    | [ErrorInfo](#outcomes_items_error_anyOf_i0) |
+
+## <a name="shard"></a>7. Property `shard`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** Which part of the registry this report covers. Null for all.
+
+| Any of(Option)                |
+| ----------------------------- |
+| [AuditShard](#shard_anyOf_i0) |
+| [item 1](#shard_anyOf_i1)     |
+
+### <a name="shard_anyOf_i0"></a>7.1. Property `AuditShard`
+
+**Title:** AuditShard
+
+|                           |                    |
+| ------------------------- | ------------------ |
+| **Type**                  | `object`           |
+| **Required**              | No                 |
+| **Additional properties** | Any type allowed   |
+| **Defined in**            | #/$defs/AuditShard |
+
+| Property                          | Pattern | Type    | Deprecated | Definition | Title/Description |
+| --------------------------------- | ------- | ------- | ---------- | ---------- | ----------------- |
+| + [index](#shard_anyOf_i0_index ) | No      | integer | No         | -          | Index             |
+| + [count](#shard_anyOf_i0_count ) | No      | integer | No         | -          | Count             |
+
+#### <a name="shard_anyOf_i0_index"></a>7.1.1. Property `index`
+
+**Title:** Index
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | Yes       |
+
+**Description:** 0-based index of this shard.
+
+#### <a name="shard_anyOf_i0_count"></a>7.1.2. Property `count`
+
+**Title:** Count
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | Yes       |
+
+**Description:** Number of shards the audit was split into.
+
+### <a name="shard_anyOf_i1"></a>7.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

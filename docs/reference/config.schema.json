@@ -292,7 +292,7 @@
     },
     "max_concurrency": {
       "default": 4,
-      "description": "Max parallel tag operations per run (`1` = sequential).",
+      "description": "Max parallel registry operations per run: tag operations, and `knock audit` reads (`--concurrency` overrides it; `1` = sequential).",
       "minimum": 1,
       "title": "Max Concurrency",
       "type": "integer"

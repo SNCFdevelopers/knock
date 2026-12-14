@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import datetime
 from pathlib import Path
@@ -442,6 +443,85 @@ def test_list_repositories_parses_lines(
     assert adapter.list_repositories("harbor.example") == ["lib/redis", "lib/nginx"]
 
 
+def test_list_repositories_reads_every_page(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos-paged")
+    assert RegctlAdapter().list_repositories("harbor.example") == ["lib/a", "lib/b", "lib/c"]
+
+
+def test_list_repositories_goes_on_after_a_short_page(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Registries cap pages differently: a page shorter than the first proves nothing.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos-short-pages")
+    found = RegctlAdapter().list_repositories("harbor.example")
+    assert found == ["lib/a", "lib/b", "lib/c", "lib/d"]
+
+
+def test_list_repositories_sends_a_page_size_and_prints_in_registry_order(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    log = tmp_path / "regctl.log"
+    monkeypatch.setenv("FAKE_REGCTL_LOG", str(log))
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos-paged")
+    RegctlAdapter().list_repositories("harbor.example")
+    calls = log.read_text().splitlines()
+    assert len(calls) == 3
+    for call in calls:
+        assert call.startswith("repo ls --limit=100 ")
+        assert "--format={{range .Repositories}}{{println .}}{{end}}" in call
+        assert call.endswith(" harbor.example")
+    assert [("--last=lib/b" in c, "--last=lib/c" in c) for c in calls[1:]] == [
+        (True, False),
+        (False, True),
+    ]
+
+
+def test_list_repositories_needs_the_page_size_to_page_at_all(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Harbor ignores `--last` unless `--limit` is sent: the whole list would come back again.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos-needs-limit")
+    assert RegctlAdapter().list_repositories("harbor.example") == ["lib/a", "lib/b", "lib/c"]
+
+
+def test_list_repositories_follows_the_registry_order_not_the_bytewise_one(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `lib/redis` comes before `lib-extra/foo` ('/' sorts after '-' bytewise): the cursor is
+    # the last name the registry printed, whatever its sort.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos-unsorted")
+    found = RegctlAdapter().list_repositories("harbor.example")
+    assert found == ["lib/redis", "lib-extra/foo"]
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "repos-repeated",
+        "repos-empty-next",
+        "repos-empty-next-late",
+        "repos-empty-next-unquoted",
+    ],
+)
+def test_list_repositories_refuses_a_catalog_it_cannot_prove_complete(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str
+) -> None:
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", scenario)
+    with pytest.raises(RegctlError, match="could not be read completely"):
+        RegctlAdapter().list_repositories("harbor.example")
+
+
+def test_list_repositories_refuses_a_page_that_fails(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A late NAME_UNKNOWN is not "no repositories": the first page was read.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos-late-unknown")
+    with pytest.raises(RegctlError, match="not known to registry"):
+        RegctlAdapter().list_repositories("harbor.example")
+
+
 def test_list_repositories_empty_registry(
     fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -470,14 +550,32 @@ def test_get_annotations_returns_digest_and_annotations(
     monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "mirror-stamped")
     digest, ann = RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
     assert ann == {"org.opencontainers.image.base.digest": "sha256:src999"}
-    assert digest == "sha256:abc123"
+    assert digest == f"sha256:{'0' * 64}"
 
 
 def test_get_annotations_empty_when_none(
     fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "default")
-    assert RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2") == ("sha256:abc123", {})
+    digest, ann = RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+    assert (digest, ann) == (f"sha256:{'0' * 64}", {})
+
+
+def test_get_annotations_reads_digest_and_manifest_in_one_call(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    log = tmp_path / "regctl.log"
+    monkeypatch.setenv("FAKE_REGCTL_LOG", str(log))
+    RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+    assert len(log.read_text().splitlines()) == 1
+
+
+def test_get_annotations_without_a_digest_raises(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "manifest-no-digest")
+    with pytest.raises(RegctlError, match="no digest"):
+        RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
 
 
 def test_get_annotations_failure_raises_regctl_error(
@@ -486,6 +584,81 @@ def test_get_annotations_failure_raises_regctl_error(
     monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "fail")
     with pytest.raises(RegctlError):
         RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+
+
+def test_output_that_is_not_utf8_is_a_regctl_error(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # regctl replaces invalid text in what it extracts, but a listing is printed as is.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "tags-invalid-utf8")
+    with pytest.raises(RegctlError, match="UTF-8") as exc:
+        RegctlAdapter().list_tags("harbor.example/lib/redis")
+    json.dumps(str(exc.value), ensure_ascii=False).encode("utf-8")  # the report can hold it
+
+
+def test_a_number_as_an_annotation_is_a_regctl_error(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "manifest-number-annotation")
+    with pytest.raises(RegctlError, match="cannot unmarshal number"):
+        RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+
+
+def test_a_docker_schema_1_image_has_no_annotations(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # regctl cannot ask a schema 1 manifest for annotations; it must not be asked.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "docker-schema1")
+    digest, annotations = RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+    assert (digest, annotations) == (f"sha256:{'0' * 64}", {})
+
+
+def test_a_huge_integer_in_a_manifest_is_a_regctl_error(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Python refuses an integer of more than 4300 digits with a plain ValueError.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "manifest-huge-int")
+    with pytest.raises(RegctlError, match="invalid JSON"):
+        RegctlAdapter().inspect("harbor.example/lib/redis:7.2")
+
+
+def test_get_annotations_asks_regctl_for_the_annotations_only(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The rest of the manifest is never parsed here.
+    log = tmp_path / "regctl.log"
+    monkeypatch.setenv("FAKE_REGCTL_LOG", str(log))
+    RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+    assert log.read_text().splitlines() == [
+        "manifest get harbor.example/lib/redis:7.2 --format "
+        "{{ .GetDescriptor.Digest }} "
+        "{{$t := .GetDescriptor.MediaType}}"
+        '{{if or (eq $t "application/vnd.docker.distribution.manifest.v1+json") '
+        '(eq $t "application/vnd.docker.distribution.manifest.v1+prettyjws")}}'
+        "null{{else}}{{json .GetAnnotations}}{{end}}"
+    ]
+
+
+@pytest.mark.parametrize("scenario", ["garbage", "manifest-array"])
+def test_get_annotations_refuses_what_is_not_an_object(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str
+) -> None:
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", scenario)
+    with pytest.raises(RegctlError):
+        RegctlAdapter().get_annotations("harbor.example/lib/redis:7.2")
+
+
+@pytest.mark.parametrize("name", ["tag", "catalog"])
+def test_a_repository_named_name_unknown_is_not_an_unknown_repository(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    # regctl's error names the repository: it may not be read as the registry's answer.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "http500")
+    with pytest.raises(RegctlError):
+        if name == "tag":
+            RegctlAdapter().list_tags("harbor.example/c/name_unknown")
+        else:
+            RegctlAdapter().list_repositories("name_unknown.example")
 
 
 def test_inspect_reads_config_labels(fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

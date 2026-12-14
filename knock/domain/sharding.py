@@ -1,4 +1,5 @@
-"""Stable assignment of policies to shards for horizontal scale-out.
+"""Stable assignment of names to shards for horizontal scale-out: policies, and the
+repositories of an audit (`<host>/<repository>`).
 
 Uses sha256 — NOT the builtin hash(), which is per-process salted
 (PYTHONHASHSEED) and would make different pods disagree on ownership,
