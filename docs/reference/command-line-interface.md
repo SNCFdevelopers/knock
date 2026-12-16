@@ -35,7 +35,7 @@ $ knock reconcile [OPTIONS] {directory}
 
 **Arguments**:
 
-* `directory`: Directory of MirrorPolicy files (recursive).  [required]
+* `directory <path>`: Directory of MirrorPolicy files (recursive).  [required]
 
 **Options**:
 
@@ -65,7 +65,7 @@ $ knock promote [OPTIONS] {directory}
 
 **Arguments**:
 
-* `directory`: Directory of MirrorPolicy files (recursive).  [required]
+* `directory <path>`: Directory of MirrorPolicy files (recursive).  [required]
 
 **Options**:
 
@@ -103,7 +103,7 @@ $ knock attach [OPTIONS] {image_ref}
 
 **Arguments**:
 
-* `image_ref`: Image reference (tag or digest) to stamp.  [required]
+* `image_ref <str>`: Image reference (tag or digest) to stamp.  [required]
 
 **Options**:
 
@@ -146,7 +146,7 @@ $ knock audit [OPTIONS]
 * `-j, --concurrency <int range>`: Max parallel reads (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
 * `--shard-index <int range>`: This shard's 0-based index, required with --shard-count above 1 (pass $JOB_COMPLETION_INDEX in an Indexed Job).  [x>=0]
 * `--shard-count <int range>`: Total shards N (1 = audit every repository).  [default: 1; x>=1]
-* `--repository <str>`: Audit only this repository, a path without the registry host (for example `project/app`); repeat it for several. The catalog is not read, so an account limited to one project can use it. Needs --registry when several registries are configured. Not with --repository-prefix.
+* `--repository <list[str]>`: Audit only this repository, a path without the registry host (for example `project/app`); repeat it for several. The catalog is not read, so an account limited to one project can use it. Needs --registry when several registries are configured. Not with --repository-prefix.
 * `--repository-prefix <str>`: Audit only the catalog repositories under this namespace (`project` matches `project/app`, not `project-two/app`). Reads the catalog. Not with --repository.
 * `--help`: Show this message and exit.
 
@@ -180,7 +180,7 @@ $ knock verify [OPTIONS] {image_ref}
 
 **Arguments**:
 
-* `image_ref`: Image reference (tag or digest) to verify.  [required]
+* `image_ref <str>`: Image reference (tag or digest) to verify.  [required]
 
 **Options**:
 
@@ -214,7 +214,7 @@ $ knock lint [OPTIONS] {directory}
 
 **Arguments**:
 
-* `directory`: Policies directory to lint (not the repository root): every .yaml/.yml under it.  [required]
+* `directory <path>`: Policies directory to lint (not the repository root): every .yaml/.yml under it.  [required]
 
 **Options**:
 
