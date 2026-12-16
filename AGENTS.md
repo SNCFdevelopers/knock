@@ -117,7 +117,7 @@ Branching, merge method and prefixes are ruled in ADR-0009; the commit format, s
 
 ## CI/CD
 
-GitHub Actions (`ci`, `pr-title`, `release`, `renovate`, `settings`). knock owns its CI; the
+GitHub Actions (`ci`, `codeql`, `dependabot-automerge`, `pr-title`, `release`, `settings`). knock owns its CI; the
 rules shared with `regis` and `uske` come from the ontrack-engineering ADRs. What is
 knock-specific lives in the `mise.toml` tasks, in `.github/settings.json`
 (`description`, `topics`) and in `.github/images.json`, and knock-only workflows are named
@@ -127,8 +127,8 @@ knock-specific lives in the `mise.toml` tasks, in `.github/settings.json`
 publishes the signed multi-arch image to GHCR (`main` on every push to `main`, `X.Y.Z` / `X.Y` /
 `latest` on a release); a manual `workflow_dispatch` on `main` only re-signs given digests, without
 building. Repository settings are versioned in `.github/settings.json` and applied by
-`.github/apply-settings.sh` (`mise run settings`). Renovate is self-hosted (`renovate.yml`, config in
-`.github/renovate.json5`). Workflows that write use the `oci-ci-ttc` GitHub App
+`.github/apply-settings.sh` (`mise run settings`). Dependabot updates every package manager
+(`.github/dependabot.yml`) and auto-merges patches (`dependabot-automerge.yml`). Workflows that write use the `oci-ci-ttc` GitHub App
 (`CI_APP_CLIENT_ID`, `CI_APP_PRIVATE_KEY`). ADR 0056 records the move; ADR 0063 drops the shared socle.
 
 ## Gotchas
