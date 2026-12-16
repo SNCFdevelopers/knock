@@ -1,3 +1,10 @@
+---
+summary: >-
+  Rebuilds go to a staging registry, and a new knock promote verb places
+  only the staged digests an evaluator kept. A rebuild can then be
+  judged before consumers pull it.
+---
+
 # Proposal
 
 ## Why

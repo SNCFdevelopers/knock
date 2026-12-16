@@ -1,3 +1,10 @@
+---
+summary: >-
+  Split a policy into transform steps, always applied, and remediate
+  steps, applied only when the plan orders them. upgradePackages moves
+  to remediate and takes its epoch from the order.
+---
+
 # Proposal
 
 ## Why

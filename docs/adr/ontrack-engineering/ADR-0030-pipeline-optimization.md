@@ -6,10 +6,10 @@ summary: >-
   An agent speeds up CI by skipping jobs, never the pipeline a merge waits
   for, and caches only in untrusted jobs. Every job has a timeout, and a
   new push cancels the superseded run.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-16
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0030
 instructions:
@@ -18,15 +18,15 @@ instructions:
   - "Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release."
 traits:
   pipeline:
-    timeout:
-    cache:
+    timeout: 30
+    cache: untrusted-only
 ---
 
 # Pipeline optimization
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -73,34 +73,35 @@ How to write each, with examples:
 | `pipeline.timeout` | `30` | runs take minutes; thirty stops a hang long before the forge does |
 | `pipeline.cache` | `untrusted-only` | a cache saves minutes where nothing trusted runs |
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001, ADRs](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-reads the committed pipeline against your forge's column. In GitHub
-Actions, it also reads the ruleset's required checks.
-Outside it, a workflow filtered on paths leaves rule 1 unread: the check
-exits 78, "not checked". On GitLab, it reads the root `.gitlab-ci.yml`.
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-16: the recommendation is
+adopted as is. Before the ruling, no job had a timeout, and the `publish`
+job of `release.yml`, which pushes and signs, restored the GitHub Actions
+cache. The ruling gives every job `timeout-minutes: 30`, removes that cache
+and turns off the uv cache of the `release-please` job, which holds the CI
+App's secrets. The uv caches of `ci.yml`, in `contents: read` jobs, stay.
+It also gives `codeql.yml`, `pr-title.yml` and `dependabot-automerge.yml`
+the `concurrency` group `ci.yml` already had, cancelling pull request runs
+only. The required checks already ran on every change and on `merge_group`.
 
 ## Consequences
 
 ### Positive
 
-- An agent's optimization cannot leave a pull request waiting forever on
-  a check, nor put a poisoned cache in a release.
-- A hung run stops, and a superseded one frees its runner.
+- A release can no longer restore a cache written by an earlier, less
+  trusted run.
+- A hung job stops after 30 minutes instead of the forge's six hours.
 
 ### Negative
 
-- The pipeline a merge waits for runs on every change, even one that
-  touches only documentation. Skipped jobs keep that run short.
-- A trusted job rebuilds without a cache, so a release takes longer.
+- The release rebuilds both platforms of each image without a cache, so
+  it takes longer.
+- The `kind-e2e` job of `extra-demo-mongobleed.yml` had never run when
+  this was ruled: 30 minutes is not measured for it.
 
 ### Neutral
 
-- A forge other than GitHub and GitLab is ruled by the four rules, and
-  not checked.
+- `ontrack check` reads the workflows against GitHub's column; review
+  covers a cache an action turns on by default.
 
 ## Alternatives Considered
 

@@ -1,3 +1,11 @@
+---
+summary: >-
+  A new setting, KNOCK_ATTEST_VERIFY_GITHUB_REPOSITORY, binds keyless
+  verification to the repository that called a reusable workflow.
+  Without it, any caller of that workflow can produce an accepted
+  attestation.
+---
+
 # Proposal
 
 ## Why

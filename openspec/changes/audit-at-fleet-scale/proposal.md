@@ -1,3 +1,10 @@
+---
+summary: >-
+  knock audit reads the whole catalog page by page, reports unreadable
+  repositories instead of stopping, and shards and runs in parallel like
+  reconcile. Today a truncated or slow audit can pass silently.
+---
+
 # Proposal
 
 ## Why

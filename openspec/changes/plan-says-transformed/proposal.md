@@ -1,3 +1,10 @@
+---
+summary: >-
+  Each ReconcilePlan entry gains a transformed flag, true when applying
+  it builds an image. It does not bind an approval. An orchestrator then
+  knows copy from rebuild without merging the policy itself.
+---
+
 ## Why
 
 A `ReconcilePlan` entry does not say whether applying it builds an image or copies the source. An

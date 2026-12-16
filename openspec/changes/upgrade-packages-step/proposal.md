@@ -1,3 +1,10 @@
+---
+summary: >-
+  Add an upgradePackages transform step that upgrades OS packages from
+  the internal mirror, triggered by a human-set epoch. It turns the
+  promised repair of fixable CVEs into a step a policy declares.
+---
+
 # Proposal
 
 ## Why
