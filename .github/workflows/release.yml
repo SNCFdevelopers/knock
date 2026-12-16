@@ -52,6 +52,8 @@ jobs:
           token: ${{ steps.app.outputs.token }}
       - if: steps.release.outputs.pr
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # this job holds secrets and write permissions (ADR-0030)
       - name: Resynchroniser uv.lock sur la version montée
         if: steps.release.outputs.pr
         run: |
@@ -129,8 +131,7 @@ jobs:
           build-args: ${{ matrix.image.build_args }}
           provenance: mode=max
           sbom: true
-          cache-from: type=gha,scope=img${{ matrix.image.suffix }}
-          cache-to: type=gha,mode=max,scope=img${{ matrix.image.suffix }}
+          # No cache: this job pushes and signs (ADR-0030, pipeline.cache: untrusted-only).
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Signer l'image (keyless)
         env:
