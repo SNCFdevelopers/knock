@@ -11,7 +11,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from knock.errors import ArtifactAnnotationError, ArtifactBlobPathError, RegctlError
+from knock.errors import ArtifactAnnotationError, ArtifactBlobPathError, ConfigError, RegctlError
 from knock.ports.registry import ImageInfo, Referrer
 
 # What a resolved manifest digest looks like on stdout. Used by both put_artifact and
@@ -285,7 +285,11 @@ class RegctlAdapter:
     def configure_registry(self, host: str, *, tls_verify: bool, ca_cert: str | None) -> None:
         args = ["registry", "set", host, "--tls", "enabled" if tls_verify else "disabled"]
         if ca_cert:
-            args += ["--cacert", ca_cert]
+            # regctl wants the PEM itself, not a filename, and accepts a path silently.
+            try:
+                args += ["--cacert", Path(ca_cert).read_text()]
+            except (OSError, UnicodeDecodeError) as e:
+                raise ConfigError(f"cannot read CA cert file {ca_cert!r}: {e}") from e
         # Without it `registry set` pings anonymously and fails on a registry that requires
         # auth (Harbor). Login cannot run first: it needs the TLS settings written here.
         args.append("--skip-check")
