@@ -2,6 +2,8 @@
 # so `mise exec -- lychee ...` checks links locally as CI does.
 [tools]
 "aqua:lycheeverse/lychee" = "0.24.2"
+# Reading-load warnings (ADR-0029): `mise run lint` runs it over docs/ and openspec/changes/.
+"aqua:errata-ai/vale" = "3.31.0"
 
 # Task runner (docs/adr/ontrack-engineering/ADR-0031-task-runner.md, and
 # docs/architecture/decisions/0064-mise-as-task-runner.md): `mise tasks` lists the
@@ -58,15 +60,16 @@ npx --no-install ontrack check
 # ---- CI -------------------------------------------------------------------
 
 [tasks.ci-tools]
-description = "Install redis-server, which the integration tests start themselves, and the LikeC4 CLI"
+description = "Install redis-server, which the integration tests start themselves, the LikeC4 CLI and Vale"
 run = """
+mise install aqua:errata-ai/vale
 sudo apt-get update -q
 sudo apt-get install -y --no-install-recommends redis-server
 npm ci --prefix docs/architecture --ignore-scripts --no-audit --no-fund
 """
 
 [tasks.lint]
-description = "ruff, mypy strict, docs/reference up to date, LikeC4 model and views up to date"
+description = "ruff, mypy strict, docs/reference up to date, LikeC4 model and views up to date, Vale reading-load warnings"
 depends = ["reference"]
 run = """
 uv run ruff check .
@@ -75,6 +78,7 @@ uv run mypy knock
 test -z "$(git status --porcelain -- docs/reference)" || { git status --short -- docs/reference; echo "docs/reference is stale: run 'mise run reference' and commit."; exit 1; }
 npm exec --prefix docs/architecture -- likec4 validate docs/architecture/model
 python3 docs/architecture/embed_views.py --check
+vale --no-wrap --glob='!**/node_modules/**' docs openspec/changes
 """
 
 [tasks.test]
