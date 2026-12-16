@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.20.0](https://github.com/SNCFdevelopers/knock/compare/v0.19.0...v0.20.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** on a registry that pages its catalog by default (not Harbor), `purge --apply` and `gc --apply` can delete in repositories they never saw before. The reference deployment runs `gc --apply` weekly. Before upgrading, set KNOCK_DRY_RUN_DELETIONS=true, read one dry run of each command, then unset it. `knock audit` with a `--fail-on` gate now exits 3 when it has nothing to audit, and refuses `--limit`. `--limit 0` is a usage error. Audits now read KNOCK_MAX_CONCURRENCY images at a time (4 by default) instead of one.
+
+### Features
+
+* **audit:** bound an audit to named repositories or a namespace ([#355](https://github.com/SNCFdevelopers/knock/issues/355)) ([a6ae09a](https://github.com/SNCFdevelopers/knock/commit/a6ae09ad3c05ad0baf56d09b9526e0718d84a012))
+* **cli:** audit registries of any size, in shards ([#349](https://github.com/SNCFdevelopers/knock/issues/349)) ([3068383](https://github.com/SNCFdevelopers/knock/commit/3068383417d9c45e30835c412214616c785a85bd))
+
+
+### Bug Fixes
+
+* **adapters:** log into plain-HTTP registries that need credentials ([#352](https://github.com/SNCFdevelopers/knock/issues/352)) ([b43f2b6](https://github.com/SNCFdevelopers/knock/commit/b43f2b6a906c3e310b955ca350bfe2976ecc102f))
+* **adapters:** registries that require auth no longer fail before login ([#350](https://github.com/SNCFdevelopers/knock/issues/350)) ([05661e0](https://github.com/SNCFdevelopers/knock/commit/05661e0e73f05acb3f4ec6f79a4f4dbceb29c0eb))
+* **adapters:** the first reconcile into an empty Harbor repository works ([#351](https://github.com/SNCFdevelopers/knock/issues/351)) ([202e615](https://github.com/SNCFdevelopers/knock/commit/202e6150fe7e31ee31a9382470728fbf77bf5061))
+* **adapters:** trust the roster's CA certificate for registry access ([#353](https://github.com/SNCFdevelopers/knock/issues/353)) ([2ee3d38](https://github.com/SNCFdevelopers/knock/commit/2ee3d3885237b4a3b0c71350748c368faeb282ee))
+* **deps:** bump the python-patch group with 6 updates ([#364](https://github.com/SNCFdevelopers/knock/issues/364)) ([eba03cb](https://github.com/SNCFdevelopers/knock/commit/eba03cbf11429a72d5dfb24fe362e725239ee7e9))
+* **deps:** bump typer from 0.27.3 to 0.29.3 ([#370](https://github.com/SNCFdevelopers/knock/issues/370)) ([d990ef7](https://github.com/SNCFdevelopers/knock/commit/d990ef7938333cbc9ebd369351f7b04e791da52d))
+
+
+### Documentation
+
+* **docs:** arc42 sections and a LikeC4 model replace design.md and Structurizr ([#344](https://github.com/SNCFdevelopers/knock/issues/344)) ([9dd77cd](https://github.com/SNCFdevelopers/knock/commit/9dd77cdd1f238c9d27bfe73f341d84ea2ac3dca7))
+* **docs:** rule on the esncf-foss governance track, release SBOMs and provenance ([#341](https://github.com/SNCFdevelopers/knock/issues/341)) ([864ef95](https://github.com/SNCFdevelopers/knock/commit/864ef955e85db7fa13c46c312fb56d7f88d0eb8c))
+* rule ADR-0020, 0028 to 0031 and wire Vale ([#371](https://github.com/SNCFdevelopers/knock/issues/371)) ([797d5d0](https://github.com/SNCFdevelopers/knock/commit/797d5d02e57d00cb2a9de2b8a76f68570b190a45))
+
 ## [0.19.0](https://github.com/SNCFdevelopers/knock/compare/v0.18.0...v0.19.0) (2026-11-12)
 
 
