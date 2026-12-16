@@ -34,6 +34,14 @@ case "$cmd" in
             notfound)
                 echo "failed to list tags for $3:latest: request failed: not found [http 404]: {\"errors\":[{\"code\":\"NAME_UNKNOWN\",\"message\":\"repository name not known to registry\"}]}" >&2
                 exit 1 ;;
+            notfound-harbor)
+                # Harbor's body, as regctl v0.11.5 reports it.
+                echo "failed to list tags for $3:latest: request failed: not found [http 404]: {\"errors\":[{\"code\":\"NOT_FOUND\",\"message\":\"repository demo/absent not found\"}]}" >&2
+                exit 1 ;;
+            notfound-gateway)
+                # A 404 that does not come from a registry says nothing about the repository.
+                echo "failed to list tags for $3:latest: request failed: not found [http 404]: <html>default backend - 404</html>" >&2
+                exit 1 ;;
             apply-fail-boom)
                 # Source repos (docker.io) carry a tag so BOTH policies reach apply;
                 # destination repos (harbor.corp) are empty so the good policy imports.
