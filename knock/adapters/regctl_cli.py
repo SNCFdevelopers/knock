@@ -286,6 +286,9 @@ class RegctlAdapter:
         args = ["registry", "set", host, "--tls", "enabled" if tls_verify else "disabled"]
         if ca_cert:
             args += ["--cacert", ca_cert]
+        # Without it `registry set` pings anonymously and fails on a registry that requires
+        # auth (Harbor). Login cannot run first: it needs the TLS settings written here.
+        args.append("--skip-check")
         self._run(args)
 
     def login(self, host: str, *, username: str, password: str) -> None:

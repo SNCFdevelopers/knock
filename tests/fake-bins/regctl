@@ -214,7 +214,14 @@ case "$cmd" in
             *--tls*) echo 'unknown flag: --tls' >&2; exit 1 ;;
         esac ;;
     "registry set")
-        : ;;
+        # `registry set` pings anonymously unless told not to, and exits 1 on the 401 of a
+        # registry that requires auth (verified against v0.11.5).
+        case "$scenario $*" in
+            "auth-required "*--skip-check*) : ;;
+            "auth-required "*)
+                echo 'failed to ping registry harbor.corp: unauthorized' >&2
+                exit 1 ;;
+        esac ;;
     "image copy"|"image mod"|"tag rm"|"manifest delete")
         : ;;
     "artifact list")
