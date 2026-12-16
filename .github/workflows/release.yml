@@ -22,6 +22,7 @@ jobs:
   release-please:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       version: ${{ steps.release.outputs.version }}
@@ -65,6 +66,7 @@ jobs:
     if: github.event_name == 'push'
     needs: release-please
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       list: ${{ steps.read.outputs.list }}
     steps:
@@ -79,6 +81,7 @@ jobs:
     if: github.event_name == 'push'
     needs: [release-please, images]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write # joindre les SBOM à la release (étape « Joindre les SBOM »)
       packages: write
@@ -189,6 +192,7 @@ jobs:
   resign:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
