@@ -445,4 +445,10 @@ writing:
 - For a technical term the glossary lacks, follow `writing.loanwords`, and propose an entry in a pull request, which a person accepts.
 - Keep each document within its `writing.reading_time` budget, at 200 words a minute; move what does not fit to the layer it belongs to instead of compressing it.
 
+### Not yet decided
+
+- Reading load (ontrack-engineering/ADR-0029-reading-load)
+- Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
+- Task runner (ontrack-engineering/ADR-0031-task-runner)
+
 <!-- ontrack:end -->
