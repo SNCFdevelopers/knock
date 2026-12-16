@@ -152,7 +152,7 @@ def test_attach_runs_session_on_host_match() -> None:
         roster=_roster_for_attach(),
     )
     assert reg.configured == [("harbor.corp", True, None)]
-    assert reg.logins == [("harbor.corp", "u", True)]
+    assert reg.logins == [("harbor.corp", "u")]
 
 
 def test_attach_no_session_when_host_not_in_roster() -> None:
@@ -181,7 +181,7 @@ def test_attach_registry_override_selects_entry() -> None:
         roster=roster,
         registry_override="other",
     )
-    assert reg.logins == [("harbor.corp", "u", True)]
+    assert reg.logins == [("harbor.corp", "u")]
 
 
 def test_attach_unknown_registry_override_raises() -> None:

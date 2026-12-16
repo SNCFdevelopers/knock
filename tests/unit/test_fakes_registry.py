@@ -41,8 +41,8 @@ def test_fake_inspect_unseeded_raises_clear_keyerror() -> None:
 
 def test_fake_journals_login() -> None:
     fake = FakeRegistryPort()
-    fake.login("harbor.corp", username="robot", password="s3cret", tls_verify=True)
-    assert fake.logins == [("harbor.corp", "robot", True)]  # password NOT journalled
+    fake.login("harbor.corp", username="robot", password="s3cret")
+    assert fake.logins == [("harbor.corp", "robot")]  # password NOT journalled
 
 
 def test_fake_is_a_registry_port() -> None:

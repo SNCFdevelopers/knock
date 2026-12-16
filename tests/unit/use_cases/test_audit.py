@@ -115,7 +115,7 @@ def test_configure_and_login_once_per_host() -> None:
     roster = {"harbor": RegistryConfig(host=_HOST, username="robot", password="s3cret")}
     audit_coverage(registry=reg, roster=roster, only_registry=None, label_prefix="io.knock")
     assert reg.configured == [(_HOST, True, None)]
-    assert reg.logins == [(_HOST, "robot", True)]
+    assert reg.logins == [(_HOST, "robot")]
 
 
 def test_json_schema_is_stable_and_serializable() -> None:
