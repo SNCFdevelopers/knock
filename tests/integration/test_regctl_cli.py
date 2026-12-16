@@ -298,6 +298,14 @@ def test_configure_registry_tls_enabled_no_cacert(
     assert "--cacert" not in text
 
 
+def test_configure_registry_does_not_ping_before_login(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Harbor answers 401 to an anonymous /v2/, and no credentials are stored yet (#339).
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "auth-required")
+    RegctlAdapter().configure_registry("harbor.corp", tls_verify=True, ca_cert=None)
+
+
 def test_put_referrer_invokes_artifact_put_with_subject(
     fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
