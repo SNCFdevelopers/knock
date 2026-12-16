@@ -252,7 +252,10 @@ class Settings(BaseSettings):
         "chooses which formats, never whether (always-on coverage).",
     )
     max_concurrency: int = Field(
-        default=4, ge=1, description="Max parallel tag operations per run (`1` = sequential)."
+        default=4,
+        ge=1,
+        description="Max parallel registry operations per run: tag operations, and `knock audit` "
+        "reads (`--concurrency` overrides it; `1` = sequential).",
     )
 
     # SLSA/in-toto attestation (off by default). Flat KNOCK_ATTEST_* fields keep the

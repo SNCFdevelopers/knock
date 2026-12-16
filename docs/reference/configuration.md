@@ -17,7 +17,7 @@ Each field is set as `KNOCK_<FIELD>` (the property name upper-cased). JSON-typed
 | `KNOCK_TRANSFORM_PACKAGE_MIRRORS` | JSON object | `{}` | JSON map of name → package mirror, resolved by `rewritePackageSources`. |
 | `KNOCK_BUILD_PLATFORM` | string | `linux/amd64` | Platform of a rebuild whose policy declares no `platforms`. |
 | `KNOCK_SBOM_FORMATS` | JSON list | `["spdx-json"]` | SBOM formats syft emits on every placed image (copy and rebuild), as a JSON list. Allowed: spdx-json, cyclonedx-json. Non-empty — the knob chooses which formats, never whether (always-on coverage). |
-| `KNOCK_MAX_CONCURRENCY` | integer | `4` | Max parallel tag operations per run (`1` = sequential). |
+| `KNOCK_MAX_CONCURRENCY` | integer | `4` | Max parallel registry operations per run: tag operations, and `knock audit` reads (`--concurrency` overrides it; `1` = sequential). |
 | `KNOCK_ATTEST_SIGNER` | string | `(empty)` | Signing mode for SLSA attestations on the rebuild path; empty ⇒ off. |
 | `KNOCK_ATTEST_KEY_REF` | string | `(empty)` | KMS URI (`kms`) or key path (`key`). |
 | `KNOCK_ATTEST_FULCIO_URL` | string | `(empty)` | Keyless CA URL; blank ⇒ public Fulcio for `keyless`, no CA for `kms`/`key`. |

@@ -15,13 +15,24 @@ if [ "$scenario" = "fail" ]; then
 fi
 
 cmd="$1 $2"
+
+# The two failures of a tag or catalog listing, as regctl 0.11.5 words them: both name the
+# repository, whatever it is called.
+last=""
+for arg in "$@"; do last="$arg"; done
+case "$scenario:$cmd" in
+    http500:"tag ls"|http500:"repo ls")
+        echo "failed to list tags for $last:latest: request failed: unexpected http status code: Internal Server Error [http 500]: " >&2
+        exit 1 ;;
+esac
 case "$cmd" in
     "tag ls")
         case "$scenario" in
+            tags-invalid-utf8) printf '7.2\377\376\n' ;;
             tags-redis) printf '7.2.0\n7.3.0\nlatest\n' ;;
             empty) : ;;
             notfound)
-                echo 'failed: NAME_UNKNOWN: repository name not known to registry' >&2
+                echo "failed to list tags for $3:latest: request failed: not found [http 404]: {\"errors\":[{\"code\":\"NAME_UNKNOWN\",\"message\":\"repository name not known to registry\"}]}" >&2
                 exit 1 ;;
             apply-fail-boom)
                 # Source repos (docker.io) carry a tag so BOTH policies reach apply;
@@ -30,12 +41,70 @@ case "$cmd" in
                     *docker.io*) printf '7.2.0\n' ;;
                     *) : ;;
                 esac ;;
+            repos-one-unlistable)
+                case "$*" in
+                    *lib/redis) echo 'regctl: simulated failure' >&2; exit 1 ;;
+                    *) printf '7.2.0\n' ;;
+                esac ;;
             *) printf '7.2.0\n' ;;
         esac
         ;;
     "repo ls")
+        # Paging scenarios. A registry names pages by `--last`; Harbor honours it only when
+        # `--limit` is sent too (repos-needs-limit). `Link:` lines mirror what the template in
+        # the adapter prints for the response's Link header.
+        last=""
+        limited=no
+        for arg in "$@"; do
+            case "$arg" in
+                --last=*) last="${arg#--last=}" ;;
+                --limit=*) limited=yes ;;
+            esac
+        done
+        # Only a template that reads the header can see it, as with the real regctl.
+        case "$*" in
+            *RawHeaders*) next='Link: </v2/_catalog?n=100>; rel="next"' ;;
+            *) next='' ;;
+        esac
+        case "$scenario:$last" in
+            repos-paged:lib/b) printf 'lib/c\n'; exit 0 ;;
+            repos-paged:lib/c) exit 0 ;;
+            repos-paged:*) printf 'lib/a\nlib/b\n%s\n' "$next"; exit 0 ;;
+            # A short second page is no end: a third one follows.
+            repos-short-pages:lib/b) printf 'lib/c\n%s\n' "$next"; exit 0 ;;
+            repos-short-pages:lib/c) printf 'lib/d\n'; exit 0 ;;
+            repos-short-pages:lib/d) exit 0 ;;
+            repos-short-pages:*) printf 'lib/a\nlib/b\n%s\n' "$next"; exit 0 ;;
+            # Harbor: without `--limit`, `--last` is ignored and the whole list comes back.
+            repos-needs-limit:*)
+                if [ "$limited" = no ]; then printf 'lib/a\nlib/b\nlib/c\n'; exit 0; fi
+                case "$last" in
+                    lib/b) printf 'lib/c\n' ;;
+                    lib/c) : ;;
+                    *) printf 'lib/a\nlib/b\n' ;;
+                esac
+                exit 0 ;;
+            # Registry order, not bytewise: the cursor is the last name printed, `lib-extra/foo`.
+            repos-unsorted:lib-extra/foo) exit 0 ;;
+            repos-unsorted:lib/redis) printf 'lib-extra/foo\n'; exit 0 ;;
+            repos-unsorted:*) printf 'lib/redis\nlib-extra/foo\n'; exit 0 ;;
+            repos-repeated:*) printf 'lib/a\nlib/b\n'; exit 0 ;;
+            repos-late-unknown:?*)
+                echo 'failed: NAME_UNKNOWN: repository name not known to registry' >&2
+                exit 1 ;;
+            repos-late-unknown:*) printf 'lib/a\n'; exit 0 ;;
+            # An empty page that announces another one is not the end.
+            repos-empty-next:*) printf '%s\n' "$next"; exit 0 ;;
+            repos-empty-next-unquoted:*)
+                case "$*" in *RawHeaders*) printf 'Link: </v2/_catalog?n=100>; REL=next\n' ;; esac
+                exit 0 ;;
+            repos-empty-next-late:?*) printf '%s\n' "$next"; exit 0 ;;
+            repos-empty-next-late:*) printf 'lib/a\n'; exit 0 ;;
+            # Every other scenario holds a single page: nothing after it.
+            *:?*) exit 0 ;;
+        esac
         case "$scenario" in
-            repos) printf 'lib/redis\nlib/nginx\n' ;;
+            repos|repos-one-unlistable) printf 'lib/redis\nlib/nginx\n' ;;
             ghcr-namespaced) printf 'acme/redis\nother/redis\n' ;;
             coverage-covered) printf 'lib/redis\n' ;;
             coverage-signed) printf 'lib/redis\n' ;;
@@ -48,8 +117,46 @@ case "$cmd" in
         printf 'sha256:abc123\n'
         ;;
     "manifest get")
+        # get_annotations asks for the digest and the manifest in one call.
+        case "$*" in
+            *GetDescriptor.Digest*)
+                [ "$scenario" = "manifest-no-digest" ] || printf 'sha256:%064d' 0
+                printf ' ' ;;
+        esac
+        # regctl itself extracts the annotations (`{{json .GetAnnotations}}`): `null` when the
+        # manifest has none, a Docker one included. The scenarios below are what it may print.
+        case "$*" in
+            *GetAnnotations*)
+                case "$scenario" in
+                    garbage) printf 'not json\n' ;;
+                    manifest-array) printf '[]\n' ;;
+                    mirror-stamped)
+                        printf '{"org.opencontainers.image.base.digest":"sha256:src999"}\n' ;;
+                    coverage-covered|coverage-signed|coverage-sbom)
+                        printf '{"io.knock.policy":"redis"}\n' ;;
+                    manifest-number-annotation)
+                        echo "error unmarshaling manifest for $3: json: cannot unmarshal number into Go struct field Manifest.annotations of type string" >&2
+                        exit 1 ;;
+                    docker-schema1)
+                        # regctl's schema 1 manifest types have no GetAnnotations: a template that
+                        # calls it on one fails, after the digest, unless it guards on the type.
+                        case "$*" in
+                            *manifest.v1+prettyjws*) printf 'null' ;;
+                            *)
+                                echo "template: out:1:35: executing \"out\" at <.GetAnnotations>: can't evaluate field GetAnnotations in type *manifest.docker1Manifest" >&2
+                                exit 1 ;;
+                        esac ;;
+                    *) printf 'null\n' ;;
+                esac
+                exit 0 ;;
+        esac
         if [ "$scenario" = "garbage" ]; then
             printf 'not json\n'
+        elif [ "$scenario" = "manifest-huge-int" ]; then
+            # Python refuses to parse an integer of more than 4300 digits: a plain ValueError.
+            printf '{"annotations":{},"n":'
+            head -c 5000 /dev/zero | tr '\0' '1'
+            printf '}\n'
         elif [ "$scenario" = "manifest-array" ]; then
             printf '[]\n'
         elif [ "$scenario" = "mirror-stamped" ]; then

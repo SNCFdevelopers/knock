@@ -121,12 +121,10 @@ CLI verbs: `reconcile · promote · purge · attach · audit · gc · verify · 
 
 ### Measure — audit at fleet scale
 
-Nothing yet establishes how `knock audit` behaves on a catalog of hundreds of thousands of
-repositories. What exists is a per-image probe benchmark (~1 s/image on a small sample dominated by
-fixed costs) extrapolated to 46–115 h for 150k images, over a walk that is still sequential. `--limit`
-(#186) makes a sliced run possible: measure the steady-state rate on a real registry, then decide
-whether the sequential walk holds or needs concurrency. The same run shows whether `without_sbom` is
-ever non-zero, which decides the SBOM gate below.
+`knock audit` now reads the whole catalog, in shards and in parallel (ADR 0065). Its real speed is
+still unknown: 46 to 115 hours for 150,000 images was extrapolated from about one second per image,
+read in sequence. Run it with `--limit` on a real registry, then set the number of shards. A full run
+with `--sbom` then shows whether `without_sbom` is ever non-zero, which decides the SBOM gate below.
 
 ## Deferred — revisit only on a real signal (YAGNI until then)
 

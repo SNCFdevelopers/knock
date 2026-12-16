@@ -4,7 +4,8 @@ Date: 2026-06-13
 
 ## Status
 
-Accepted
+Accepted. Amended by [65. Audit a whole registry, in shards](0065-audit-a-registry-in-shards.md):
+the audit now runs in shards and reads in parallel.
 
 Builds on [1. MirrorPolicy format & reconcile contract](0001-mirror-policy-format.md) and the
 provenance stamp ([6. SLSA / in-toto attestation](0006-slsa-attestation.md)).

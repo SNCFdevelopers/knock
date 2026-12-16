@@ -1,12 +1,14 @@
 """Coverage audit (roadmap ④): catalog-walk the registry and report images that do NOT
-carry knock's provenance stamp. Read-only; depends only on RegistryPort. Sequential v1,
-structurally a sibling of `use_cases/purge.py`.
+carry knock's provenance stamp. Read-only; depends only on RegistryPort. Sharded by repository
+and read in parallel, so that it can cover a registry of hundreds of thousands of images.
 """
 
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,11 +17,14 @@ from knock.config import RegistryConfig, resolve_registry
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE
 from knock.domain.coverage import is_stamped
 from knock.domain.sbom import FORMAT_MEDIA_TYPES
-from knock.domain.scan.refs import is_referrers_fallback_tag
-from knock.errors import KnockError, exit_code_for
+from knock.domain.scan.refs import is_referrers_fallback_tag, pin_to_digest
+from knock.domain.sharding import owns
+from knock.errors import ConfigError, KnockError, exit_code_for
 from knock.ports.registry import RegistryPort
 from knock.ports.reporter import ErrorInfo
 from knock.use_cases.registry_session import ensure_registry_session, walk_repo_refs
+
+PROGRESS_EVERY = 1_000
 
 
 class CoverageOutcome(BaseModel):
@@ -62,6 +67,30 @@ class CoverageCounts(BaseModel):
     with_sbom: int = 0
     without_sbom: int = 0
     errored: int = 0
+    repositories: int = Field(
+        default=0,
+        description="Repositories read by this audit, those whose tags could not be listed "
+        "included.",
+    )
+    repositories_without_images: int = Field(
+        default=0,
+        description="Repositories listed without error that yielded no image: no tags, unknown "
+        "to the registry, or only referrers fallback tags. Alone it does not affect the exit code: "
+        "only an unsharded --fail-on gate fails when no repository has an image.",
+    )
+    repositories_errored: int = 0
+
+
+class RepositoryError(BaseModel):
+    """A repository whose tags could not be listed: none of its images are in `outcomes`."""
+
+    repository: str = Field(description="The repository, as `<registry>/<repository>`.")
+    error: ErrorInfo
+
+
+class AuditShard(BaseModel):
+    index: int = Field(description="0-based index of this shard.")
+    count: int = Field(description="Number of shards the audit was split into.")
 
 
 class CoverageReport(BaseModel):
@@ -79,6 +108,13 @@ class CoverageReport(BaseModel):
     registries: list[str]
     counts: CoverageCounts
     outcomes: list[CoverageOutcome]
+    repository_errors: list[RepositoryError] = Field(
+        default_factory=list,
+        description="Repositories whose tags could not be listed. Non-empty fails the audit.",
+    )
+    shard: AuditShard | None = Field(
+        default=None, description="Which part of the registry this report covers. Null for all."
+    )
 
 
 def coverage_report_json_schema() -> dict[str, Any]:
@@ -89,8 +125,10 @@ def coverage_report_json_schema() -> dict[str, Any]:
 def audit_exit_code(
     report: CoverageReport, *, fail_on_uncovered: bool, fail_on_unsigned: bool = False
 ) -> int:
-    """Worst per-image read-error code if any; else 1 when a gating tier is non-empty; else 0."""
+    """Worst read-error code, image or repository, if any; else 1 when a gating tier is
+    non-empty; else 0."""
     codes = [o.error.exit_code for o in report.outcomes if o.error is not None]
+    codes += [r.error.exit_code for r in report.repository_errors]
     if codes:
         return max(codes)
     if fail_on_uncovered and report.counts.uncovered > 0:
@@ -114,17 +152,19 @@ def _classify(
 ) -> CoverageOutcome:
     try:
         digest, annotations = registry.get_annotations(image_ref)
+        # Probe the digest just read, not the tag, which may move before the next call.
+        subject = pin_to_digest(image_ref, digest)
         covered = is_stamped(annotations, prefix=label_prefix)
         policy = annotations.get(f"{label_prefix}.policy") if (covered and label_prefix) else None
         signed: bool | None = None
         if check_signed and covered:
-            signed = bool(registry.list_referrers(image_ref, COSIGN_ATTESTATION_ARTIFACT_TYPE))
+            signed = bool(registry.list_referrers(subject, COSIGN_ATTESTATION_ARTIFACT_TYPE))
         sbom_formats: list[str] | None = None
         if check_sbom and covered:
             sbom_formats = sorted(
                 fmt
                 for fmt, mt in FORMAT_MEDIA_TYPES.items()
-                if registry.list_referrers(image_ref, mt)
+                if registry.list_referrers(subject, mt)
             )
         return CoverageOutcome(
             image_ref=image_ref,
@@ -139,6 +179,19 @@ def _classify(
         return CoverageOutcome(image_ref=image_ref, error=_err(exc))
 
 
+def _list_images(repo_ref: str, *, registry: RegistryPort) -> list[str] | RepositoryError:
+    try:
+        # A `sha256-<digest>` tag is a referrer manifest stored under the referrers-tag
+        # schema (registries without the referrers API), not an image — skip it.
+        return [
+            f"{repo_ref}:{tag}"
+            for tag in registry.list_tags(repo_ref)
+            if not is_referrers_fallback_tag(tag)
+        ]
+    except KnockError as exc:
+        return RepositoryError(repository=repo_ref, error=_err(exc))
+
+
 def audit_coverage(
     *,
     registry: RegistryPort,
@@ -148,40 +201,134 @@ def audit_coverage(
     check_signed: bool = False,
     check_sbom: bool = False,
     limit: int | None = None,
+    max_concurrency: int = 1,
+    shard_index: int | None = None,
+    shard_count: int = 1,
+    require_repositories: bool = False,
+    on_progress: Callable[[int], None] = lambda _images: None,
 ) -> CoverageReport:
+    """Classify every image of the audited registries that this shard owns.
+
+    Reads run on `max_concurrency` threads; the report keeps the walk order whatever their
+    number. Each failed read is attempted twice. `require_repositories` makes an audited
+    registry that lists no repository an error: a gate must not pass on nothing. It refuses
+    (ConfigError, before any registry call where possible) a `limit`, no configured registry, an
+    audited registry that lists no repository, and, for an unsharded audit, a registry set in
+    which no image can be found.
+    A `shard_count` above 1 needs a `shard_index`; with a count of 1 a missing index is 0.
+    `on_progress` receives the number of images read, every `PROGRESS_EVERY` images.
+    """
+    if shard_count < 1:
+        raise ConfigError(f"--shard-count must be at least 1, got {shard_count}")
+    if shard_index is None:
+        if shard_count > 1:
+            raise ConfigError(
+                f"--shard-index is required with --shard-count {shard_count}: without it the "
+                f"jobs would all audit the same shard and the others would never be read"
+            )
+        shard_index = 0
+    if not 0 <= shard_index < shard_count:
+        raise ConfigError(
+            f"--shard-index must be between 0 and {shard_count - 1} (--shard-count is "
+            f"{shard_count}), got {shard_index}"
+        )
+    if max_concurrency < 1:
+        raise ConfigError(f"--concurrency must be at least 1, got {max_concurrency}")
+    if require_repositories and limit is not None:
+        raise ConfigError(
+            "--limit audits a sample, so it cannot be combined with a --fail-on gate: the gate "
+            "would pass on the images it did not read"
+        )
     if only_registry is not None:
         name, cfg = resolve_registry(only_registry, roster)
         targets = [(name, cfg)]
     else:
         targets = list(roster.items())
 
-    logged_in: set[str] = set()
-
-    def _image_refs() -> Iterator[str]:
-        for _name, cfg in targets:
-            ensure_registry_session(registry, cfg, logged_in)
-            for repo_ref in walk_repo_refs(registry, cfg):
-                # A `sha256-<digest>` tag is a referrer manifest stored under the referrers-tag
-                # schema (registries without the referrers API), not an image — skip it.
-                for tag in registry.list_tags(repo_ref):
-                    if is_referrers_fallback_tag(tag):
-                        continue
-                    yield f"{repo_ref}:{tag}"
-
-    refs: Iterator[str] = _image_refs()
-    if limit is not None:
-        refs = itertools.islice(refs, limit)
-
-    outcomes: list[CoverageOutcome] = [
-        _classify(
-            ref,
-            registry=registry,
-            label_prefix=label_prefix,
-            check_signed=check_signed,
-            check_sbom=check_sbom,
+    if require_repositories and not targets:
+        raise ConfigError(
+            "no registry is configured, so a --fail-on gate would pass on nothing: "
+            "set KNOCK_REGISTRIES"
         )
-        for ref in refs
-    ]
+
+    logged_in: set[str] = set()
+    seen: set[str] = set()  # entries may overlap (`h.example` and `h.example/acme`)
+
+    def _owned_repos() -> Iterator[str]:
+        for name, cfg in targets:
+            ensure_registry_session(registry, cfg, logged_in)
+            try:
+                repos = list(walk_repo_refs(registry, cfg))
+            except KnockError:
+                # A page that failed ends the catalog, and the shard with it: read it once
+                # more, from the first page. The adapter itself does not retry.
+                repos = list(walk_repo_refs(registry, cfg))
+            if require_repositories and not repos:
+                raise ConfigError(
+                    f"registry {name!r} ({cfg.host}) lists no repository: check its host and "
+                    "that its account can read the catalog"
+                )
+            for repo_ref in repos:
+                if repo_ref in seen:
+                    continue
+                seen.add(repo_ref)
+                if owns(repo_ref, shard_index=shard_index, shard_count=shard_count):
+                    yield repo_ref
+
+    list_images = partial(_list_images, registry=registry)
+    classify = partial(
+        _classify,
+        registry=registry,
+        label_prefix=label_prefix,
+        check_signed=check_signed,
+        check_sbom=check_sbom,
+    )
+    repository_errors: list[RepositoryError] = []
+    repositories = 0
+    without_images = 0
+
+    def _images(listings: Iterable[list[str] | RepositoryError]) -> Iterator[str]:
+        nonlocal repositories, without_images
+        for listing in listings:
+            if isinstance(listing, RepositoryError):
+                listing = list_images(listing.repository)  # second and last attempt
+            repositories += 1
+            if isinstance(listing, RepositoryError):
+                repository_errors.append(listing)
+            else:
+                without_images += not listing
+                yield from listing
+
+    with ThreadPoolExecutor(max_workers=max_concurrency) as pool:
+        try:
+            if limit is None:
+                # list() first: every registry session is open before a worker starts.
+                refs = list(_images(pool.map(list_images, list(_owned_repos()))))
+            else:
+                # Lazy, so that a small sample does not list the tags of the whole registry.
+                refs = list(itertools.islice(_images(map(list_images, _owned_repos())), limit))
+
+            outcomes: list[CoverageOutcome] = []
+            for done, outcome in enumerate(pool.map(classify, refs), start=1):
+                outcomes.append(outcome)
+                if done % PROGRESS_EVERY == 0:
+                    on_progress(done)
+
+            failed = [i for i, o in enumerate(outcomes) if o.error is not None]
+            retried = pool.map(classify, [outcomes[i].image_ref for i in failed])
+            for i, outcome in zip(failed, retried, strict=True):
+                outcomes[i] = outcome
+        except BaseException:
+            # Do not wait for the queue (Ctrl-C, bug): the map iterators still reference it.
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+    if require_repositories and shard_count == 1 and not outcomes and not repository_errors:
+        # A shard may own nothing, but a whole audit that read no image proved nothing.
+        raise ConfigError(
+            "the registries list repositories but no image could be found in them: check that "
+            "the account can read their tags"
+        )
 
     counts = CoverageCounts(
         scanned=len(outcomes),
@@ -192,7 +339,14 @@ def audit_coverage(
         with_sbom=sum(1 for o in outcomes if o.sbom is True),
         without_sbom=sum(1 for o in outcomes if o.sbom is False),
         errored=sum(1 for o in outcomes if o.error is not None),
+        repositories=repositories,
+        repositories_without_images=without_images,
+        repositories_errored=len(repository_errors),
     )
     return CoverageReport(
-        registries=[cfg.host for _name, cfg in targets], counts=counts, outcomes=outcomes
+        registries=[cfg.host for _name, cfg in targets],
+        shard=AuditShard(index=shard_index, count=shard_count) if shard_count > 1 else None,
+        counts=counts,
+        outcomes=outcomes,
+        repository_errors=repository_errors,
     )

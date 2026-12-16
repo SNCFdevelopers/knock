@@ -37,3 +37,7 @@ Moving-tag aliases are exempt from the grace window.
 stable SHA-256 hash, so several pods — a Kubernetes Indexed Job — reconcile disjoint subsets of the
 fleet without gaps or double-writes. Every reported operation records the transform steps it applied
 and the digest it produced, alongside the source `base.digest` it was built from.
+
+The audit scales the same way: `KNOCK_MAX_CONCURRENCY` (or `--concurrency`) bounds its parallel
+reads, and a shard owns *repositories* by the hash of their name. Each shard reports and exits on
+its own (ADR 0065).

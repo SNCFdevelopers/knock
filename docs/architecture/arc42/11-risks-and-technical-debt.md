@@ -10,7 +10,7 @@
   identity when a signer is set; provenance-based, transform-aware change detection; the
   `reconcile` / `purge` / `attach` / `audit` / `gc` commands (delegated deletion + the reference reaper,
   scan ingestion, the coverage-gap audit, and scan-referrer GC); concurrent + horizontally-shardable
-  reconcile; a `regctl` + `buildctl` + `cosign` + `syft` runtime image; and a kind-based
+  reconcile and audit; a `regctl` + `buildctl` + `cosign` + `syft` runtime image; and a kind-based
   [reference deployment](../README.md) that doubles as the production blueprint.
 - **Deferred** — honouring `platforms` on the copy path (it copies the whole index; the rebuild
   path builds every listed platform, ADR 0057); the declaration-scaffolding verbs (`product_init` / `product_delete`).
