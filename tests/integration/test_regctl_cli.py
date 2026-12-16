@@ -9,6 +9,7 @@ from knock.adapters.regctl_cli import RegctlAdapter
 from knock.errors import (
     ArtifactAnnotationError,
     ArtifactBlobPathError,
+    ConfigError,
     RegctlError,
     exit_code_for,
 )
@@ -280,12 +281,26 @@ def test_login_invokes_registry_login_with_password_on_stdin(
     assert "s3cret" not in line  # password is on stdin, never in argv
 
 
-def test_configure_registry_tls_disabled_with_cacert(
+def test_configure_registry_passes_the_ca_content(
     fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    # regctl's --cacert takes the PEM itself, "not a filename"; the roster holds a path.
+    ca = tmp_path / "ca.pem"
+    ca.write_text("PEMDATA")
     log = _log(tmp_path, monkeypatch)
-    RegctlAdapter().configure_registry("localhost:5000", tls_verify=False, ca_cert="/etc/ca.pem")
-    assert "registry set localhost:5000 --tls disabled --cacert /etc/ca.pem" in log.read_text()
+    RegctlAdapter().configure_registry("localhost:5000", tls_verify=False, ca_cert=str(ca))
+    assert "registry set localhost:5000 --tls disabled --cacert PEMDATA" in log.read_text()
+
+
+@pytest.mark.parametrize("content", [None, b"\xff\xfe"], ids=["missing", "undecodable"])
+def test_configure_registry_unreadable_ca_is_a_config_error(
+    fake_bin_path: Path, tmp_path: Path, content: bytes | None
+) -> None:
+    ca = tmp_path / "ca.pem"
+    if content is not None:
+        ca.write_bytes(content)
+    with pytest.raises(ConfigError, match="cannot read CA cert file"):
+        RegctlAdapter().configure_registry("harbor.corp", tls_verify=True, ca_cert=str(ca))
 
 
 def test_configure_registry_tls_enabled_no_cacert(
