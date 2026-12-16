@@ -1,3 +1,10 @@
+---
+summary: >-
+  A transformed import builds every platform its policy declares and
+  places one OCI index. A hardened image can then serve as a multi-arch
+  base, as a copied one already can.
+---
+
 # Proposal
 
 ## Why

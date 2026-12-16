@@ -1,3 +1,11 @@
+---
+summary: >-
+  Add five transform steps that repair what evaluators refuse:
+  dropSetuid, setHealthcheck, setLabels, and the behavior-altering
+  setUser and removePackages. Staging lets knock check that the rebuilt
+  image still starts.
+---
+
 # Proposal
 
 ## Why

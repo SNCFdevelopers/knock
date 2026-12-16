@@ -2,7 +2,7 @@
 # so `mise exec -- lychee ...` checks links locally as CI does.
 [tools]
 "aqua:lycheeverse/lychee" = "0.24.2"
-# Reading-load warnings (ADR-0029): `mise run lint` runs it over docs/ and openspec/changes/.
+# Reading-load and sentence-length warnings (ADR-0029, ADR-0028): `mise run lint` runs it.
 "aqua:errata-ai/vale" = "3.31.0"
 
 # Task runner (docs/adr/ontrack-engineering/ADR-0031-task-runner.md, and
@@ -78,7 +78,7 @@ uv run mypy knock
 test -z "$(git status --porcelain -- docs/reference)" || { git status --short -- docs/reference; echo "docs/reference is stale: run 'mise run reference' and commit."; exit 1; }
 npm exec --prefix docs/architecture -- likec4 validate docs/architecture/model
 python3 docs/architecture/embed_views.py --check
-vale --no-wrap --glob='!**/node_modules/**' docs openspec/changes
+vale --no-wrap --glob='!**/node_modules/**' docs openspec/changes .github/workflows
 """
 
 [tasks.test]
