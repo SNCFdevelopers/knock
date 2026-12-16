@@ -34,6 +34,23 @@ def test_list_tags_repo_not_found_returns_empty(
     assert RegctlAdapter().list_tags("localhost:5001/demo/absent") == []
 
 
+def test_list_tags_harbor_repo_not_found_returns_empty(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Harbor answers NOT_FOUND where the distribution spec says NAME_UNKNOWN (#340).
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "notfound-harbor")
+    assert RegctlAdapter().list_tags("harbor.corp/demo/absent") == []
+
+
+def test_list_tags_gateway_404_is_an_error(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Reading a proxy's 404 page as "no tags" would make a full mirror look empty.
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "notfound-gateway")
+    with pytest.raises(RegctlError, match="http 404"):
+        RegctlAdapter().list_tags("harbor.corp/demo/redis")
+
+
 def test_inspect_digest_created_annotations(
     fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

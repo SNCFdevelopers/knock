@@ -149,7 +149,9 @@ class RegctlAdapter:
         except RegctlError as e:
             # A never-pushed repo → dist-spec NAME_UNKNOWN; that means "no tags", not a
             # hard error (else the first reconcile of an empty mirror would always fail).
-            if _says_unknown(e):
+            # Harbor's code is NOT_FOUND. Match the code, not the HTTP status: a proxy's 404
+            # page says nothing about the repository.
+            if _says_unknown(e) or '"code":"NOT_FOUND"' in str(e):
                 return []
             raise
         return [line.strip() for line in out.splitlines() if line.strip()]
