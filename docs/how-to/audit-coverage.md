@@ -136,6 +136,31 @@ or later.
 To resume, run the same command with the index of the failed shard and the same `--shard-count`. The
 Job lists the failed indexes in `.status.failedIndexes`.
 
+## Audit one project
+
+Name the repositories to audit, or a namespace, instead of walking the whole registry.
+
+```bash
+# Three repositories, without reading the catalog:
+knock audit --registry harbor --repository acme/app --repository acme/worker --signed --sbom
+
+# Every repository of one namespace (reads the catalog):
+knock audit --registry harbor --repository-prefix acme --sbom
+```
+
+- **`--repository` does not read the catalog.** It lists the tags of each named repository
+  directly. An account limited to one project, which can read its own repositories but not the
+  registry catalog (Harbor reserves the catalog to system administrators), can audit its project
+  this way. Give the path without the registry host. With several registries configured, pick one
+  with `--registry`.
+- **`--repository-prefix` reads the catalog**, so it needs the account the whole-registry audit
+  needs. It keeps `acme/app` and not `acme-two/app`.
+- The two options cannot be combined. Both compose with shards and with a `--fail-on` gate. A named
+  repository that cannot be read is reported in `repository_errors` and the others are still
+  audited. A gate refuses a prefix that matches no repository.
+- The JSON report records the perimeter in `perimeter`, so that a report of one project cannot be
+  taken for the whole registry. It is null for a whole-registry audit.
+
 ## When the audit fails
 
 - **A read failed twice.** knock attempts each image and each tag listing twice. One that still fails has

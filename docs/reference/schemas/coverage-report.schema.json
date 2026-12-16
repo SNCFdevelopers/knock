@@ -1,5 +1,41 @@
 {
   "$defs": {
+    "AuditPerimeter": {
+      "description": "The part of the registry the caller asked to audit.",
+      "properties": {
+        "repositories": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The repositories named with `--repository`, without the registry host. The catalog was not read.",
+          "title": "Repositories"
+        },
+        "repository_prefix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The `--repository-prefix`, without its trailing slash: only the repositories of that namespace were audited.",
+          "title": "Repository Prefix"
+        }
+      },
+      "title": "AuditPerimeter",
+      "type": "object"
+    },
     "AuditShard": {
       "properties": {
         "index": {
@@ -276,6 +312,18 @@
       ],
       "default": null,
       "description": "Which part of the registry this report covers. Null for all."
+    },
+    "perimeter": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AuditPerimeter"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The repositories the audit was bounded to. Null when it walked the whole registry."
     }
   },
   "required": [
