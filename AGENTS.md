@@ -201,6 +201,18 @@ esncf-foss:
 - Signe tes commits avec une clé SSH enregistrée comme clé de signature sur ton compte.
 - N'invite aucun collaborateur externe sur le dépôt sans l'accord de l'équipe de gouvernance, même si GitHub te le permet.
 
+### Merge through a merge queue (local/0015-merge-queue)
+
+```yaml
+forge:
+  vendor: github
+  gate: blocking
+  audit: zizmor
+  integration: queue
+```
+
+- Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
+
 ### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
 
 ```yaml
@@ -286,18 +298,6 @@ architecture:
   model: likec4
   diagrams: mermaid
 ```
-
-### Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
-
-```yaml
-forge:
-  vendor: github
-  gate: blocking
-  audit: zizmor
-  integration: up-to-date
-```
-
-- Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
 
 ### Delivery (ontrack-engineering/ADR-0012-delivery)
 
