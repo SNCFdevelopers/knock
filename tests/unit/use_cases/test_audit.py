@@ -860,3 +860,156 @@ def test_an_unexpected_error_in_the_catalog_read_is_not_retried() -> None:
     with pytest.raises(RuntimeError):
         _audit(reg)
     assert reg.catalog_reads == 1
+
+
+# --- a perimeter: named repositories, or a prefix --------------------------------------------
+
+
+class _NoCatalog(FakeRegistryPort):
+    """A registry whose catalog is off limits, as it is to an account limited to one project."""
+
+    def __init__(self, **kw: object) -> None:
+        super().__init__(**kw)  # type: ignore[arg-type]
+        self.catalog_reads = 0
+
+    def list_repositories(self, registry: str) -> list[str]:
+        self.catalog_reads += 1
+        raise RegctlError(f"unauthorized: catalog of {registry}")
+
+
+class _UnreadableTags(FakeRegistryPort):
+    def __init__(self, *, unreadable: set[str], **kw: object) -> None:
+        super().__init__(**kw)  # type: ignore[arg-type]
+        self.unreadable = unreadable
+
+    def list_tags(self, repo_ref: str) -> list[str]:
+        if repo_ref in self.unreadable:
+            raise RegctlError(f"unauthorized: {repo_ref}")
+        return super().list_tags(repo_ref)
+
+
+def _stamped(*refs: str) -> dict[str, dict[str, str]]:
+    return {ref: {"io.knock.policy": "p"} for ref in refs}
+
+
+def _two_projects(registry_cls: type[FakeRegistryPort] = FakeRegistryPort, **kw: object):
+    return registry_cls(
+        repositories={_HOST: ["lib/redis", "lib/nginx", "lib2/other", "app/web"]},
+        tags={
+            f"{_HOST}/lib/redis": ["7"],
+            f"{_HOST}/lib/nginx": ["1"],
+            f"{_HOST}/lib2/other": ["9"],
+            f"{_HOST}/app/web": ["3"],
+        },
+        annotations=_stamped(
+            f"{_HOST}/lib/redis:7",
+            f"{_HOST}/lib/nginx:1",
+            f"{_HOST}/lib2/other:9",
+            f"{_HOST}/app/web:3",
+        ),
+        **kw,
+    )
+
+
+def test_named_repositories_are_audited_without_reading_the_catalog() -> None:
+    reg = _two_projects(_NoCatalog)
+    report = _audit(reg, repositories=["lib/redis", "app/web"])
+    assert {o.image_ref for o in report.outcomes} == {
+        f"{_HOST}/lib/redis:7",
+        f"{_HOST}/app/web:3",
+    }
+    assert reg.catalog_reads == 0
+    assert report.counts.repositories == 2
+    assert audit_exit_code(report, fail_on_uncovered=True) == 0
+
+
+def test_a_named_repository_that_cannot_be_read_is_reported_and_the_rest_audited() -> None:
+    reg = _two_projects(_UnreadableTags, unreadable={f"{_HOST}/app/web"})
+    report = _audit(reg, repositories=["lib/redis", "app/web"])
+    assert [o.image_ref for o in report.outcomes] == [f"{_HOST}/lib/redis:7"]
+    assert [r.repository for r in report.repository_errors] == [f"{_HOST}/app/web"]
+    assert audit_exit_code(report, fail_on_uncovered=False) == 2
+
+
+def test_a_repository_prefix_keeps_its_own_namespace_only() -> None:
+    reg = _two_projects()
+    report = _audit(reg, repository_prefix="lib")
+    # `lib2/other` is a sibling namespace and `app/web` another project.
+    assert {o.image_ref for o in report.outcomes} == {
+        f"{_HOST}/lib/redis:7",
+        f"{_HOST}/lib/nginx:1",
+    }
+    assert report.counts.repositories == 2
+
+
+def test_a_trailing_slash_on_the_prefix_is_the_same_prefix() -> None:
+    assert _audit(_two_projects(), repository_prefix="lib/") == _audit(
+        _two_projects(), repository_prefix="lib"
+    )
+
+
+def test_the_report_records_the_perimeter() -> None:
+    named = _audit(_two_projects(_NoCatalog), repositories=["lib/redis"])
+    assert named.perimeter is not None
+    assert named.perimeter.repositories == ["lib/redis"]
+    assert named.perimeter.repository_prefix is None
+    prefixed = _audit(_two_projects(), repository_prefix="lib")
+    assert prefixed.perimeter is not None
+    assert prefixed.perimeter.repository_prefix == "lib"
+    assert prefixed.perimeter.repositories is None
+    assert _audit(_two_projects()).perimeter is None
+
+
+def test_a_perimeter_composes_with_shards() -> None:
+    names = ["lib/redis", "lib/nginx", "app/web"]
+    seen: list[str] = []
+    for index in (0, 1):
+        report = _audit(
+            _two_projects(_NoCatalog), repositories=names, shard_index=index, shard_count=2
+        )
+        seen += [o.image_ref for o in report.outcomes]
+    assert sorted(seen) == sorted(
+        [f"{_HOST}/lib/redis:7", f"{_HOST}/lib/nginx:1", f"{_HOST}/app/web:3"]
+    )
+
+
+def test_names_and_prefix_cannot_be_combined() -> None:
+    with pytest.raises(ConfigError, match="repository-prefix"):
+        _audit(_two_projects(), repositories=["lib/redis"], repository_prefix="lib")
+
+
+@pytest.mark.parametrize("name", ["", "  ", "/lib/redis", "lib/redis/", "harbor.example/lib/redis"])
+def test_a_malformed_repository_name_is_refused(name: str) -> None:
+    with pytest.raises(ConfigError, match="repository"):
+        _audit(_two_projects(_NoCatalog), repositories=[name])
+
+
+def test_named_repositories_need_one_registry() -> None:
+    roster = {"a": RegistryConfig(host="a.example"), "b": RegistryConfig(host="b.example")}
+    with pytest.raises(ConfigError, match="--registry"):
+        audit_coverage(
+            registry=_two_projects(_NoCatalog),
+            roster=roster,
+            only_registry=None,
+            label_prefix="io.knock",
+            repositories=["lib/redis"],
+        )
+
+
+def test_a_named_repository_outside_the_namespace_of_the_entry_is_refused() -> None:
+    roster = {"acme": RegistryConfig(host=f"{_HOST}/lib")}
+    with pytest.raises(ConfigError, match="lib"):
+        audit_coverage(
+            registry=_two_projects(_NoCatalog),
+            roster=roster,
+            only_registry=None,
+            label_prefix="io.knock",
+            repositories=["app/web"],
+        )
+
+
+def test_a_gate_refuses_a_prefix_that_matches_nothing() -> None:
+    with pytest.raises(ConfigError, match="prefix"):
+        _audit(_two_projects(), repository_prefix="missing", require_repositories=True)
+    # Without a gate, an empty perimeter is an empty report, not an error.
+    assert _audit(_two_projects(), repository_prefix="missing").counts.scanned == 0

@@ -6,7 +6,7 @@ and read in parallel, so that it can cover a registry of hundreds of thousands o
 from __future__ import annotations
 
 import itertools
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import Any, Literal
@@ -93,6 +93,21 @@ class AuditShard(BaseModel):
     count: int = Field(description="Number of shards the audit was split into.")
 
 
+class AuditPerimeter(BaseModel):
+    """The part of the registry the caller asked to audit."""
+
+    repositories: list[str] | None = Field(
+        default=None,
+        description="The repositories named with `--repository`, without the registry host. The "
+        "catalog was not read.",
+    )
+    repository_prefix: str | None = Field(
+        default=None,
+        description="The `--repository-prefix`, without its trailing slash: only the "
+        "repositories of that namespace were audited.",
+    )
+
+
 class CoverageReport(BaseModel):
     """The `knock audit` JSON report. Compatibility rule: within one `apiVersion`, only optional
     fields are added; removing, renaming, retyping or changing the meaning of a field bumps it."""
@@ -114,6 +129,11 @@ class CoverageReport(BaseModel):
     )
     shard: AuditShard | None = Field(
         default=None, description="Which part of the registry this report covers. Null for all."
+    )
+    perimeter: AuditPerimeter | None = Field(
+        default=None,
+        description="The repositories the audit was bounded to. Null when it walked the whole "
+        "registry.",
     )
 
 
@@ -179,6 +199,43 @@ def _classify(
         return CoverageOutcome(image_ref=image_ref, error=_err(exc))
 
 
+def _clean_perimeter(
+    repositories: Sequence[str] | None, repository_prefix: str | None
+) -> tuple[list[str] | None, str | None]:
+    """Validate the perimeter the caller asked for and return it normalised: the names without
+    duplicates, in the order given, and the prefix without its trailing slash."""
+    if repositories is not None and repository_prefix is not None:
+        raise ConfigError(
+            "--repository names the repositories to audit and --repository-prefix filters the "
+            "catalog: give one of them, not both"
+        )
+    names: list[str] | None = None
+    if repositories is not None:
+        names = []
+        for raw in repositories:
+            name = raw.strip()
+            if not name or name.startswith("/") or name.endswith("/") or " " in name:
+                raise ConfigError(
+                    f"--repository {raw!r} is not a repository: give its path without the "
+                    "registry host, for example `project/app`"
+                )
+            first = name.split("/", 1)[0]
+            if "/" in name and ("." in first or ":" in first or first == "localhost"):
+                raise ConfigError(
+                    f"--repository {raw!r} starts with a registry host: give the path without it"
+                )
+            if name not in names:
+                names.append(name)
+        if not names:
+            raise ConfigError("--repository needs at least one repository")
+    prefix: str | None = None
+    if repository_prefix is not None:
+        prefix = repository_prefix.strip().strip("/")
+        if not prefix:
+            raise ConfigError("--repository-prefix is empty: name the namespace to audit")
+    return names, prefix
+
+
 def _list_images(repo_ref: str, *, registry: RegistryPort) -> list[str] | RepositoryError:
     try:
         # A `sha256-<digest>` tag is a referrer manifest stored under the referrers-tag
@@ -204,6 +261,8 @@ def audit_coverage(
     max_concurrency: int = 1,
     shard_index: int | None = None,
     shard_count: int = 1,
+    repositories: Sequence[str] | None = None,
+    repository_prefix: str | None = None,
     require_repositories: bool = False,
     on_progress: Callable[[int], None] = lambda _images: None,
 ) -> CoverageReport:
@@ -216,6 +275,10 @@ def audit_coverage(
     audited registry that lists no repository, and, for an unsharded audit, a registry set in
     which no image can be found.
     A `shard_count` above 1 needs a `shard_index`; with a count of 1 a missing index is 0.
+    `repositories` bounds the audit to those repositories (paths without the registry host) of
+    the one audited registry, and never reads its catalog: an account that may read its own
+    repositories but not the catalog can audit them. `repository_prefix` instead keeps the
+    catalog repositories of one namespace. The two are exclusive, and both compose with shards.
     `on_progress` receives the number of images read, every `PROGRESS_EVERY` images.
     """
     if shard_count < 1:
@@ -234,6 +297,7 @@ def audit_coverage(
         )
     if max_concurrency < 1:
         raise ConfigError(f"--concurrency must be at least 1, got {max_concurrency}")
+    names, prefix = _clean_perimeter(repositories, repository_prefix)
     if require_repositories and limit is not None:
         raise ConfigError(
             "--limit audits a sample, so it cannot be combined with a --fail-on gate: the gate "
@@ -250,25 +314,49 @@ def audit_coverage(
             "no registry is configured, so a --fail-on gate would pass on nothing: "
             "set KNOCK_REGISTRIES"
         )
+    if names is not None and len(targets) != 1:
+        raise ConfigError(
+            f"--repository names repositories of one registry, and {len(targets)} are "
+            "configured: pick one with --registry"
+        )
+    if names is not None:
+        _name, only = targets[0]
+        if only.path_prefix:
+            outside = [n for n in names if not n.startswith(f"{only.path_prefix}/")]
+            if outside:
+                raise ConfigError(
+                    f"--repository {outside[0]!r} is outside the namespace "
+                    f"{only.path_prefix!r} of the registry entry {_name!r}"
+                )
 
     logged_in: set[str] = set()
     seen: set[str] = set()  # entries may overlap (`h.example` and `h.example/acme`)
 
+    def _catalog(name: str, cfg: RegistryConfig) -> list[str]:
+        if names is not None:
+            # The caller named the perimeter: the catalog is not read, so an account that may
+            # read its own repositories but not the catalog can audit them.
+            return [f"{cfg.registry_host}/{n}" for n in names]
+        try:
+            repos = list(walk_repo_refs(registry, cfg))
+        except KnockError:
+            # A page that failed ends the catalog, and the shard with it: read it once
+            # more, from the first page. The adapter itself does not retry.
+            repos = list(walk_repo_refs(registry, cfg))
+        if prefix is not None:
+            repos = [r for r in repos if r.startswith(f"{cfg.registry_host}/{prefix}/")]
+        if require_repositories and not repos:
+            where = f" under the prefix {prefix!r}" if prefix is not None else ""
+            raise ConfigError(
+                f"registry {name!r} ({cfg.host}) lists no repository{where}: check its host, "
+                "the prefix, and that its account can read the catalog"
+            )
+        return repos
+
     def _owned_repos() -> Iterator[str]:
         for name, cfg in targets:
             ensure_registry_session(registry, cfg, logged_in)
-            try:
-                repos = list(walk_repo_refs(registry, cfg))
-            except KnockError:
-                # A page that failed ends the catalog, and the shard with it: read it once
-                # more, from the first page. The adapter itself does not retry.
-                repos = list(walk_repo_refs(registry, cfg))
-            if require_repositories and not repos:
-                raise ConfigError(
-                    f"registry {name!r} ({cfg.host}) lists no repository: check its host and "
-                    "that its account can read the catalog"
-                )
-            for repo_ref in repos:
+            for repo_ref in _catalog(name, cfg):
                 if repo_ref in seen:
                     continue
                 seen.add(repo_ref)
@@ -284,15 +372,15 @@ def audit_coverage(
         check_sbom=check_sbom,
     )
     repository_errors: list[RepositoryError] = []
-    repositories = 0
+    repositories_read = 0
     without_images = 0
 
     def _images(listings: Iterable[list[str] | RepositoryError]) -> Iterator[str]:
-        nonlocal repositories, without_images
+        nonlocal repositories_read, without_images
         for listing in listings:
             if isinstance(listing, RepositoryError):
                 listing = list_images(listing.repository)  # second and last attempt
-            repositories += 1
+            repositories_read += 1
             if isinstance(listing, RepositoryError):
                 repository_errors.append(listing)
             else:
@@ -339,13 +427,18 @@ def audit_coverage(
         with_sbom=sum(1 for o in outcomes if o.sbom is True),
         without_sbom=sum(1 for o in outcomes if o.sbom is False),
         errored=sum(1 for o in outcomes if o.error is not None),
-        repositories=repositories,
+        repositories=repositories_read,
         repositories_without_images=without_images,
         repositories_errored=len(repository_errors),
     )
     return CoverageReport(
         registries=[cfg.host for _name, cfg in targets],
         shard=AuditShard(index=shard_index, count=shard_count) if shard_count > 1 else None,
+        perimeter=(
+            AuditPerimeter(repositories=names, repository_prefix=prefix)
+            if names is not None or prefix is not None
+            else None
+        ),
         counts=counts,
         outcomes=outcomes,
         repository_errors=repository_errors,

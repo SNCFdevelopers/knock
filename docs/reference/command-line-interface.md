@@ -121,7 +121,8 @@ Walk the registry and report images that do NOT carry knock's provenance stamp.
 With KNOCK_LOG_FORMAT=json, stdout is one JSON document: `apiVersion` (knock.io/v1alpha1),
 `kind` (CoverageReport), `registries`, `counts` (images, plus `repositories` walked,
 `repositories_without_images` and `repositories_errored`), `shard` (null unless
---shard-count), `repository_errors` (repositories whose tags could not be listed; any makes
+--shard-count), `perimeter` (null unless --repository or --repository-prefix),
+`repository_errors` (repositories whose tags could not be listed; any makes
 the exit code non-zero) and `outcomes` — one per image, with
 `image_ref`, `digest`, `covered`, `policy`, `signed` (with --signed), `sbom` and
 `sbom_formats` (with --sbom: the SBOM formats found, e.g. ["cyclonedx-json", "spdx-json"]),
@@ -145,6 +146,8 @@ $ knock audit [OPTIONS]
 * `-j, --concurrency <int range>`: Max parallel reads (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
 * `--shard-index <int range>`: This shard's 0-based index, required with --shard-count above 1 (pass $JOB_COMPLETION_INDEX in an Indexed Job).  [x>=0]
 * `--shard-count <int range>`: Total shards N (1 = audit every repository).  [default: 1; x>=1]
+* `--repository <str>`: Audit only this repository, a path without the registry host (for example `project/app`); repeat it for several. The catalog is not read, so an account limited to one project can use it. Needs --registry when several registries are configured. Not with --repository-prefix.
+* `--repository-prefix <str>`: Audit only the catalog repositories under this namespace (`project` matches `project/app`, not `project-two/app`). Reads the catalog. Not with --repository.
 * `--help`: Show this message and exit.
 
 ## `knock gc`

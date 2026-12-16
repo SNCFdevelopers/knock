@@ -51,6 +51,16 @@
     - [7.1.1. Property `index`](#shard_anyOf_i0_index)
     - [7.1.2. Property `count`](#shard_anyOf_i0_count)
   - [7.2. Property `item 1`](#shard_anyOf_i1)
+- [8. Property `perimeter`](#perimeter)
+  - [8.1. Property `AuditPerimeter`](#perimeter_anyOf_i0)
+    - [8.1.1. Property `repositories`](#perimeter_anyOf_i0_repositories)
+      - [8.1.1.1. Property `item 0`](#perimeter_anyOf_i0_repositories_anyOf_i0)
+        - [8.1.1.1.1. item 0 items](#perimeter_anyOf_i0_repositories_anyOf_i0_items)
+      - [8.1.1.2. Property `item 1`](#perimeter_anyOf_i0_repositories_anyOf_i1)
+    - [8.1.2. Property `repository_prefix`](#perimeter_anyOf_i0_repository_prefix)
+      - [8.1.2.1. Property `item 0`](#perimeter_anyOf_i0_repository_prefix_anyOf_i0)
+      - [8.1.2.2. Property `item 1`](#perimeter_anyOf_i0_repository_prefix_anyOf_i1)
+  - [8.2. Property `item 1`](#perimeter_anyOf_i1)
 
 **Title:** CoverageReport (knock audit JSON output)
 
@@ -63,15 +73,16 @@
 **Description:** The `knock audit` JSON report. Compatibility rule: within one `apiVersion`, only optional
 fields are added; removing, renaming, retyping or changing the meaning of a field bumps it.
 
-| Property                                   | Pattern | Type            | Deprecated | Definition                | Title/Description                                            |
-| ------------------------------------------ | ------- | --------------- | ---------- | ------------------------- | ------------------------------------------------------------ |
-| - [apiVersion](#apiVersion )               | No      | const           | No         | -                         | Apiversion                                                   |
-| - [kind](#kind )                           | No      | const           | No         | -                         | Kind                                                         |
-| + [registries](#registries )               | No      | array of string | No         | -                         | Registries                                                   |
-| + [counts](#counts )                       | No      | object          | No         | In #/$defs/CoverageCounts | CoverageCounts                                               |
-| + [outcomes](#outcomes )                   | No      | array           | No         | -                         | Outcomes                                                     |
-| - [repository_errors](#repository_errors ) | No      | array           | No         | -                         | Repository Errors                                            |
-| - [shard](#shard )                         | No      | Combination     | No         | -                         | Which part of the registry this report covers. Null for all. |
+| Property                                   | Pattern | Type            | Deprecated | Definition                | Title/Description                                                                  |
+| ------------------------------------------ | ------- | --------------- | ---------- | ------------------------- | ---------------------------------------------------------------------------------- |
+| - [apiVersion](#apiVersion )               | No      | const           | No         | -                         | Apiversion                                                                         |
+| - [kind](#kind )                           | No      | const           | No         | -                         | Kind                                                                               |
+| + [registries](#registries )               | No      | array of string | No         | -                         | Registries                                                                         |
+| + [counts](#counts )                       | No      | object          | No         | In #/$defs/CoverageCounts | CoverageCounts                                                                     |
+| + [outcomes](#outcomes )                   | No      | array           | No         | -                         | Outcomes                                                                           |
+| - [repository_errors](#repository_errors ) | No      | array           | No         | -                         | Repository Errors                                                                  |
+| - [shard](#shard )                         | No      | Combination     | No         | -                         | Which part of the registry this report covers. Null for all.                       |
+| - [perimeter](#perimeter )                 | No      | Combination     | No         | -                         | The repositories the audit was bounded to. Null when it walked the whole registry. |
 
 ## <a name="apiVersion"></a>1. Property `apiVersion`
 
@@ -694,6 +705,130 @@ Specific value: `"CoverageReport"`
 **Description:** Number of shards the audit was split into.
 
 ### <a name="shard_anyOf_i1"></a>7.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+## <a name="perimeter"></a>8. Property `perimeter`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** The repositories the audit was bounded to. Null when it walked the whole registry.
+
+| Any of(Option)                        |
+| ------------------------------------- |
+| [AuditPerimeter](#perimeter_anyOf_i0) |
+| [item 1](#perimeter_anyOf_i1)         |
+
+### <a name="perimeter_anyOf_i0"></a>8.1. Property `AuditPerimeter`
+
+**Title:** AuditPerimeter
+
+|                           |                        |
+| ------------------------- | ---------------------- |
+| **Type**                  | `object`               |
+| **Required**              | No                     |
+| **Additional properties** | Any type allowed       |
+| **Defined in**            | #/$defs/AuditPerimeter |
+
+**Description:** The part of the registry the caller asked to audit.
+
+| Property                                                      | Pattern | Type        | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ----------------- |
+| - [repositories](#perimeter_anyOf_i0_repositories )           | No      | Combination | No         | -          | Repositories      |
+| - [repository_prefix](#perimeter_anyOf_i0_repository_prefix ) | No      | Combination | No         | -          | Repository Prefix |
+
+#### <a name="perimeter_anyOf_i0_repositories"></a>8.1.1. Property `repositories`
+
+**Title:** Repositories
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** The repositories named with `--repository`, without the registry host. The catalog was not read.
+
+| Any of(Option)                                      |
+| --------------------------------------------------- |
+| [item 0](#perimeter_anyOf_i0_repositories_anyOf_i0) |
+| [item 1](#perimeter_anyOf_i0_repositories_anyOf_i1) |
+
+##### <a name="perimeter_anyOf_i0_repositories_anyOf_i0"></a>8.1.1.1. Property `item 0`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | No                |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                 | Description |
+| --------------------------------------------------------------- | ----------- |
+| [item 0 items](#perimeter_anyOf_i0_repositories_anyOf_i0_items) | -           |
+
+###### <a name="perimeter_anyOf_i0_repositories_anyOf_i0_items"></a>8.1.1.1.1. item 0 items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+##### <a name="perimeter_anyOf_i0_repositories_anyOf_i1"></a>8.1.1.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+#### <a name="perimeter_anyOf_i0_repository_prefix"></a>8.1.2. Property `repository_prefix`
+
+**Title:** Repository Prefix
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** The `--repository-prefix`, without its trailing slash: only the repositories of that namespace were audited.
+
+| Any of(Option)                                           |
+| -------------------------------------------------------- |
+| [item 0](#perimeter_anyOf_i0_repository_prefix_anyOf_i0) |
+| [item 1](#perimeter_anyOf_i0_repository_prefix_anyOf_i1) |
+
+##### <a name="perimeter_anyOf_i0_repository_prefix_anyOf_i0"></a>8.1.2.1. Property `item 0`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+##### <a name="perimeter_anyOf_i0_repository_prefix_anyOf_i1"></a>8.1.2.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+### <a name="perimeter_anyOf_i1"></a>8.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

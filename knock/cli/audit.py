@@ -75,13 +75,32 @@ def audit(
         int,
         typer.Option("--shard-count", min=1, help="Total shards N (1 = audit every repository)."),
     ] = 1,
+    repository: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--repository",
+            help="Audit only this repository, a path without the registry host (for example "
+            "`project/app`); repeat it for several. The catalog is not read, so an account limited "
+            "to one project can use it. Needs --registry when several registries are configured. "
+            "Not with --repository-prefix.",
+        ),
+    ] = None,
+    repository_prefix: Annotated[
+        str | None,
+        typer.Option(
+            "--repository-prefix",
+            help="Audit only the catalog repositories under this namespace (`project` matches "
+            "`project/app`, not `project-two/app`). Reads the catalog. Not with --repository.",
+        ),
+    ] = None,
 ) -> None:
     """Walk the registry and report images that do NOT carry knock's provenance stamp.
 
     With KNOCK_LOG_FORMAT=json, stdout is one JSON document: `apiVersion` (knock.io/v1alpha1),
     `kind` (CoverageReport), `registries`, `counts` (images, plus `repositories` walked,
     `repositories_without_images` and `repositories_errored`), `shard` (null unless
-    --shard-count), `repository_errors` (repositories whose tags could not be listed; any makes
+    --shard-count), `perimeter` (null unless --repository or --repository-prefix),
+    `repository_errors` (repositories whose tags could not be listed; any makes
     the exit code non-zero) and `outcomes` — one per image, with
     `image_ref`, `digest`, `covered`, `policy`, `signed` (with --signed), `sbom` and
     `sbom_formats` (with --sbom: the SBOM formats found, e.g. ["cyclonedx-json", "spdx-json"]),
@@ -106,6 +125,8 @@ def audit(
         max_concurrency=concurrency if concurrency is not None else settings.max_concurrency,
         shard_index=shard_index,
         shard_count=shard_count,
+        repositories=repository,
+        repository_prefix=repository_prefix,
         require_repositories=gated,
         on_progress=lambda images: log.info("audit_progress", images=images),
     )
@@ -142,6 +163,11 @@ def _render(report: CoverageReport, *, fmt: str, check_signed: bool, check_sbom:
     )
     if report.shard is not None:
         repos_part += f" shard={report.shard.index}/{report.shard.count}"
+    if report.perimeter is not None:
+        if report.perimeter.repositories is not None:
+            repos_part += f" perimeter=repositories({len(report.perimeter.repositories)})"
+        else:
+            repos_part += f" perimeter=prefix({report.perimeter.repository_prefix})"
     if c.repositories_errored:
         repos_part += f" repositories_errored={c.repositories_errored}"
     sys.stdout.write(

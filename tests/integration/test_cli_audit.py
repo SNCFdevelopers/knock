@@ -148,6 +148,10 @@ def test_audit_of_a_path_prefixed_registry_uses_the_bare_host_and_walks_only_its
         ["--shard-index", "2", "--shard-count", "2"],
         ["--limit", "1", "--fail-on-uncovered"],
         ["--limit", "1", "--fail-on-unsigned"],
+        ["--repository", "lib/redis", "--repository-prefix", "lib"],
+        ["--repository", "/lib/redis"],
+        ["--repository", "harbor.example/lib/redis"],
+        ["--repository-prefix", "/"],
     ],
 )
 def test_audit_refuses_bad_options_before_any_registry_call(
@@ -291,3 +295,60 @@ def test_audit_progress_goes_to_stderr_not_into_the_report(
     result = runner.invoke(app, ["audit"])
     assert json.loads(result.stdout)["counts"]["scanned"] == 2
     assert "audit_progress" in result.stderr
+
+
+def test_audit_named_repository_never_reads_the_catalog(
+    monkeypatch: pytest.MonkeyPatch, fake_bin_path: Path, tmp_path: Path
+) -> None:
+    log = tmp_path / "regctl.log"
+    _env(monkeypatch, fake_bin_path)
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos")
+    monkeypatch.setenv("FAKE_REGCTL_LOG", str(log))
+    result = runner.invoke(app, ["audit", "--repository", "lib/redis"])
+    assert result.exit_code == 0, result.stdout
+    data = json.loads(result.stdout)
+    assert data["perimeter"] == {"repositories": ["lib/redis"], "repository_prefix": None}
+    assert data["counts"]["repositories"] == 1
+    assert {o["image_ref"] for o in data["outcomes"]} == {"harbor.example/lib/redis:7.2.0"}
+    assert "repo ls" not in log.read_text()
+    jsonschema.validate(instance=data, schema=coverage_report_json_schema())
+
+
+def test_audit_repository_prefix_reads_the_catalog_and_keeps_the_namespace(
+    monkeypatch: pytest.MonkeyPatch, fake_bin_path: Path, tmp_path: Path
+) -> None:
+    log = tmp_path / "regctl.log"
+    _env(monkeypatch, fake_bin_path)
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos")
+    monkeypatch.setenv("FAKE_REGCTL_LOG", str(log))
+    data = json.loads(runner.invoke(app, ["audit", "--repository-prefix", "lib"]).stdout)
+    assert data["perimeter"] == {"repositories": None, "repository_prefix": "lib"}
+    assert data["counts"]["repositories"] == 2
+    assert "repo ls" in log.read_text()
+    narrower = json.loads(runner.invoke(app, ["audit", "--repository-prefix", "lib/redis"]).stdout)
+    assert narrower["counts"]["repositories"] == 0  # `lib/redis` is a repository, not a namespace
+
+
+def test_audit_gate_refuses_a_prefix_that_matches_nothing(
+    monkeypatch: pytest.MonkeyPatch, fake_bin_path: Path
+) -> None:
+    _env(monkeypatch, fake_bin_path)
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos")
+    result = runner.invoke(app, ["audit", "--repository-prefix", "missing", "--fail-on-uncovered"])
+    assert isinstance(result.exception, ConfigError)
+
+
+def test_audit_text_summary_names_the_perimeter(
+    monkeypatch: pytest.MonkeyPatch, fake_bin_path: Path
+) -> None:
+    _env(monkeypatch, fake_bin_path)
+    monkeypatch.setenv("KNOCK_LOG_FORMAT", "text")
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "repos")
+    assert (
+        "perimeter=repositories(1)"
+        in runner.invoke(app, ["audit", "--repository", "lib/redis"]).stdout
+    )
+    assert (
+        "perimeter=prefix(lib)"
+        in runner.invoke(app, ["audit", "--repository-prefix", "lib"]).stdout
+    )
