@@ -6,10 +6,10 @@ summary: >-
   One task runner is the entry point for a repository's commands, with five
   task names every repository answers: setup, test, lint, build, check.
   Recommended: mise tasks, delegating to the package scripts.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-16
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0031
 instructions:
@@ -17,14 +17,14 @@ instructions:
   - "A new command that people, the CI or an agent run more than once becomes a task that calls the package script or the tool. A workflow step calls that task and never copies its command."
 traits:
   tasks:
-    runner:
+    runner: mise
 ---
 
 # Task runner
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -70,41 +70,33 @@ It says nothing about the commands that call them.
 | --- | --- | --- |
 | `tasks.runner` | `mise` | ADR-0025 already recommends mise and installs it pinned everywhere, so the runner costs no new binary. It works for any language |
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001, ADRs](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-lists the repository's tasks and fails when one of the five is missing:
-
-- with `mise`, from `mise tasks`. A task with no description fails too;
-- with `just`, from `just --summary`. Without just, the check exits 78,
-  "not checked";
-- with `make`, from the targets of the committed `Makefile`;
-- with `scripts`, from the `scripts` of `package.json`. Without one, the
-  check exits 78;
-- with `none`, nothing is listed.
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-16: the recommendation is
+adopted as is. knock already ran its commands through mise tasks
+(`mise.toml`, [knock decision 0064](../../architecture/decisions/0064-mise-as-task-runner.md)),
+and its CI calls `mise run lint`, `test`, `security` and `image`. The ruling
+adds the three missing names: `setup`, `build` (the image, as `image`) and
+`check` (lint, test, security, then `ontrack check`).
 
 ## Consequences
 
 ### Positive
 
-- An agent finds how to test, lint and build a repository in any
-  language, without guessing.
-- A contributor runs before pushing what the CI blocks on.
-- Each command has one definition, for the workstation, the CI and the
-  agent.
+- An agent finds knock's commands with `mise tasks`, without reading the
+  workflows or `CONTRIBUTING.md`.
+- `mise run check` runs before a push what the CI's lint, test and security
+  jobs block on, plus `ontrack check`.
 
 ### Negative
 
-- One more file to read before a command: the runner's, then the script
-  it calls.
-- A workflow step reads `mise run test` where it read `npm test`.
+- `check` leaves out the `image` job, which the gate also blocks on: it
+  needs Docker, and `mise run build` covers it on demand.
+- `setup` installs Node dependencies twice, at the root (ontrack) and under
+  `docs/architecture` (LikeC4).
 
 ### Neutral
 
-- The check reads which tasks exist, not what they run. Review covers
-  the inline commands left in workflows.
+- `ci-tools` stays a CI-only task: it installs `redis-server` with `apt`.
+- The check reads which tasks exist, not what they run.
 
 ## Alternatives Considered
 

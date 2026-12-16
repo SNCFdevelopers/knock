@@ -5,7 +5,7 @@ Apache License 2.0, as section 5 of the [LICENSE](LICENSE) states. No CLA or sig
 
 ## Before you open a pull request
 
-- Run `mise run lint`, `mise run test` and `mise run security` locally. The CI runs the same tasks.
+- Run `mise run check` locally: lint, test, security, then `ontrack check`. The CI runs the same tasks.
 - Title the pull request with [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat: …`, `fix(cli): …`). The title becomes the squashed commit, and it drives the
   version and the changelog.
@@ -16,11 +16,12 @@ Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS
 ## Development
 
 ```bash
-uv sync                                          # install deps
+mise run setup                                   # pinned tools, Python and Node deps
+mise run check                                   # what to run before pushing
 mise run lint                                    # ruff, mypy strict, docs/reference up to date
 mise run test                                    # full suite with the coverage gate
 mise run security                                # pip-audit, blocking from HIGH
-mise run image                                   # build the runtime image and smoke-test it
+mise run build                                   # build the runtime image and smoke-test it
 uv run python -m pytest --no-cov <path>          # a single test file or test, no coverage gate
 ```
 

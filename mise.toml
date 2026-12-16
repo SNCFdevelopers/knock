@@ -3,8 +3,10 @@
 [tools]
 "aqua:lycheeverse/lychee" = "0.24.2"
 
-# Task runner (local ADR 0064): `mise tasks` lists the tasks, CI calls only
-# ci-tools, lint, test, security, image and smoke. Every var below reads the
+# Task runner (docs/adr/ontrack-engineering/ADR-0031-task-runner.md, and
+# docs/architecture/decisions/0064-mise-as-task-runner.md): `mise tasks` lists the
+# tasks; setup, test, lint, build and check are the five every repository answers.
+# CI calls only ci-tools, lint, test, security, image and smoke. Every var below reads the
 # environment first, so `CLUSTER=mine mise run demo` overrides it.
 [vars]
 cluster = "{{ get_env(name='CLUSTER', default='knock-demo') }}"
@@ -28,6 +30,30 @@ kustomize = "kubectl kustomize --load-restrictor LoadRestrictionsNone"
 # The OpenBao server pod (StatefulSet -> openbao-0), selected by name: the anchor matches
 # openbao-0 and excludes the agent-injector and csi-provider pods the chart also creates.
 openbao_pod = "$(kubectl -n openbao get pod -o name | grep -E 'openbao-[0-9]+$' | head -1)"
+
+# ---- Entry points (ADR-0031) ---------------------------------------------
+
+[tasks.setup]
+description = "Fresh checkout: the pinned tools, then the Python and Node dependencies"
+run = """
+mise install
+uv sync
+npm ci --ignore-scripts --no-audit --no-fund
+npm ci --prefix docs/architecture --ignore-scripts --no-audit --no-fund
+"""
+
+[tasks.build]
+description = "The artifact a release ships: the runtime image, built and smoke-tested (same as image)"
+run = "mise run image"
+
+[tasks.check]
+description = "Before pushing: lint, test, security, then ontrack check"
+run = """
+mise run lint
+mise run test
+mise run security
+npx --no-install ontrack check
+"""
 
 # ---- CI -------------------------------------------------------------------
 
