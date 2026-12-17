@@ -76,7 +76,7 @@ declares exactly how it was hardened.
 
 Every placed image (copy **and** rebuild) is stamped with standardized, portable provenance.
 knock uses **OCI-standard annotation keys** for the universal facts —
-`org.opencontainers.image.source` / `.revision` / `.base.name` / `.base.digest` / `.created` —
+`org.opencontainers.image.revision` / `.base.name` / `.base.digest` / `.created` —
 so any scanner reads them for free, and `io.knock.*` keys only for the novel facts: the
 artifact type, the three-level `policy` / `import` / `variant` identity, the `owners`
 (Backstage entity-refs), and the transform lineage. No location is ever stamped — the same
@@ -86,6 +86,10 @@ artifact (e.g. a git-ingested skill) has no base image to anchor that fallback, 
 a non-empty prefix and refuses to stamp under an empty one. The full contract is the
 [provenance-stamp reference](../reference/schemas/mirror-policy.md), and the rationale is in
 [transforms & signed attestations](attestations.md).
+
+A policy can add annotations of its own next to the stamp, in `template.metadata.annotations`:
+`io.regis.*` keys, and `org.opencontainers.image.source`, the URL of the source code. It cannot
+overwrite what knock stamps. See the [template example](../reference/examples/template.md).
 
 ## Package-level SBOM — the inventory on every image
 

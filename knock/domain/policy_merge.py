@@ -1,7 +1,8 @@
 """Resolve `defaults` into each `import` (spec §3.4, rule B).
 
 Maps (`tags`, `archive`) shallow-merge key-by-key, one level; lists (`transform`,
-`remediate`, `destinations`, `platforms`) replace wholesale. Merge is decided on *field presence
+`remediate`, `destinations`, `platforms`) replace wholesale. `template` annotations live on the
+spec rather than in `defaults`, and merge key by key too. Merge is decided on *field presence
 in the raw input*, so a field the import omitted is taken from defaults — Pydantic
 default values do not count as "present".
 """
@@ -16,6 +17,7 @@ from knock.domain.mirror_policy import (
     Probe,
     Spec,
     TagSelection,
+    Template,
     TransformStep,
     Variant,
 )
@@ -33,6 +35,7 @@ class ResolvedImport:
     variants: list[Variant] | None
     owners: list[str] | None
     vendor: str | None
+    annotations: dict[str, str]  # from `template`, merged
     probe: Probe | None = None
 
 
@@ -51,6 +54,10 @@ def _merge_archive(default: Archive, override: Archive) -> Archive:
     for field in override.model_fields_set:
         merged[field] = getattr(override, field)
     return Archive.model_validate(merged)
+
+
+def _annotations(template: Template | None) -> dict[str, str]:
+    return template.metadata.annotations if template is not None else {}
 
 
 def resolve_imports(spec: Spec) -> list[ResolvedImport]:
@@ -93,6 +100,7 @@ def resolve_imports(spec: Spec) -> list[ResolvedImport]:
                 owners=owners,
                 vendor=vendor,
                 probe=probe,
+                annotations=_annotations(spec.template) | _annotations(imp.template),
             )
         )
     return resolved

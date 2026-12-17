@@ -764,6 +764,7 @@ def _apply_plan(
                         remediation_steps=[rs.step.name for rs in remediation] or None,
                         remediation_epoch=order.epoch if order is not None else None,
                         remediation_skipped=[f"{s.name}:{s.reason}" for s in skipped] or None,
+                        template=plan.expanded.annotations,
                     ),
                     publish_as=publish_as,
                 )

@@ -89,12 +89,11 @@ via `KNOCK_LABEL_PREFIX`, default `io.knock`; an empty prefix ⇒ no knock label
 
 Emitted (OCI standard; all but `.revision` are always present):
 
-- `org.opencontainers.image.source` — `{registry}/{repository}`
 - `org.opencontainers.image.revision` — the source-declared revision, **propagated** from the source
   image's own `.revision` (manifest annotation, else config label; annotation wins) and **omitted**
   when the source declares none. It is the SCM revision of the packaged software (OCI semantics), never
   a fabricated digest.
-- `org.opencontainers.image.base.name` — `{source}:{tag}`
+- `org.opencontainers.image.base.name` — `{registry}/{repository}:{tag}`
 - `org.opencontainers.image.base.digest` — source digest (the **idempotency key** reconcile reads
   back)
 - `org.opencontainers.image.created`
@@ -106,6 +105,14 @@ With a non-empty prefix (knock identity + lineage):
   `group:default/payments,group:default/data`; sourced from the `owners` field on `Defaults`
   or `ImportProfile`; omitted when none are declared)
 - `{prefix}.transform.steps`, `{prefix}.transform.version` (only when a transform ran)
+
+Declared by the policy, copied as is next to the stamp (`template.metadata.annotations`, ADR 0066):
+
+- `io.regis.*`
+- `org.opencontainers.image.source`, the URL of the source code. knock does not know it for an image,
+  so it never writes one of its own. With a git source, knock stamps the URL it fetched.
+
+An allowlist in the policy model refuses any other key, and the stamp is written over the template.
 
 **Deliberately not stamped:** no registry / location fact (the same digest lives in many
 registries — a runtime fact resolved downstream). Immutable build facts on the artifact;

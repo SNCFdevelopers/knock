@@ -120,53 +120,62 @@
             - [4.5.1.9.1.1.1. command items](#spec_defaults_anyOf_i0_probe_anyOf_i0_command_items)
         - [4.5.1.9.2. Property `item 1`](#spec_defaults_anyOf_i0_probe_anyOf_i1)
     - [4.5.2. Property `item 1`](#spec_defaults_anyOf_i1)
-  - [4.6. Property `imports`](#spec_imports)
-    - [4.6.1. ImportProfile](#spec_imports_items)
-      - [4.6.1.1. Property `name`](#spec_imports_items_name)
-      - [4.6.1.2. Property `tags`](#spec_imports_items_tags)
-      - [4.6.1.3. Property `destinations`](#spec_imports_items_destinations)
-        - [4.6.1.3.1. Property `item 0`](#spec_imports_items_destinations_anyOf_i0)
-          - [4.6.1.3.1.1. Destination](#spec_imports_items_destinations_anyOf_i0_items)
-        - [4.6.1.3.2. Property `item 1`](#spec_imports_items_destinations_anyOf_i1)
-      - [4.6.1.4. Property `transform`](#spec_imports_items_transform)
-        - [4.6.1.4.1. Property `item 0`](#spec_imports_items_transform_anyOf_i0)
-          - [4.6.1.4.1.1. TransformStep](#spec_imports_items_transform_anyOf_i0_items)
-        - [4.6.1.4.2. Property `item 1`](#spec_imports_items_transform_anyOf_i1)
-      - [4.6.1.5. Property `remediate`](#spec_imports_items_remediate)
-        - [4.6.1.5.1. Property `item 0`](#spec_imports_items_remediate_anyOf_i0)
-          - [4.6.1.5.1.1. TransformStep](#spec_imports_items_remediate_anyOf_i0_items)
-        - [4.6.1.5.2. Property `item 1`](#spec_imports_items_remediate_anyOf_i1)
-      - [4.6.1.6. Property `archive`](#spec_imports_items_archive)
-        - [4.6.1.6.1. Property `Archive`](#spec_imports_items_archive_anyOf_i0)
-        - [4.6.1.6.2. Property `item 1`](#spec_imports_items_archive_anyOf_i1)
-      - [4.6.1.7. Property `platforms`](#spec_imports_items_platforms)
-        - [4.6.1.7.1. Property `item 0`](#spec_imports_items_platforms_anyOf_i0)
-          - [4.6.1.7.1.1. item 0 items](#spec_imports_items_platforms_anyOf_i0_items)
-        - [4.6.1.7.2. Property `item 1`](#spec_imports_items_platforms_anyOf_i1)
-      - [4.6.1.8. Property `variants`](#spec_imports_items_variants)
-        - [4.6.1.8.1. Property `item 0`](#spec_imports_items_variants_anyOf_i0)
-          - [4.6.1.8.1.1. Variant](#spec_imports_items_variants_anyOf_i0_items)
-            - [4.6.1.8.1.1.1. Property `name`](#spec_imports_items_variants_anyOf_i0_items_name)
-            - [4.6.1.8.1.1.2. Property `suffix`](#spec_imports_items_variants_anyOf_i0_items_suffix)
-            - [4.6.1.8.1.1.3. Property `transform`](#spec_imports_items_variants_anyOf_i0_items_transform)
-              - [4.6.1.8.1.1.3.1. Property `item 0`](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0)
-                - [4.6.1.8.1.1.3.1.1. TransformStep](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0_items)
-              - [4.6.1.8.1.1.3.2. Property `item 1`](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i1)
-            - [4.6.1.8.1.1.4. Property `remediate`](#spec_imports_items_variants_anyOf_i0_items_remediate)
-              - [4.6.1.8.1.1.4.1. Property `item 0`](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0)
-                - [4.6.1.8.1.1.4.1.1. TransformStep](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0_items)
-              - [4.6.1.8.1.1.4.2. Property `item 1`](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i1)
-        - [4.6.1.8.2. Property `item 1`](#spec_imports_items_variants_anyOf_i1)
-      - [4.6.1.9. Property `owners`](#spec_imports_items_owners)
-        - [4.6.1.9.1. Property `item 0`](#spec_imports_items_owners_anyOf_i0)
-          - [4.6.1.9.1.1. item 0 items](#spec_imports_items_owners_anyOf_i0_items)
-        - [4.6.1.9.2. Property `item 1`](#spec_imports_items_owners_anyOf_i1)
-      - [4.6.1.10. Property `vendor`](#spec_imports_items_vendor)
-        - [4.6.1.10.1. Property `item 0`](#spec_imports_items_vendor_anyOf_i0)
-        - [4.6.1.10.2. Property `item 1`](#spec_imports_items_vendor_anyOf_i1)
-      - [4.6.1.11. Property `probe`](#spec_imports_items_probe)
-        - [4.6.1.11.1. Property `Probe`](#spec_imports_items_probe_anyOf_i0)
-        - [4.6.1.11.2. Property `item 1`](#spec_imports_items_probe_anyOf_i1)
+  - [4.6. Property `template`](#spec_template)
+    - [4.6.1. Property `Template`](#spec_template_anyOf_i0)
+      - [4.6.1.1. Property `metadata`](#spec_template_anyOf_i0_metadata)
+        - [4.6.1.1.1. Property `annotations`](#spec_template_anyOf_i0_metadata_annotations)
+          - [4.6.1.1.1.1. Property `additionalProperties`](#spec_template_anyOf_i0_metadata_annotations_additionalProperties)
+    - [4.6.2. Property `item 1`](#spec_template_anyOf_i1)
+  - [4.7. Property `imports`](#spec_imports)
+    - [4.7.1. ImportProfile](#spec_imports_items)
+      - [4.7.1.1. Property `name`](#spec_imports_items_name)
+      - [4.7.1.2. Property `tags`](#spec_imports_items_tags)
+      - [4.7.1.3. Property `destinations`](#spec_imports_items_destinations)
+        - [4.7.1.3.1. Property `item 0`](#spec_imports_items_destinations_anyOf_i0)
+          - [4.7.1.3.1.1. Destination](#spec_imports_items_destinations_anyOf_i0_items)
+        - [4.7.1.3.2. Property `item 1`](#spec_imports_items_destinations_anyOf_i1)
+      - [4.7.1.4. Property `transform`](#spec_imports_items_transform)
+        - [4.7.1.4.1. Property `item 0`](#spec_imports_items_transform_anyOf_i0)
+          - [4.7.1.4.1.1. TransformStep](#spec_imports_items_transform_anyOf_i0_items)
+        - [4.7.1.4.2. Property `item 1`](#spec_imports_items_transform_anyOf_i1)
+      - [4.7.1.5. Property `remediate`](#spec_imports_items_remediate)
+        - [4.7.1.5.1. Property `item 0`](#spec_imports_items_remediate_anyOf_i0)
+          - [4.7.1.5.1.1. TransformStep](#spec_imports_items_remediate_anyOf_i0_items)
+        - [4.7.1.5.2. Property `item 1`](#spec_imports_items_remediate_anyOf_i1)
+      - [4.7.1.6. Property `archive`](#spec_imports_items_archive)
+        - [4.7.1.6.1. Property `Archive`](#spec_imports_items_archive_anyOf_i0)
+        - [4.7.1.6.2. Property `item 1`](#spec_imports_items_archive_anyOf_i1)
+      - [4.7.1.7. Property `platforms`](#spec_imports_items_platforms)
+        - [4.7.1.7.1. Property `item 0`](#spec_imports_items_platforms_anyOf_i0)
+          - [4.7.1.7.1.1. item 0 items](#spec_imports_items_platforms_anyOf_i0_items)
+        - [4.7.1.7.2. Property `item 1`](#spec_imports_items_platforms_anyOf_i1)
+      - [4.7.1.8. Property `variants`](#spec_imports_items_variants)
+        - [4.7.1.8.1. Property `item 0`](#spec_imports_items_variants_anyOf_i0)
+          - [4.7.1.8.1.1. Variant](#spec_imports_items_variants_anyOf_i0_items)
+            - [4.7.1.8.1.1.1. Property `name`](#spec_imports_items_variants_anyOf_i0_items_name)
+            - [4.7.1.8.1.1.2. Property `suffix`](#spec_imports_items_variants_anyOf_i0_items_suffix)
+            - [4.7.1.8.1.1.3. Property `transform`](#spec_imports_items_variants_anyOf_i0_items_transform)
+              - [4.7.1.8.1.1.3.1. Property `item 0`](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0)
+                - [4.7.1.8.1.1.3.1.1. TransformStep](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0_items)
+              - [4.7.1.8.1.1.3.2. Property `item 1`](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i1)
+            - [4.7.1.8.1.1.4. Property `remediate`](#spec_imports_items_variants_anyOf_i0_items_remediate)
+              - [4.7.1.8.1.1.4.1. Property `item 0`](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0)
+                - [4.7.1.8.1.1.4.1.1. TransformStep](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0_items)
+              - [4.7.1.8.1.1.4.2. Property `item 1`](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i1)
+        - [4.7.1.8.2. Property `item 1`](#spec_imports_items_variants_anyOf_i1)
+      - [4.7.1.9. Property `owners`](#spec_imports_items_owners)
+        - [4.7.1.9.1. Property `item 0`](#spec_imports_items_owners_anyOf_i0)
+          - [4.7.1.9.1.1. item 0 items](#spec_imports_items_owners_anyOf_i0_items)
+        - [4.7.1.9.2. Property `item 1`](#spec_imports_items_owners_anyOf_i1)
+      - [4.7.1.10. Property `vendor`](#spec_imports_items_vendor)
+        - [4.7.1.10.1. Property `item 0`](#spec_imports_items_vendor_anyOf_i0)
+        - [4.7.1.10.2. Property `item 1`](#spec_imports_items_vendor_anyOf_i1)
+      - [4.7.1.11. Property `probe`](#spec_imports_items_probe)
+        - [4.7.1.11.1. Property `Probe`](#spec_imports_items_probe_anyOf_i0)
+        - [4.7.1.11.2. Property `item 1`](#spec_imports_items_probe_anyOf_i1)
+      - [4.7.1.12. Property `template`](#spec_imports_items_template)
+        - [4.7.1.12.1. Property `Template`](#spec_imports_items_template_anyOf_i0)
+        - [4.7.1.12.2. Property `item 1`](#spec_imports_items_template_anyOf_i1)
 
 **Title:** MirrorPolicy
 
@@ -274,14 +283,15 @@ Specific value: `"MirrorPolicy"`
 
 **Description:** Policy specification.
 
-| Property                              | Pattern | Type             | Deprecated | Definition              | Title/Description                                                               |
-| ------------------------------------- | ------- | ---------------- | ---------- | ----------------------- | ------------------------------------------------------------------------------- |
-| + [artifactType](#spec_artifactType ) | No      | enum (of string) | No         | In #/$defs/ArtifactType | ArtifactType                                                                    |
-| + [source](#spec_source )             | No      | Combination      | No         | -                       | Source                                                                          |
-| - [deletionMode](#spec_deletionMode ) | No      | Combination      | No         | -                       | Policy-level deletion mode; \`null\` ⇒ defer to the destination/global cascade. |
-| - [admit](#spec_admit )               | No      | boolean          | No         | -                       | Admit                                                                           |
-| - [defaults](#spec_defaults )         | No      | Combination      | No         | -                       | Defaults inherited by every import.                                             |
-| + [imports](#spec_imports )           | No      | array            | No         | -                       | Imports                                                                         |
+| Property                              | Pattern | Type             | Deprecated | Definition              | Title/Description                                                                                                                                                                  |
+| ------------------------------------- | ------- | ---------------- | ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| + [artifactType](#spec_artifactType ) | No      | enum (of string) | No         | In #/$defs/ArtifactType | ArtifactType                                                                                                                                                                       |
+| + [source](#spec_source )             | No      | Combination      | No         | -                       | Source                                                                                                                                                                             |
+| - [deletionMode](#spec_deletionMode ) | No      | Combination      | No         | -                       | Policy-level deletion mode; \`null\` ⇒ defer to the destination/global cascade.                                                                                                    |
+| - [admit](#spec_admit )               | No      | boolean          | No         | -                       | Admit                                                                                                                                                                              |
+| - [defaults](#spec_defaults )         | No      | Combination      | No         | -                       | Defaults inherited by every import.                                                                                                                                                |
+| - [template](#spec_template )         | No      | Combination      | No         | -                       | Template for every import. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: it reaches an artifact at its next placement. |
+| + [imports](#spec_imports )           | No      | array            | No         | -                       | Imports                                                                                                                                                                            |
 
 ### <a name="spec_artifactType"></a>4.1. Property `artifactType`
 
@@ -1744,7 +1754,85 @@ Must be one of:
 | **Type**     | `null` |
 | **Required** | No     |
 
-### <a name="spec_imports"></a>4.6. Property `imports`
+### <a name="spec_template"></a>4.6. Property `template`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** Template for every import. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: it reaches an artifact at its next placement.
+
+| Any of(Option)                      |
+| ----------------------------------- |
+| [Template](#spec_template_anyOf_i0) |
+| [item 1](#spec_template_anyOf_i1)   |
+
+#### <a name="spec_template_anyOf_i0"></a>4.6.1. Property `Template`
+
+**Title:** Template
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `object`         |
+| **Required**              | No               |
+| **Additional properties** | Not allowed      |
+| **Defined in**            | #/$defs/Template |
+
+| Property                                        | Pattern | Type   | Deprecated | Definition                  | Title/Description |
+| ----------------------------------------------- | ------- | ------ | ---------- | --------------------------- | ----------------- |
+| + [metadata](#spec_template_anyOf_i0_metadata ) | No      | object | No         | In #/$defs/TemplateMetadata | TemplateMetadata  |
+
+##### <a name="spec_template_anyOf_i0_metadata"></a>4.6.1.1. Property `metadata`
+
+**Title:** TemplateMetadata
+
+|                           |                          |
+| ------------------------- | ------------------------ |
+| **Type**                  | `object`                 |
+| **Required**              | Yes                      |
+| **Additional properties** | Not allowed              |
+| **Defined in**            | #/$defs/TemplateMetadata |
+
+**Description:** Metadata of each placed artifact, not of the policy.
+
+| Property                                                       | Pattern | Type   | Deprecated | Definition | Title/Description |
+| -------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [annotations](#spec_template_anyOf_i0_metadata_annotations ) | No      | object | No         | -          | Annotations       |
+
+###### <a name="spec_template_anyOf_i0_metadata_annotations"></a>4.6.1.1.1. Property `annotations`
+
+**Title:** Annotations
+
+|                           |                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Type**                  | `object`                                                                                                                 |
+| **Required**              | Yes                                                                                                                      |
+| **Additional properties** | [Each additional property must conform to the schema](#spec_template_anyOf_i0_metadata_annotations_additionalProperties) |
+
+**Description:** Manifest annotations knock copies as is onto what it places, next to its own stamp. Accepted keys: `io.regis.*`, and `org.opencontainers.image.source` (the URL of the source code; refused with a git source, whose URL knock stamps itself).
+
+| Property                                                                 | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------ | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#spec_template_anyOf_i0_metadata_annotations_additionalProperties ) | No      | string | No         | -          | -                 |
+
+###### <a name="spec_template_anyOf_i0_metadata_annotations_additionalProperties"></a>4.6.1.1.1.1. Property `additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="spec_template_anyOf_i1"></a>4.6.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+### <a name="spec_imports"></a>4.7. Property `imports`
 
 **Title:** Imports
 
@@ -1767,7 +1855,7 @@ Must be one of:
 | ------------------------------------ | ----------- |
 | [ImportProfile](#spec_imports_items) | -           |
 
-#### <a name="spec_imports_items"></a>4.6.1. ImportProfile
+#### <a name="spec_imports_items"></a>4.7.1. ImportProfile
 
 **Title:** ImportProfile
 
@@ -1791,8 +1879,9 @@ Must be one of:
 | - [owners](#spec_imports_items_owners )             | No      | Combination | No         | -                                                              | Owners                                                                                                                                                                                                                                                                               |
 | - [vendor](#spec_imports_items_vendor )             | No      | Combination | No         | -                                                              | Vendor                                                                                                                                                                                                                                                                               |
 | - [probe](#spec_imports_items_probe )               | No      | Combination | No         | -                                                              | Probe (overrides defaults). Run guard for a rebuild: required when the effective transform lists a behavior-altering step (\`setUser\`, \`removePackages\`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild. |
+| - [template](#spec_imports_items_template )         | No      | Combination | No         | -                                                              | Template of this import; its annotations override the policy's, key by key. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: it reaches an artifact at its next placement.                                                  |
 
-##### <a name="spec_imports_items_name"></a>4.6.1.1. Property `name`
+##### <a name="spec_imports_items_name"></a>4.7.1.1. Property `name`
 
 **Title:** Name
 
@@ -1803,7 +1892,7 @@ Must be one of:
 
 **Description:** Import name; part of the three-level policy/import/variant identity in the stamp.
 
-##### <a name="spec_imports_items_tags"></a>4.6.1.2. Property `tags`
+##### <a name="spec_imports_items_tags"></a>4.7.1.2. Property `tags`
 
 **Title:** TagSelection
 
@@ -1816,7 +1905,7 @@ Must be one of:
 
 **Description:** Tag-selection rules for this import.
 
-##### <a name="spec_imports_items_destinations"></a>4.6.1.3. Property `destinations`
+##### <a name="spec_imports_items_destinations"></a>4.7.1.3. Property `destinations`
 
 **Title:** Destinations
 
@@ -1834,7 +1923,7 @@ Must be one of:
 | [item 0](#spec_imports_items_destinations_anyOf_i0) |
 | [item 1](#spec_imports_items_destinations_anyOf_i1) |
 
-###### <a name="spec_imports_items_destinations_anyOf_i0"></a>4.6.1.3.1. Property `item 0`
+###### <a name="spec_imports_items_destinations_anyOf_i0"></a>4.7.1.3.1. Property `item 0`
 
 |              |         |
 | ------------ | ------- |
@@ -1853,7 +1942,7 @@ Must be one of:
 | -------------------------------------------------------------- | ----------- |
 | [Destination](#spec_imports_items_destinations_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_destinations_anyOf_i0_items"></a>4.6.1.3.1.1. Destination
+###### <a name="spec_imports_items_destinations_anyOf_i0_items"></a>4.7.1.3.1.1. Destination
 
 **Title:** Destination
 
@@ -1864,14 +1953,14 @@ Must be one of:
 | **Additional properties** | Not allowed                                                        |
 | **Same definition as**    | [Destination](#spec_defaults_anyOf_i0_destinations_anyOf_i0_items) |
 
-###### <a name="spec_imports_items_destinations_anyOf_i1"></a>4.6.1.3.2. Property `item 1`
+###### <a name="spec_imports_items_destinations_anyOf_i1"></a>4.7.1.3.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_transform"></a>4.6.1.4. Property `transform`
+##### <a name="spec_imports_items_transform"></a>4.7.1.4. Property `transform`
 
 **Title:** Transform
 
@@ -1889,7 +1978,7 @@ Must be one of:
 | [item 0](#spec_imports_items_transform_anyOf_i0) |
 | [item 1](#spec_imports_items_transform_anyOf_i1) |
 
-###### <a name="spec_imports_items_transform_anyOf_i0"></a>4.6.1.4.1. Property `item 0`
+###### <a name="spec_imports_items_transform_anyOf_i0"></a>4.7.1.4.1. Property `item 0`
 
 |              |         |
 | ------------ | ------- |
@@ -1908,7 +1997,7 @@ Must be one of:
 | ------------------------------------------------------------- | ----------- |
 | [TransformStep](#spec_imports_items_transform_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_transform_anyOf_i0_items"></a>4.6.1.4.1.1. TransformStep
+###### <a name="spec_imports_items_transform_anyOf_i0_items"></a>4.7.1.4.1.1. TransformStep
 
 |                           |                                                                                                     |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -1917,14 +2006,14 @@ Must be one of:
 | **Additional properties** | Any type allowed                                                                                    |
 | **Same definition as**    | [spec_defaults_anyOf_i0_transform_anyOf_i0_items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items) |
 
-###### <a name="spec_imports_items_transform_anyOf_i1"></a>4.6.1.4.2. Property `item 1`
+###### <a name="spec_imports_items_transform_anyOf_i1"></a>4.7.1.4.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_remediate"></a>4.6.1.5. Property `remediate`
+##### <a name="spec_imports_items_remediate"></a>4.7.1.5. Property `remediate`
 
 **Title:** Remediate
 
@@ -1942,7 +2031,7 @@ Must be one of:
 | [item 0](#spec_imports_items_remediate_anyOf_i0) |
 | [item 1](#spec_imports_items_remediate_anyOf_i1) |
 
-###### <a name="spec_imports_items_remediate_anyOf_i0"></a>4.6.1.5.1. Property `item 0`
+###### <a name="spec_imports_items_remediate_anyOf_i0"></a>4.7.1.5.1. Property `item 0`
 
 |              |         |
 | ------------ | ------- |
@@ -1961,7 +2050,7 @@ Must be one of:
 | ------------------------------------------------------------- | ----------- |
 | [TransformStep](#spec_imports_items_remediate_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_remediate_anyOf_i0_items"></a>4.6.1.5.1.1. TransformStep
+###### <a name="spec_imports_items_remediate_anyOf_i0_items"></a>4.7.1.5.1.1. TransformStep
 
 |                           |                                                                                                     |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -1970,14 +2059,14 @@ Must be one of:
 | **Additional properties** | Any type allowed                                                                                    |
 | **Same definition as**    | [spec_defaults_anyOf_i0_transform_anyOf_i0_items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items) |
 
-###### <a name="spec_imports_items_remediate_anyOf_i1"></a>4.6.1.5.2. Property `item 1`
+###### <a name="spec_imports_items_remediate_anyOf_i1"></a>4.7.1.5.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_archive"></a>4.6.1.6. Property `archive`
+##### <a name="spec_imports_items_archive"></a>4.7.1.6. Property `archive`
 
 |                           |                  |
 | ------------------------- | ---------------- |
@@ -1993,7 +2082,7 @@ Must be one of:
 | [Archive](#spec_imports_items_archive_anyOf_i0) |
 | [item 1](#spec_imports_items_archive_anyOf_i1)  |
 
-###### <a name="spec_imports_items_archive_anyOf_i0"></a>4.6.1.6.1. Property `Archive`
+###### <a name="spec_imports_items_archive_anyOf_i0"></a>4.7.1.6.1. Property `Archive`
 
 **Title:** Archive
 
@@ -2004,14 +2093,14 @@ Must be one of:
 | **Additional properties** | Not allowed                                         |
 | **Same definition as**    | [Archive](#spec_defaults_anyOf_i0_archive_anyOf_i0) |
 
-###### <a name="spec_imports_items_archive_anyOf_i1"></a>4.6.1.6.2. Property `item 1`
+###### <a name="spec_imports_items_archive_anyOf_i1"></a>4.7.1.6.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_platforms"></a>4.6.1.7. Property `platforms`
+##### <a name="spec_imports_items_platforms"></a>4.7.1.7. Property `platforms`
 
 **Title:** Platforms
 
@@ -2029,7 +2118,7 @@ Must be one of:
 | [item 0](#spec_imports_items_platforms_anyOf_i0) |
 | [item 1](#spec_imports_items_platforms_anyOf_i1) |
 
-###### <a name="spec_imports_items_platforms_anyOf_i0"></a>4.6.1.7.1. Property `item 0`
+###### <a name="spec_imports_items_platforms_anyOf_i0"></a>4.7.1.7.1. Property `item 0`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -2048,7 +2137,7 @@ Must be one of:
 | ------------------------------------------------------------ | ----------- |
 | [item 0 items](#spec_imports_items_platforms_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_platforms_anyOf_i0_items"></a>4.6.1.7.1.1. item 0 items
+###### <a name="spec_imports_items_platforms_anyOf_i0_items"></a>4.7.1.7.1.1. item 0 items
 
 |              |          |
 | ------------ | -------- |
@@ -2059,14 +2148,14 @@ Must be one of:
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Must match regular expression** | ```^[a-z0-9_]+/[a-z0-9_]+(/[a-z0-9_]+)?$``` [Test](https://regex101.com/?regex=%5E%5Ba-z0-9_%5D%2B%2F%5Ba-z0-9_%5D%2B%28%2F%5Ba-z0-9_%5D%2B%29%3F%24) |
 
-###### <a name="spec_imports_items_platforms_anyOf_i1"></a>4.6.1.7.2. Property `item 1`
+###### <a name="spec_imports_items_platforms_anyOf_i1"></a>4.7.1.7.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_variants"></a>4.6.1.8. Property `variants`
+##### <a name="spec_imports_items_variants"></a>4.7.1.8. Property `variants`
 
 **Title:** Variants
 
@@ -2084,7 +2173,7 @@ Must be one of:
 | [item 0](#spec_imports_items_variants_anyOf_i0) |
 | [item 1](#spec_imports_items_variants_anyOf_i1) |
 
-###### <a name="spec_imports_items_variants_anyOf_i0"></a>4.6.1.8.1. Property `item 0`
+###### <a name="spec_imports_items_variants_anyOf_i0"></a>4.7.1.8.1. Property `item 0`
 
 |              |         |
 | ------------ | ------- |
@@ -2103,7 +2192,7 @@ Must be one of:
 | ------------------------------------------------------ | ----------- |
 | [Variant](#spec_imports_items_variants_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items"></a>4.6.1.8.1.1. Variant
+###### <a name="spec_imports_items_variants_anyOf_i0_items"></a>4.7.1.8.1.1. Variant
 
 **Title:** Variant
 
@@ -2121,7 +2210,7 @@ Must be one of:
 | - [transform](#spec_imports_items_variants_anyOf_i0_items_transform ) | No      | Combination | No         | -          | Transform         |
 | - [remediate](#spec_imports_items_variants_anyOf_i0_items_remediate ) | No      | Combination | No         | -          | Remediate         |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_name"></a>4.6.1.8.1.1.1. Property `name`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_name"></a>4.7.1.8.1.1.1. Property `name`
 
 **Title:** Name
 
@@ -2132,7 +2221,7 @@ Must be one of:
 
 **Description:** Variant name.
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_suffix"></a>4.6.1.8.1.1.2. Property `suffix`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_suffix"></a>4.7.1.8.1.1.2. Property `suffix`
 
 **Title:** Suffix
 
@@ -2144,7 +2233,7 @@ Must be one of:
 
 **Description:** Tag suffix appended for this variant, e.g. `-eu`.
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_transform"></a>4.6.1.8.1.1.3. Property `transform`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_transform"></a>4.7.1.8.1.1.3. Property `transform`
 
 **Title:** Transform
 
@@ -2162,7 +2251,7 @@ Must be one of:
 | [item 0](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0) |
 | [item 1](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i1) |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0"></a>4.6.1.8.1.1.3.1. Property `item 0`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0"></a>4.7.1.8.1.1.3.1. Property `item 0`
 
 |              |         |
 | ------------ | ------- |
@@ -2181,7 +2270,7 @@ Must be one of:
 | ------------------------------------------------------------------------------------- | ----------- |
 | [TransformStep](#spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0_items"></a>4.6.1.8.1.1.3.1.1. TransformStep
+###### <a name="spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i0_items"></a>4.7.1.8.1.1.3.1.1. TransformStep
 
 |                           |                                                                                                     |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -2190,14 +2279,14 @@ Must be one of:
 | **Additional properties** | Any type allowed                                                                                    |
 | **Same definition as**    | [spec_defaults_anyOf_i0_transform_anyOf_i0_items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items) |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i1"></a>4.6.1.8.1.1.3.2. Property `item 1`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_transform_anyOf_i1"></a>4.7.1.8.1.1.3.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate"></a>4.6.1.8.1.1.4. Property `remediate`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate"></a>4.7.1.8.1.1.4. Property `remediate`
 
 **Title:** Remediate
 
@@ -2215,7 +2304,7 @@ Must be one of:
 | [item 0](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0) |
 | [item 1](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i1) |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0"></a>4.6.1.8.1.1.4.1. Property `item 0`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0"></a>4.7.1.8.1.1.4.1. Property `item 0`
 
 |              |         |
 | ------------ | ------- |
@@ -2234,7 +2323,7 @@ Must be one of:
 | ------------------------------------------------------------------------------------- | ----------- |
 | [TransformStep](#spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0_items"></a>4.6.1.8.1.1.4.1.1. TransformStep
+###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i0_items"></a>4.7.1.8.1.1.4.1.1. TransformStep
 
 |                           |                                                                                                     |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -2243,21 +2332,21 @@ Must be one of:
 | **Additional properties** | Any type allowed                                                                                    |
 | **Same definition as**    | [spec_defaults_anyOf_i0_transform_anyOf_i0_items](#spec_defaults_anyOf_i0_transform_anyOf_i0_items) |
 
-###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i1"></a>4.6.1.8.1.1.4.2. Property `item 1`
+###### <a name="spec_imports_items_variants_anyOf_i0_items_remediate_anyOf_i1"></a>4.7.1.8.1.1.4.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-###### <a name="spec_imports_items_variants_anyOf_i1"></a>4.6.1.8.2. Property `item 1`
+###### <a name="spec_imports_items_variants_anyOf_i1"></a>4.7.1.8.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_owners"></a>4.6.1.9. Property `owners`
+##### <a name="spec_imports_items_owners"></a>4.7.1.9. Property `owners`
 
 **Title:** Owners
 
@@ -2275,7 +2364,7 @@ Must be one of:
 | [item 0](#spec_imports_items_owners_anyOf_i0) |
 | [item 1](#spec_imports_items_owners_anyOf_i1) |
 
-###### <a name="spec_imports_items_owners_anyOf_i0"></a>4.6.1.9.1. Property `item 0`
+###### <a name="spec_imports_items_owners_anyOf_i0"></a>4.7.1.9.1. Property `item 0`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -2294,21 +2383,21 @@ Must be one of:
 | --------------------------------------------------------- | ----------- |
 | [item 0 items](#spec_imports_items_owners_anyOf_i0_items) | -           |
 
-###### <a name="spec_imports_items_owners_anyOf_i0_items"></a>4.6.1.9.1.1. item 0 items
+###### <a name="spec_imports_items_owners_anyOf_i0_items"></a>4.7.1.9.1.1. item 0 items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="spec_imports_items_owners_anyOf_i1"></a>4.6.1.9.2. Property `item 1`
+###### <a name="spec_imports_items_owners_anyOf_i1"></a>4.7.1.9.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_vendor"></a>4.6.1.10. Property `vendor`
+##### <a name="spec_imports_items_vendor"></a>4.7.1.10. Property `vendor`
 
 **Title:** Vendor
 
@@ -2326,21 +2415,21 @@ Must be one of:
 | [item 0](#spec_imports_items_vendor_anyOf_i0) |
 | [item 1](#spec_imports_items_vendor_anyOf_i1) |
 
-###### <a name="spec_imports_items_vendor_anyOf_i0"></a>4.6.1.10.1. Property `item 0`
+###### <a name="spec_imports_items_vendor_anyOf_i0"></a>4.7.1.10.1. Property `item 0`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="spec_imports_items_vendor_anyOf_i1"></a>4.6.1.10.2. Property `item 1`
+###### <a name="spec_imports_items_vendor_anyOf_i1"></a>4.7.1.10.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-##### <a name="spec_imports_items_probe"></a>4.6.1.11. Property `probe`
+##### <a name="spec_imports_items_probe"></a>4.7.1.11. Property `probe`
 
 |                           |                  |
 | ------------------------- | ---------------- |
@@ -2356,7 +2445,7 @@ Must be one of:
 | [Probe](#spec_imports_items_probe_anyOf_i0)  |
 | [item 1](#spec_imports_items_probe_anyOf_i1) |
 
-###### <a name="spec_imports_items_probe_anyOf_i0"></a>4.6.1.11.1. Property `Probe`
+###### <a name="spec_imports_items_probe_anyOf_i0"></a>4.7.1.11.1. Property `Probe`
 
 **Title:** Probe
 
@@ -2369,7 +2458,41 @@ Must be one of:
 
 **Description:** A command that must exit 0 inside a rebuilt image before knock keeps it.
 
-###### <a name="spec_imports_items_probe_anyOf_i1"></a>4.6.1.11.2. Property `item 1`
+###### <a name="spec_imports_items_probe_anyOf_i1"></a>4.7.1.11.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+##### <a name="spec_imports_items_template"></a>4.7.1.12. Property `template`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** Template of this import; its annotations override the policy's, key by key. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: it reaches an artifact at its next placement.
+
+| Any of(Option)                                    |
+| ------------------------------------------------- |
+| [Template](#spec_imports_items_template_anyOf_i0) |
+| [item 1](#spec_imports_items_template_anyOf_i1)   |
+
+###### <a name="spec_imports_items_template_anyOf_i0"></a>4.7.1.12.1. Property `Template`
+
+**Title:** Template
+
+|                           |                                     |
+| ------------------------- | ----------------------------------- |
+| **Type**                  | `object`                            |
+| **Required**              | No                                  |
+| **Additional properties** | Not allowed                         |
+| **Same definition as**    | [Template](#spec_template_anyOf_i0) |
+
+###### <a name="spec_imports_items_template_anyOf_i1"></a>4.7.1.12.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

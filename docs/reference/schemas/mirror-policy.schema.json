@@ -401,6 +401,18 @@
           ],
           "default": null,
           "description": "Probe (overrides defaults). Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild."
+        },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Template"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Template of this import; its annotations override the policy's, key by key. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: it reaches an artifact at its next placement."
         }
       },
       "required": [
@@ -523,6 +535,18 @@
           "default": null,
           "description": "Defaults inherited by every import."
         },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Template"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Template for every import. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: it reaches an artifact at its next placement."
+        },
         "imports": {
           "description": "One or more import profiles (at least one).",
           "items": {
@@ -598,6 +622,41 @@
         }
       },
       "title": "TagSelection",
+      "type": "object"
+    },
+    "Template": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/TemplateMetadata",
+          "description": "Metadata of each placed artifact, not of the policy."
+        }
+      },
+      "required": [
+        "metadata"
+      ],
+      "title": "Template",
+      "type": "object"
+    },
+    "TemplateMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Manifest annotations knock copies as is onto what it places, next to its own stamp. Accepted keys: `io.regis.*`, and `org.opencontainers.image.source` (the URL of the source code; refused with a git source, whose URL knock stamps itself).",
+          "propertyNames": {
+            "pattern": "^(io\\.regis\\.[A-Za-z0-9._-]+|org\\.opencontainers\\.image\\.source)$"
+          },
+          "title": "Annotations",
+          "type": "object"
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "title": "TemplateMetadata",
       "type": "object"
     },
     "TransformStep": {

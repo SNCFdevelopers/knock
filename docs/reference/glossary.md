@@ -63,7 +63,7 @@ An artifact attached to an image digest via the OCI referrers API — SBOM docum
 
 ### provenance
 
-The standardized, portable stamp knock writes on every placed image: OCI-standard annotation keys (`org.opencontainers.image.source`, `.revision`, `.base.name`, `.base.digest`, `.created`) plus `io.knock.*` facts — artifact type, policy/import/variant identity, owners (Backstage entity-ref strings), and transform lineage. No location fact is ever stamped; the same digest can live in many registries. See [Architecture](../explanation/architecture.md).
+The standardized, portable stamp knock writes on every placed image: OCI-standard annotation keys (`org.opencontainers.image.revision`, `.base.name`, `.base.digest`, `.created`) plus `io.knock.*` facts — artifact type, policy/import/variant identity, owners (Backstage entity-ref strings), and transform lineage. No location fact is ever stamped; the same digest can live in many registries. See [Architecture](../explanation/architecture.md).
 
 ### rebuild path
 

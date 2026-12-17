@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -78,6 +78,7 @@ class IntakeRequest:
     vendor: str | None
     workdir: Path
     expected_revision: str | None = None
+    annotations: dict[str, str] = field(default_factory=dict)  # the policy's `template`
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ def intake_skill(
         policy=request.policy,
         import_name=request.import_name,
         variant=_IMPLICIT_VARIANT,
+        template=request.annotations,
     )
     entries = plan_archive(archiver.walk(fetched.root))
     with tempfile.TemporaryDirectory(prefix="knock-intake-") as staging:

@@ -12,6 +12,7 @@ def _ann(
     owners: list[str] | None = None,
     source_revision: str | None = None,
     vendor: str | None = None,
+    template: dict[str, str] | None = None,
 ) -> dict[str, str]:
     return build_stamp_annotations(
         prefix=prefix,
@@ -27,15 +28,29 @@ def _ann(
         policy="redis",
         import_name="v7",
         variant="standard",
+        template=template,
     )
 
 
 def test_oci_standard_annotations_always_present() -> None:
     a = _ann()
-    assert a["org.opencontainers.image.source"] == "docker.io/library/redis"
     assert a["org.opencontainers.image.base.name"] == "docker.io/library/redis:7.2.1"
     assert a["org.opencontainers.image.base.digest"] == "sha256:abc"
     assert a["org.opencontainers.image.created"] == "2026-06-11T12:00:00+00:00"
+
+
+def test_source_is_omitted_unless_the_template_declares_it() -> None:
+    # OCI: the URL of the source code. knock knows the upstream image, which is base.name.
+    key = "org.opencontainers.image.source"
+    assert key not in _ann()
+    assert _ann(template={key: "https://github.com/redis/redis"})[key] == (
+        "https://github.com/redis/redis"
+    )
+
+
+def test_template_is_copied_next_to_the_stamp_and_never_over_it() -> None:
+    template = {"io.regis.endoflife.product": "redis", "io.knock.policy": "forged"}
+    assert _ann(template=template) == {**_ann(), "io.regis.endoflife.product": "redis"}
 
 
 def test_title_is_source_repository_basename() -> None:

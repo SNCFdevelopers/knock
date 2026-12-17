@@ -63,7 +63,6 @@ lineage, ownership:
 ```console
 $ regctl manifest get registry.example.com/redis:7.2 --format '{{ jsonPretty .Annotations }}'
 {
-  "org.opencontainers.image.source":      "docker.io/library/redis",
   "org.opencontainers.image.revision":    "9d8e4ef...",
   "org.opencontainers.image.base.name":   "docker.io/library/redis:7.2",
   "org.opencontainers.image.base.digest": "sha256:1f3c...",

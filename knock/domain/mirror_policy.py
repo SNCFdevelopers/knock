@@ -338,6 +338,50 @@ class Defaults(_CamelModel):
     )
 
 
+OCI_SOURCE = "org.opencontainers.image.source"
+
+# An allowlist, so a policy can neither contradict what knock attests (`{prefix}.*`,
+# `org.opencontainers.image.base.*`, …) nor claim a key knock starts stamping later.
+# `KNOCK_LABEL_PREFIX` is refused under this namespace (config.py), which keeps the two apart.
+TEMPLATE_ANNOTATION_NAMESPACE = "io.regis"
+_TEMPLATE_KEY_PATTERN = r"^(io\.regis\.[A-Za-z0-9._-]+|org\.opencontainers\.image\.source)$"
+
+
+def _validate_template_annotations(value: dict[str, str]) -> dict[str, str]:
+    for key, text in value.items():
+        # `$` also matches before a trailing newline, hence the second test
+        if not re.match(_TEMPLATE_KEY_PATTERN, key) or "\n" in key:
+            raise ValueError(
+                f"annotation {key!r} cannot be set by a policy: a template accepts "
+                f"`{TEMPLATE_ANNOTATION_NAMESPACE}.*` and `{OCI_SOURCE}`, so that it never "
+                "overwrites what knock attests"
+            )
+        if "\n" in text:
+            raise ValueError(f"annotation {key!r}: the value must not contain a newline")
+    return value
+
+
+class TemplateMetadata(_CamelModel):
+    annotations: Annotated[dict[str, str], AfterValidator(_validate_template_annotations)] = Field(
+        description="Manifest annotations knock copies as is onto what it places, next to its "
+        "own stamp. Accepted keys: `io.regis.*`, and `org.opencontainers.image.source` (the URL "
+        "of the source code; refused with a git source, whose URL knock stamps itself).",
+        json_schema_extra={"propertyNames": {"pattern": _TEMPLATE_KEY_PATTERN}},
+    )
+
+
+class Template(_CamelModel):
+    metadata: TemplateMetadata = Field(
+        description="Metadata of each placed artifact, not of the policy."
+    )
+
+
+_TEMPLATE_DOC = (
+    "As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places "
+    "nothing again: it reaches an artifact at its next placement."
+)
+
+
 class ImportProfile(_CamelModel):
     name: str = Field(
         description="Import name; part of the three-level policy/import/variant identity "
@@ -371,6 +415,11 @@ class ImportProfile(_CamelModel):
     )
     probe: Probe | None = Field(
         default=None, description="Probe (overrides defaults). " + _PROBE_DOC
+    )
+    template: Template | None = Field(
+        default=None,
+        description="Template of this import; its annotations override the policy's, key by key. "
+        + _TEMPLATE_DOC,
     )
 
 
@@ -406,6 +455,9 @@ class Spec(_CamelModel):
     defaults: Defaults | None = Field(
         default=None, description="Defaults inherited by every import."
     )
+    template: Template | None = Field(
+        default=None, description="Template for every import. " + _TEMPLATE_DOC
+    )
     imports: list[ImportProfile] = Field(
         min_length=1, description="One or more import profiles (at least one)."
     )
@@ -427,6 +479,19 @@ class Spec(_CamelModel):
             raise PolicyValidationError(
                 f"artifactType '{kind}' requires a git source, found a {found}"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _git_source_is_not_redeclared(self) -> Self:
+        """knock fetched the repository itself, so its URL is a fact, not a declaration."""
+        if not isinstance(self.source, GitSource):
+            return self
+        for template in (self.template, *(imp.template for imp in self.imports)):
+            if template is not None and OCI_SOURCE in template.metadata.annotations:
+                raise PolicyValidationError(
+                    f"a template must not set '{OCI_SOURCE}' with a git source: "
+                    "knock stamps the URL it fetched"
+                )
         return self
 
     @model_validator(mode="after")

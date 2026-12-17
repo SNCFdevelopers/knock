@@ -28,6 +28,7 @@ def stamp(
     created: datetime = CREATED,
     owners: list[str] | None = _DEFAULT_OWNERS,
     vendor: str | None = None,
+    template: dict[str, str] | None = None,
     artifact_type: str = "skill",
     policy: str = "example-skill",
     import_name: str = "release",
@@ -41,6 +42,7 @@ def stamp(
         created=created,
         owners=owners,
         vendor=vendor,
+        template=template,
         artifact_type=artifact_type,
         policy=policy,
         import_name=import_name,
@@ -79,6 +81,11 @@ def test_owners_omitted_when_none() -> None:
 
 def test_the_result_reads_back_as_stamped() -> None:
     assert is_stamped(stamp(), prefix="io.knock") is True
+
+
+def test_template_is_copied_next_to_the_stamp_and_never_over_it() -> None:
+    template = {"io.regis.x": "y", "org.opencontainers.image.source": "https://else.where"}
+    assert stamp(template=template) == {**stamp(), "io.regis.x": "y"}
 
 
 def test_vendor_is_omitted_when_absent() -> None:
