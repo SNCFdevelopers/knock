@@ -23,6 +23,7 @@ class FakeRegistryPort:
         fail_get: set[str] | None = None,
         digests: dict[str, str] | None = None,
         lose_referrers: bool = False,
+        fail_annotate: set[str] | None = None,
     ) -> None:
         self._tags = tags or {}
         self._infos = infos or {}
@@ -35,6 +36,7 @@ class FakeRegistryPort:
         self._repositories = repositories or {}
         self._annotations = annotations or {}
         self._fail_get = fail_get or set()
+        self._fail_annotate = fail_annotate or set()
         self._digests = digests or {}
         self.listed_tags: list[str] = []
         self.listed_referrers: list[tuple[str, str | None]] = []
@@ -103,6 +105,9 @@ class FakeRegistryPort:
     def annotate(
         self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
     ) -> str:
+        # Keyed on the stamped ref; a failed stamp is not journalled, like a failed copy.
+        if image_ref in self._fail_annotate:
+            raise RegctlError(f"fake annotate failure for {image_ref}")
         self.annotated.append((image_ref, annotations))
         # deterministic synthetic post-annotate digest (distinct per ref); keyed on the
         # published ref because that is what the adapter reads the digest back from.

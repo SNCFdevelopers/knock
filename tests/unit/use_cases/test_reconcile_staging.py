@@ -171,7 +171,7 @@ def test_a_copy_without_order_is_placed_directly() -> None:
     report = _run(policy, registry, gate=_approved(policy, registry, order=False), staging=staging)
     assert report.totals.imported == 2 and report.totals.staged == 0
     assert staging.entries == []
-    assert (f"{SRC}@sha256:s37", f"{DEST}:1.37.0") in registry.copied
+    assert (f"{SRC}@sha256:s37", f"{DEST}@sha256:s37") in registry.copied
 
 
 def test_a_staged_image_is_attested_and_not_signed() -> None:

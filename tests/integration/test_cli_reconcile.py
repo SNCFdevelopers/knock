@@ -273,7 +273,10 @@ def test_apply_plan_places_only_the_filtered_plan(
 
     assert result.exit_code == 0, result.stdout
     copies = _copies(log)
-    assert len(copies) == 1 and copies[0].endswith("harbor.corp/lib/redis:7.2.0")
+    assert len(copies) == 1 and copies[0].endswith("harbor.corp/lib/redis@sha256:abc123")
+    # The copy lands by digest; only the stamp publishes a tag, and only the approved one.
+    published = [ln for ln in log.read_text().splitlines() if ln.startswith("image mod")]
+    assert len(published) == 1 and "--create harbor.corp/lib/redis:7.2.0" in published[0]
     report = json.loads(result.stdout)
     assert report["totals"]["imported"] == 1
     assert report["totals"]["withheld"] == 1
