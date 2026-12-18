@@ -747,7 +747,8 @@ def _apply_plan(
         repo, cfg = (stage_repo, staging.config) if held and staging else (dest_repo, plan.config)
         kind: OperationKind = "staged" if held else w.kind
         # Whether the destination tag moved: a failure after that point leaves an image
-        # placed, which an admitted import withdraws.
+        # placed, which an admitted import withdraws. The rebuild moves it when BuildKit
+        # pushes; the copy, only when the stamp publishes to it.
         placed = False
         try:
             out_digest: str | None = None
@@ -798,14 +799,12 @@ def _apply_plan(
                 else:
                     # Digest-pinned like the rebuild path above: copying by tag would let an
                     # upstream retag between plan and apply place bytes the stamp below does
-                    # not describe. The destination ref keeps the tag, so the copy applies it.
-                    registry.copy(f"{src_repo}@{source[w.src_tag].digest}", dest_ref)
-                    placed = True
-                    # A plain copy transfers the manifest byte-for-byte, so the placed digest
-                    # IS the source digest. Stamp that pinned ref and publish the result to
-                    # the tag, rather than re-resolving a tag a concurrent writer could move
-                    # between the copy and the stamp.
-                    stamp_ref = f"{plan.dest_repo}@{source[w.src_tag].digest}"
+                    # not describe. A plain copy transfers the manifest byte-for-byte, so the
+                    # placed digest IS the source digest. The copy lands by that digest,
+                    # without a tag: only the stamp below publishes to the tag, so a failed
+                    # stamp leaves the tag where it was, never on the raw upstream copy.
+                    stamp_ref = f"{repo}@{source[w.src_tag].digest}"
+                    registry.copy(f"{src_repo}@{source[w.src_tag].digest}", stamp_ref)
                     publish_as = dest_ref
                 out_digest = registry.annotate(
                     stamp_ref,
@@ -832,6 +831,8 @@ def _apply_plan(
                     ),
                     publish_as=publish_as,
                 )
+                # The copy lands by digest: only the stamp's publish moves the tag (#378).
+                placed = True
                 # SBOM (both paths): scan the placed digest, attach one referrer per
                 # configured format. Inside the try => a generation/attach failure fails
                 # the op (no silently-uncovered image), like signing. Empty formats =>

@@ -182,8 +182,8 @@ def test_reconcile_copies_new_tags_and_stamps() -> None:
     report = _run([POLICY], registry=fake)
     assert isinstance(report, RunReport)
     assert fake.logins == [("harbor.corp", "robot")]
-    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis:7.2.0") in fake.copied
-    assert ("docker.io/library/redis@sha256:b", "harbor.corp/lib/redis:7.3.0") in fake.copied
+    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis@sha256:a") in fake.copied
+    assert ("docker.io/library/redis@sha256:b", "harbor.corp/lib/redis@sha256:b") in fake.copied
     stamped = {ref: ann for ref, ann in fake.annotated}
     pinned = "harbor.corp/lib/redis@sha256:a"
     assert stamped[pinned]["org.opencontainers.image.base.digest"] == "sha256:a"
@@ -235,7 +235,7 @@ spec:
         reporter=FakeReporter(),
     )
     # The namespace appears exactly once in the destination — never doubled, never dropped.
-    assert fake.copied == [("docker.io/library/redis@sha256:a", "ghcr.io/acme/demo/redis:7.2.0")]
+    assert fake.copied == [("docker.io/library/redis@sha256:a", "ghcr.io/acme/demo/redis@sha256:a")]
     # …and the session behind it was established against the bare host.
     assert fake.configured == [("ghcr.io", True, None)]
     assert fake.logins == [("ghcr.io", "u")]
@@ -287,7 +287,7 @@ def test_a_git_sourced_policy_reconciles_alongside_a_registry_one(tmp_path: Path
     )
 
     # The registry-sourced policy reconciled fully, unaffected by its git-sourced sibling.
-    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis:7.2.0") in fake.copied
+    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis@sha256:a") in fake.copied
     assert next(p for p in report.policies if p.name == "redis").status == "ok"
 
     skill = next(p for p in report.policies if p.name == "example-skill")
@@ -364,6 +364,22 @@ def test_an_alias_collision_across_source_classes_is_caught_before_any_mutation(
     assert fake.annotated == []
 
 
+def test_a_failed_stamp_leaves_the_destination_tag_untouched() -> None:
+    # #378: the copy used to write the tag, then the stamp ran in a second call. A failed
+    # stamp left the tag on the raw upstream copy: no knock stamp, upstream annotations
+    # passing for the operator's. The copy now lands by digest; only the stamp publishes.
+    fake = FakeRegistryPort(
+        tags={"docker.io/library/redis": ["7.2.0"], "harbor.corp/lib/redis": []},
+        infos={"docker.io/library/redis:7.2.0": _info("sha256:a")},
+        fail_annotate={"harbor.corp/lib/redis@sha256:a"},
+    )
+    report = _run([POLICY], registry=fake)
+    assert report.policies[0].totals.failed == 1
+    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis@sha256:a") in fake.copied
+    assert all(dst != "harbor.corp/lib/redis:7.2.0" for _src, dst in fake.copied)
+    assert fake.annotated == []
+
+
 def test_copy_path_pins_the_source_digest_it_stamps() -> None:
     # TOCTOU: copying by tag lets upstream retag between the plan and the apply, so knock
     # places bytes A while stamping base.digest = B — the stamp then describes a different
@@ -374,7 +390,7 @@ def test_copy_path_pins_the_source_digest_it_stamps() -> None:
         infos={"docker.io/library/redis:7.2.0": _info("sha256:a")},
     )
     _run([POLICY], registry=fake)
-    src_ref = next(s for s, d in fake.copied if d == "harbor.corp/lib/redis:7.2.0")
+    src_ref = next(s for s, d in fake.copied if d.startswith("harbor.corp/lib/redis@"))
     ((_ref, stamp),) = fake.annotated
     stamped_digest = stamp["org.opencontainers.image.base.digest"]
     assert src_ref == f"docker.io/library/redis@{stamped_digest}"
@@ -462,7 +478,7 @@ def test_reconcile_updates_changed_stable_tag() -> None:
     )
     report = _run([POLICY], registry=fake)
     assert report.totals.updated == 1
-    assert ("docker.io/library/redis@sha256:NEW", "harbor.corp/lib/redis:7.2.0") in fake.copied
+    assert ("docker.io/library/redis@sha256:NEW", "harbor.corp/lib/redis@sha256:NEW") in fake.copied
     stamped = {ref: ann for ref, ann in fake.annotated}
     assert (
         stamped["harbor.corp/lib/redis@sha256:NEW"]["org.opencontainers.image.base.digest"]
@@ -1151,7 +1167,7 @@ def test_reconcile_collects_partial_tag_failure() -> None:
             "docker.io/library/redis:7.2.0": _info("sha256:a"),
             "docker.io/library/redis:7.3.0": _info("sha256:b"),
         },
-        fail_copy={"harbor.corp/lib/redis:7.3.0"},
+        fail_copy={"harbor.corp/lib/redis@sha256:b"},
     )
     report = _run([POLICY], registry=fake)
     assert report.status == "partial"
@@ -1159,7 +1175,7 @@ def test_reconcile_collects_partial_tag_failure() -> None:
     assert policy.status == "partial"
     assert policy.totals.imported == 1
     assert policy.totals.failed == 1
-    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis:7.2.0") in fake.copied
+    assert ("docker.io/library/redis@sha256:a", "harbor.corp/lib/redis@sha256:a") in fake.copied
     ops = [op for t in policy.targets for v in t.variants for op in v.operations]
     failed = [op for op in ops if op.error is not None]
     assert [op.out_tag for op in failed] == ["7.3.0"]
@@ -1422,7 +1438,9 @@ spec:
     )
     report = _run([policy], registry=fake)
     assert report.status == "ok"
-    assert fake.copied == [("docker.io/library/busybox@sha256:a", "harbor.corp/lib/busybox:1.38.0")]
+    assert fake.copied == [
+        ("docker.io/library/busybox@sha256:a", "harbor.corp/lib/busybox@sha256:a")
+    ]
     assert report.totals.imported == 1
 
 
@@ -1451,7 +1469,7 @@ def test_a_moved_pinned_tag_is_reported_not_placed() -> None:
         },
     )
     report = _run([PINNED_POLICY], registry=fake)
-    assert [dst for _, dst in fake.copied] == ["harbor.corp/lib/redis:7.3.0"]
+    assert [dst for _, dst in fake.copied] == ["harbor.corp/lib/redis@sha256:c"]
     assert report.status == "ok"
     assert (report.totals.imported, report.totals.pin_mismatch) == (1, 1)
     [op] = [o for o in report.policies[0].targets[0].variants[0].operations if o.src_tag == "7.2.5"]
@@ -1652,7 +1670,9 @@ def test_a_passing_probe_stages_the_altering_rebuild_and_places_the_copy() -> No
     [entry] = staging.entries
     assert (entry.import_name, entry.tag, entry.epoch) == ("nonroot", "7.2.5", None)
     assert entry.staged == RUNTIME_STAGED
-    assert registry.copied == [(f"{RUNTIME_SRC}@sha256:src-7.2.4", f"{RUNTIME_PLAIN}:7.2.4")]
+    assert registry.copied == [
+        (f"{RUNTIME_SRC}@sha256:src-7.2.4", f"{RUNTIME_PLAIN}@sha256:src-7.2.4")
+    ]
 
 
 def test_a_failing_probe_fails_the_operation_stamps_nothing_and_fails_the_run() -> None:

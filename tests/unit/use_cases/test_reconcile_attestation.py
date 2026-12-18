@@ -395,11 +395,24 @@ def test_admitted_update_whose_signature_fails_puts_the_tag_back() -> None:
 
 
 def test_admitted_import_failing_before_placement_has_nothing_to_withdraw() -> None:
-    registry = _busybox_registry(fail_copy={"reg.local/demo/busybox:1.36.0"})
+    # The copy lands by digest (#378): failing it never touched the tag.
+    registry = _busybox_registry(fail_copy={"reg.local/demo/busybox@sha256:s"})
     report = _run(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
     op = _only_op(report)
     assert op.error is not None and op.reason is None
     assert registry.deleted == []
+
+
+def test_admitted_import_whose_stamp_fails_has_nothing_to_withdraw() -> None:
+    # Only the stamp publishes the tag: a failed stamp leaves no tag to take back, and no
+    # "could not withdraw" noise from deleting a tag that was never written.
+    registry = _busybox_registry(fail_annotate={"reg.local/demo/busybox@sha256:s"})
+    report = _run(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
+    op = _only_op(report)
+    assert op.error is not None and op.reason is None
+    assert "could not withdraw" not in op.error.message
+    assert registry.deleted == []
+    assert all(dst != "reg.local/demo/busybox:1.36.0" for _src, dst in registry.copied)
 
 
 def test_withdrawal_that_fails_is_reported_with_the_cause() -> None:
