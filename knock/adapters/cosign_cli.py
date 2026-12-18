@@ -202,6 +202,12 @@ class CosignAdapter:
             return []  # cosign ran, nothing verifiable -> fail-closed at the gate
         return _parse_verified_predicates(r.stdout)
 
+    def predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
+        r = self._verify_attestation(subject_ref, predicate_type)
+        if r.returncode != 0:
+            return []
+        return _parse_predicates(r.stdout)
+
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         # cosign prints one DSSE envelope per verified attestation. `verify` cannot answer
         # this for a transform predicate: it decodes scan predicates and drops the rest.
@@ -247,6 +253,20 @@ def _is_envelope(line: str) -> bool:
         return "payload" in json.loads(line)
     except (TypeError, ValueError):
         return False
+
+
+def _parse_predicates(stdout: str) -> list[dict[str, Any]]:
+    """Decode cosign verify-attestation DSSE lines to raw predicates; drop anything malformed."""
+    out: list[dict[str, Any]] = []
+    for line in stdout.splitlines():
+        try:
+            statement = json.loads(base64.b64decode(json.loads(line)["payload"]))
+        except (KeyError, TypeError, ValueError, binascii.Error):
+            continue
+        pred = statement.get("predicate") if isinstance(statement, dict) else None
+        if isinstance(pred, dict):
+            out.append(pred)
+    return out
 
 
 def _parse_verified_predicates(stdout: str) -> list[VerifiedPredicate]:

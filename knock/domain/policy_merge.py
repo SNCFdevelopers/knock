@@ -2,17 +2,20 @@
 
 Maps (`tags`, `archive`) shallow-merge key-by-key, one level; lists (`transform`,
 `remediate`, `destinations`, `platforms`) replace wholesale. `template` annotations live on the
-spec rather than in `defaults`, and merge key by key too. Merge is decided on *field presence
+spec rather than in `defaults`, and merge key by key too; `declarations` likewise, field by field
+within each analyzer. Merge is decided on *field presence
 in the raw input*, so a field the import omitted is taken from defaults — Pydantic
 default values do not count as "present".
 """
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 
 from knock.domain.mirror_policy import (
     Archive,
+    Declarations,
     Destination,
     Probe,
     Spec,
@@ -37,6 +40,8 @@ class ResolvedImport:
     vendor: str | None
     annotations: dict[str, str]  # from `template`, merged
     probe: Probe | None = None
+    # from `declarations`, merged: analyzer -> field -> value
+    declarations: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
 
 
 def _merge_tags(default: TagSelection, override: TagSelection) -> TagSelection:
@@ -58,6 +63,19 @@ def _merge_archive(default: Archive, override: Archive) -> Archive:
 
 def _annotations(template: Template | None) -> dict[str, str]:
     return template.metadata.annotations if template is not None else {}
+
+
+def merge_declarations(
+    policy: Declarations | None, imp: Declarations | None
+) -> dict[str, dict[str, str]]:
+    """The import's declarations over the policy's, field by field within each analyzer."""
+    merged: dict[str, dict[str, str]] = {}
+    for declared in (policy, imp):
+        if declared is None:
+            continue
+        for analyzer, fields in declared.analyzers.items():
+            merged[analyzer] = merged.get(analyzer, {}) | fields
+    return merged
 
 
 def resolve_imports(spec: Spec) -> list[ResolvedImport]:
@@ -101,6 +119,7 @@ def resolve_imports(spec: Spec) -> list[ResolvedImport]:
                 vendor=vendor,
                 probe=probe,
                 annotations=_annotations(spec.template) | _annotations(imp.template),
+                declarations=merge_declarations(spec.declarations, imp.declarations),
             )
         )
     return resolved

@@ -340,13 +340,12 @@ class Defaults(_CamelModel):
 
 OCI_SOURCE = "org.opencontainers.image.source"
 
-# An allowlist, so a policy can neither contradict what knock attests (`{prefix}.*`,
-# `org.opencontainers.image.base.*`, …) nor claim a key knock starts stamping later.
-# `KNOCK_LABEL_PREFIX` is refused under this namespace (config.py), which keeps the two apart.
-TEMPLATE_ANNOTATION_NAMESPACE = "io.regis"
-_TEMPLATE_KEY_PATTERN = (
-    r"^(io\.regis(\.[a-z0-9]+([_-][a-z0-9]+)*)+|org\.opencontainers\.image\.source)$"
-)
+# regis's namespace. A policy declares what regis reads in `declarations`, signed in an
+# attestation; never as an annotation or a label, which regis reads as the producer's word.
+# `KNOCK_LABEL_PREFIX` is refused under it (config.py), so knock never stamps there either.
+REGIS_NAMESPACE = "io.regis"
+# A template holds the one annotation knock copies as declared: the URL of the source code.
+_TEMPLATE_KEY_PATTERN = r"^org\.opencontainers\.image\.source$"
 _CONTROL_CHARACTER = r"[\u0000-\u001f\u007f-\u009f]"
 _SOURCE_URL_PATTERN = r"^https://\S+$"
 # An empty value is refused, not read as "remove the key": `regctl image mod` would delete it.
@@ -364,10 +363,14 @@ def _validate_template_annotations(value: dict[str, str]) -> dict[str, str]:
     for key, text in value.items():
         # `fullmatch`: with `match`, `$` would also accept a trailing newline
         if not re.fullmatch(_TEMPLATE_KEY_PATTERN, key):
+            hint = (
+                ": declare what regis reads under `declarations.analyzers`"
+                if f"{key}.".startswith(f"{REGIS_NAMESPACE}.")
+                else ""
+            )
             raise ValueError(
                 f"annotation {key!r} cannot be set by a policy: a template accepts "
-                f"`{TEMPLATE_ANNOTATION_NAMESPACE}.*` and `{OCI_SOURCE}`, so that it never "
-                "overwrites what knock attests"
+                f"`{OCI_SOURCE}` only, so that it never overwrites what knock attests{hint}"
             )
         if re.search(_CONTROL_CHARACTER, text):
             raise ValueError(f"annotation {key!r}: the value must not contain a control character")
@@ -381,10 +384,9 @@ class TemplateMetadata(_CamelModel):
         dict[str, _TemplateValue], AfterValidator(_validate_template_annotations)
     ] = Field(
         description="Manifest annotations knock copies as is onto what it places, next to its "
-        "own stamp. Accepted keys: `io.regis.*` in lower case, and "
-        "`org.opencontainers.image.source` (the `https://` URL of the source code; refused with "
-        "a git source, whose URL knock stamps itself). A value is 1 to 1024 characters, without "
-        "control characters.",
+        "own stamp. The one accepted key is `org.opencontainers.image.source`: the `https://` URL "
+        "of the source code, refused with a git source, whose URL knock stamps itself. A value is "
+        "1 to 1024 characters, without control characters.",
         json_schema_extra={
             "propertyNames": {"pattern": _TEMPLATE_KEY_PATTERN},
             # apart from `additionalProperties`, which skips the keys that `properties` names
@@ -397,6 +399,42 @@ class Template(_CamelModel):
     metadata: TemplateMetadata = Field(
         description="Metadata of each placed artifact, not of the policy."
     )
+
+
+_DECLARED_NAME_PATTERN = r"^[a-z0-9]+([_-][a-z0-9]+)*$"
+_DeclaredName = Annotated[str, Field(pattern=_DECLARED_NAME_PATTERN)]
+
+
+def _validate_declared_values(value: dict[str, str]) -> dict[str, str]:
+    for key, text in value.items():
+        if re.search(_CONTROL_CHARACTER, text):
+            raise ValueError(f"declaration {key!r}: the value must not contain a control character")
+    return value
+
+
+_DeclaredFields = Annotated[
+    dict[_DeclaredName, _TemplateValue],
+    AfterValidator(_validate_declared_values),
+    Field(json_schema_extra={"propertyNames": {"pattern": _DECLARED_NAME_PATTERN}}),
+]
+
+
+class Declarations(_CamelModel):
+    analyzers: dict[_DeclaredName, _DeclaredFields] = Field(
+        default_factory=dict,
+        description="Inputs of regis analyzers, by analyzer then field, as regis `--meta "
+        "analyzers.<analyzer>.<field>` takes them (`endoflife: {product: nodejs}`). Names are "
+        "lower case; a value is 1 to 1024 characters, without control characters. knock does not "
+        "check them against regis's schemas: regis does, when it reads the attestation.",
+        json_schema_extra={"propertyNames": {"pattern": _DECLARED_NAME_PATTERN}},
+    )
+
+
+_DECLARATIONS_DOC = (
+    "knock signs them in a `https://regis.dev/predicate/declarations/v1` attestation on every "
+    "image it places, and attests again an image already placed when they change. Requires a "
+    "configured signer, and a registry source."
+)
 
 
 _TEMPLATE_DOC = (
@@ -444,6 +482,12 @@ class ImportProfile(_CamelModel):
         description="Template of this import; its annotations override the policy's, key by key. "
         "An import can change a key of the policy, not remove it. " + _TEMPLATE_DOC,
     )
+    declarations: Declarations | None = Field(
+        default=None,
+        description="Declarations of this import; a field overrides the policy's, analyzer by "
+        "analyzer and field by field. An import can change a field of the policy, not remove it. "
+        + _DECLARATIONS_DOC,
+    )
 
 
 # Artifact types that only ever come from a container registry (rebuildable, transformable).
@@ -481,6 +525,11 @@ class Spec(_CamelModel):
     template: Template | None = Field(
         default=None, description="Template for every import. " + _TEMPLATE_DOC
     )
+    declarations: Declarations | None = Field(
+        default=None,
+        description="What the operator declares about every image the policy places, for regis "
+        "to read. " + _DECLARATIONS_DOC,
+    )
     imports: list[ImportProfile] = Field(
         min_length=1, description="One or more import profiles (at least one)."
     )
@@ -515,6 +564,11 @@ class Spec(_CamelModel):
                     f"a template must not set '{OCI_SOURCE}' with a git source: "
                     "knock stamps the URL it fetched"
                 )
+        if self.declarations is not None or any(i.declarations is not None for i in self.imports):
+            raise PolicyValidationError(
+                "`declarations` needs a registry source: knock attests them on the images it "
+                "places, which regis analyzes"
+            )
         return self
 
     @model_validator(mode="after")

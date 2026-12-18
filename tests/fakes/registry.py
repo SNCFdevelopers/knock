@@ -50,7 +50,6 @@ class FakeRegistryPort:
         self.copied_with_referrers: list[tuple[str, str]] = []
         self._lose_referrers = lose_referrers
         self.annotated: list[tuple[str, dict[str, str]]] = []
-        self.dropped_prefixes: list[str | None] = []  # one per `annotated` entry
         self.deleted: list[str] = []
         self.logins: list[tuple[str, str]] = []
         self.configured: list[tuple[str, bool, str | None]] = []
@@ -102,14 +101,8 @@ class FakeRegistryPort:
                 self._referrers[dst_ref] = list(self._referrers.get(src_ref, []))
 
     def annotate(
-        self,
-        image_ref: str,
-        annotations: dict[str, str],
-        *,
-        publish_as: str | None = None,
-        drop_prefix: str | None = None,
+        self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
     ) -> str:
-        self.dropped_prefixes.append(drop_prefix)
         self.annotated.append((image_ref, annotations))
         # deterministic synthetic post-annotate digest (distinct per ref); keyed on the
         # published ref because that is what the adapter reads the digest back from.

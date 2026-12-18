@@ -6,6 +6,9 @@ Date: 2026-12-18
 
 Proposed
 
+Amended by [68. The operator declares for regis in a signed attestation](0068-declarations-attestation.md):
+a template no longer accepts `io.regis.*`, and knock no longer deletes the upstream's.
+
 Builds on [1. MirrorPolicy format](0001-mirror-policy-format.md). Extends to
 `org.opencontainers.image.source` the rule of
 [20. Propagate `.revision`, omit when undeclared](0020-revision-semantics.md).

@@ -39,6 +39,12 @@ class AttestorPort(Protocol):
         """
         ...
 
+    def predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
+        """The predicates of every signature-verified attestation of `predicate_type` on the
+        subject, as signed, in no particular order. Empty = cosign ran, nothing verifiable.
+        Raises only when cosign cannot run."""
+        ...
+
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         """Whether a signature-verified attestation of `predicate_type` is attached to the
         subject. Unlike `verify`, it reads nothing from the predicate, so it holds for any

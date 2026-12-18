@@ -28,6 +28,13 @@ from knock.config import (
 )
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_transform_statement
 from knock.domain.collision import AliasTarget
+from knock.domain.declarations import (
+    DECLARATIONS_PREDICATE_TYPE,
+    build_declarations_statement,
+    current_declarations,
+    declarations_changed,
+    may_carry_declarations,
+)
 from knock.domain.deletion_mode import DeletionMode, resolve_deletion_mode
 from knock.domain.expand import ExpandedImport, VariantPlan, expand_import
 from knock.domain.gate import (
@@ -46,7 +53,6 @@ from knock.domain.lifecycle import (
     parse_pending_mark,
 )
 from knock.domain.mirror_policy import (
-    TEMPLATE_ANNOTATION_NAMESPACE,
     Archive,
     MirrorPolicy,
     RegistrySource,
@@ -341,9 +347,9 @@ def _source_repo(policy: MirrorPolicy) -> str:
     return f"{s.registry}/{s.repository}"
 
 
-def _run_stage[T](
-    items: list[T], fn: Callable[[T], Operation], *, executor: ThreadPoolExecutor | None
-) -> list[Operation]:
+def _run_stage[T, R](
+    items: list[T], fn: Callable[[T], R], *, executor: ThreadPoolExecutor | None
+) -> list[R]:
     """Run `fn` over `items`. Results preserve input order regardless of completion
     order (so the assembled report is deterministic). Sequential when executor is None;
     the `.result()` join is also the barrier that ends the stage."""
@@ -368,6 +374,15 @@ class _SignWork:
     vplan: VariantPlan
     out_tag: str
     src_tag: str
+
+
+@dataclass(frozen=True)
+class _DeclareWork:
+    variant: str
+    out_tag: str
+    src_tag: str
+    # one of the digest's referrers may be a declarations attestation: read them back
+    may_carry: bool
 
 
 @dataclass(frozen=True)
@@ -455,6 +470,8 @@ def _apply_plan(
     mirror_digests: dict[str, str] = {}
     # out_tag → (format, platform) SBOMs whose referrer is absent
     missing_sbom: dict[str, list[tuple[str, str | None]]] = {}
+    # out_tag → whether a referrer of the placed digest is a declarations attestation
+    may_carry: dict[str, bool] = {}
     # One unfiltered referrer probe per existing tag yields every artifactType present, feeding
     # BOTH coverage signals (signature + SBOM). Skipped when neither signing nor SBOM is
     # configured — nothing would route to a backfill stage (one fewer registry read per tag).
@@ -485,6 +502,7 @@ def _apply_plan(
         if ma is not None:
             mirror[out_tag] = ma
             mirror_digests[out_tag] = info.digest
+            may_carry[out_tag] = may_carry_declarations([r.annotations for r in refs])
             if absent:
                 missing_sbom[out_tag] = absent
 
@@ -600,6 +618,18 @@ def _apply_plan(
                         ),
                     )
 
+    def _attest_declarations(subject: str, *, out_tag: str, out_digest: str) -> None:
+        assert attestor is not None  # callers guard on attestor before calling
+        attestor.attest(
+            subject,
+            build_declarations_statement(
+                subject_name=f"{plan.dest_repo}:{out_tag}",
+                subject_digest=out_digest,
+                analyzers=plan.expanded.declarations,
+                attested_at=now.isoformat(),
+            ),
+        )
+
     def _attest(
         out_digest: str,
         *,
@@ -645,6 +675,10 @@ def _apply_plan(
                 or None,
             ),
         )
+        # regis reads the operator's declarations in their own signed statement (regis ADR
+        # local/0023). A digest placed without any needs none: there is nothing to retract.
+        if plan.expanded.declarations:
+            _attest_declarations(subject, out_tag=out_tag, out_digest=out_digest)
         # Admission is the last act: the image is signed only once its attestations are
         # placed, and only when the policy asserts admission. Never unsigned afterwards.
         if sign and plan.policy.spec.admit:
@@ -773,8 +807,6 @@ def _apply_plan(
                         template=plan.expanded.annotations,
                     ),
                     publish_as=publish_as,
-                    # regis trusts these as the operator's word: the producer's must not pass
-                    drop_prefix=f"{TEMPLATE_ANNOTATION_NAMESPACE}.",
                 )
                 # SBOM (both paths): scan the placed digest, attach one referrer per
                 # configured format. Inside the try => a generation/attach failure fails
@@ -924,6 +956,52 @@ def _apply_plan(
             emit_failed(op, w.variant, info)
             return op
 
+    def _do_declare(w: _DeclareWork) -> Operation | None:
+        """Attest the policy's declarations again on a digest kept as is, when they changed.
+
+        None when the digest already declares them: nothing to do, nothing to report.
+        """
+        assert attestor is not None  # declare work exists only with an attestor
+        out_digest = mirror_digests[w.out_tag]
+        subject = f"{plan.dest_repo}@{out_digest}"
+        try:
+            # Reading back costs a cosign call: skip it when no referrer can hold a statement.
+            current = (
+                current_declarations(attestor.predicates(subject, DECLARATIONS_PREDICATE_TYPE))
+                if w.may_carry
+                else None
+            )
+            if not declarations_changed(plan.expanded.declarations, current):
+                return None
+            if not dry_run_tags:
+                _attest_declarations(subject, out_tag=w.out_tag, out_digest=out_digest)
+            op = Operation(
+                kind="attested",
+                out_tag=w.out_tag,
+                src_tag=w.src_tag,
+                digest=mirror[w.out_tag].base_digest,
+                applied=not dry_run_tags,
+                out_digest=out_digest if not dry_run_tags else None,
+                reason="declarations-changed",
+            )
+            emit_applied(op, w.variant)
+            return op
+        except Exception as exc:
+            info = ErrorInfo(
+                type=type(exc).__name__, message=str(exc), exit_code=exit_code_for(exc)
+            )
+            op = Operation(
+                kind="attested",
+                out_tag=w.out_tag,
+                src_tag=w.src_tag,
+                digest=mirror[w.out_tag].base_digest,
+                applied=False,
+                error=info,
+                reason="declarations-changed",
+            )
+            emit_failed(op, w.variant, info)
+            return op
+
     def _do_alias(w: _AliasWork) -> Operation:
         try:
             if not dry_run_tags:
@@ -1022,6 +1100,7 @@ def _apply_plan(
     import_items: list[_ImportWork] = []
     sign_items: list[_SignWork] = []
     sbom_items: list[_SbomWork] = []
+    declare_items: list[_DeclareWork] = []
     for vr, vplan in zip(result.variants, plan.expanded.variants, strict=True):
         out_to_src = {t + vplan.suffix: t for t in vplan.tags}
         for out_tag in [*vr.to_import, *vr.to_update]:
@@ -1056,6 +1135,20 @@ def _apply_plan(
                     wanted=missing_sbom[out_tag],
                 )
             )
+        if attestor is not None:
+            # A digest kept as is: placed and attested before this run, and placed again by
+            # none of the stages above, which attest the declarations themselves.
+            replaced = {*vr.to_import, *vr.to_update, *vr.to_sign}
+            for out_tag, src_tag in out_to_src.items():
+                if out_tag in mirror_digests and out_tag not in replaced:
+                    declare_items.append(
+                        _DeclareWork(
+                            variant=vr.variant,
+                            out_tag=out_tag,
+                            src_tag=src_tag,
+                            may_carry=may_carry[out_tag],
+                        )
+                    )
     withheld_ops: list[tuple[str, Operation]] = []
     if gate is not None:
         admitted: list[_ImportWork] = []
@@ -1111,6 +1204,8 @@ def _apply_plan(
     sign_ops = _run_stage(sign_items, _do_sign, executor=executor)
     # Barrier. Backfill stage: attach missing SBOM referrers on already-placed digests.
     sbom_ops = _run_stage(sbom_items, _do_sbom, executor=executor)
+    # Barrier. Backfill stage: attest again the declarations that changed on kept digests.
+    declare_ops = _run_stage(declare_items, _do_declare, executor=executor)
 
     # Barrier. Stage 2: aliases (depend on the imported targets).
     alias_items: list[_AliasWork] = []
@@ -1170,13 +1265,21 @@ def _apply_plan(
     sbom_by_variant: dict[str, list[Operation]] = defaultdict(list)
     for sbit, op in zip(sbom_items, sbom_ops, strict=True):
         sbom_by_variant[sbit.variant].append(op)
+    declared_by_variant: dict[str, list[Operation]] = defaultdict(list)
+    for dit, dop in zip(declare_items, declare_ops, strict=True):
+        if dop is not None:
+            declared_by_variant[dit.variant].append(dop)
 
     variant_reports: list[VariantReport] = []
     for vr, vplan in zip(result.variants, plan.expanded.variants, strict=True):
-        changed = set(vr.to_import) | set(vr.to_update) | set(vr.to_sign) | set(vr.to_sbom)
+        declared = {op.out_tag for op in declared_by_variant[vr.variant]}
+        changed = (
+            set(vr.to_import) | set(vr.to_update) | set(vr.to_sign) | set(vr.to_sbom) | declared
+        )
         ops: list[Operation] = list(imports_by_variant[vr.variant])
         ops.extend(attested_by_variant[vr.variant])
         ops.extend(sbom_by_variant[vr.variant])
+        ops.extend(declared_by_variant[vr.variant])
         withheld = set(vr.pin_mismatch)
         for tag in vplan.tags:
             out_tag = tag + vplan.suffix
@@ -1302,6 +1405,15 @@ class RegistryPlanner:
                 raise ConfigError(
                     f"policy {policy.metadata.name!r} is admit: true but no "
                     "KNOCK_ATTEST_SIGNER is configured to sign its images"
+                )
+            if self.attestor is None and (
+                policy.spec.declarations is not None
+                or any(imp.declarations is not None for imp in policy.spec.imports)
+            ):
+                # Declarations live in a signed statement only: unsigned, they would go nowhere.
+                raise ConfigError(
+                    f"policy {policy.metadata.name!r} declares `declarations` but no "
+                    "KNOCK_ATTEST_SIGNER is configured to sign them"
                 )
             # Configure the source registry's TLS/auth (from the roster) before listing its tags —
             # a plain-HTTP or custom-CA source registry otherwise fails the plan-phase `tag ls`.

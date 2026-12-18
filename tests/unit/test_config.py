@@ -40,11 +40,11 @@ def test_label_prefix_default(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("prefix", ["io.regis", "io.regis.knock"])
-def test_label_prefix_refuses_the_namespace_policies_write(
+def test_label_prefix_refuses_the_namespace_regis_reads(
     monkeypatch: pytest.MonkeyPatch, prefix: str
 ) -> None:
     monkeypatch.setenv("KNOCK_LABEL_PREFIX", prefix)
-    with pytest.raises(ValidationError, match="template annotations"):
+    with pytest.raises(ValidationError, match="producer"):
         Settings()
 
 

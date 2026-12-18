@@ -39,6 +39,7 @@ class ExpandedImport:
     vendor: str | None = None
     probe: Probe | None = None
     annotations: dict[str, str] = field(default_factory=dict)
+    declarations: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 def expand_import(resolved: ResolvedImport, source_tags: list[str]) -> ExpandedImport:
@@ -66,4 +67,5 @@ def expand_import(resolved: ResolvedImport, source_tags: list[str]) -> ExpandedI
         vendor=resolved.vendor,
         probe=resolved.probe,
         annotations=resolved.annotations,
+        declarations=resolved.declarations,
     )
