@@ -1406,6 +1406,15 @@ class RegistryPlanner:
                     f"policy {policy.metadata.name!r} is admit: true but no "
                     "KNOCK_ATTEST_SIGNER is configured to sign its images"
                 )
+            if self.attestor is None and (
+                policy.spec.declarations is not None
+                or any(imp.declarations is not None for imp in policy.spec.imports)
+            ):
+                # Declarations live in a signed statement only: unsigned, they would go nowhere.
+                raise ConfigError(
+                    f"policy {policy.metadata.name!r} declares `declarations` but no "
+                    "KNOCK_ATTEST_SIGNER is configured to sign them"
+                )
             # Configure the source registry's TLS/auth (from the roster) before listing its tags —
             # a plain-HTTP or custom-CA source registry otherwise fails the plan-phase `tag ls`.
             # Sources not in the roster (public upstreams like docker.io) keep ambient HTTPS config.

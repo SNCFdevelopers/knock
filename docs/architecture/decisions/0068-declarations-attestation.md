@@ -32,7 +32,7 @@ It reads an annotation as the producer's word.
 
 - A declaration changes without a new digest. Each reconcile costs one more cosign call per kept
   digest that already carries a declarations statement.
-- Without a signer, a policy's declarations are not written anywhere.
+- A policy with declarations is refused when no signer is configured, as `admit: true` is.
 - knock does not validate the analyzer names. regis does, when it reads them.
 
 Full design: `openspec/changes/archive/2026-12-18-declarations-attestation/design.md`.

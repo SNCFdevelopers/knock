@@ -12,6 +12,7 @@ from knock.config import RegistryConfig
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PREDICATE_TYPE
 from knock.domain.declarations import BUNDLE_PREDICATE_TYPE_KEY, DECLARATIONS_PREDICATE_TYPE
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
+from knock.errors import ConfigError
 from knock.ports.registry import ImageInfo, Referrer
 from knock.use_cases.reconcile import reconcile_policies
 from knock.use_cases.report import Operation, RunReport
@@ -220,7 +221,13 @@ def test_a_failed_read_back_fails_the_operation() -> None:
     assert report.totals.failed == 1
 
 
-@pytest.mark.parametrize("analyzers", [NODE, None])
-def test_without_an_attestor_nothing_is_read(analyzers: dict[str, dict[str, str]] | None) -> None:
-    report = _run(_policy(analyzers), _registry(placed=True), attestor=None)
+def test_declarations_without_a_signer_are_refused_up_front() -> None:
+    registry = _registry(placed=False)
+    with pytest.raises(ConfigError, match="declarations"):
+        _run(_policy(), registry, attestor=None)
+    assert registry.copied == []
+
+
+def test_without_an_attestor_nothing_is_read() -> None:
+    report = _run(_policy(None), _registry(placed=True), attestor=None)
     assert [op.kind for op in _ops(report)] == ["skipped"]
