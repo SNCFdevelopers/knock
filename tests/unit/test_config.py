@@ -307,7 +307,7 @@ from knock.config import AttestSettings, attest_settings_json_schema  # noqa: E4
 
 
 def test_attest_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    for k in ("SIGNER", "KEY_REF", "FULCIO_URL", "REKOR_URL", "BUILDER_ID"):
+    for k in ("SIGNER", "KEY_REF", "FULCIO_URL", "REKOR_URL", "PUBLIC_SIGSTORE", "BUILDER_ID"):
         monkeypatch.delenv(f"KNOCK_ATTEST_{k}", raising=False)
     s = Settings()
     assert s.attest_signer == ""
@@ -353,6 +353,39 @@ def test_attest_settings_model_validates_key_requirement() -> None:
     assert AttestSettings(signer="kms", key_ref="awskms://k").key_ref == "awskms://k"
 
 
+@pytest.mark.parametrize(
+    ("fulcio", "rekor"),
+    [("", ""), ("https://fulcio.corp", ""), ("", "https://rekor.corp")],
+)
+def test_keyless_with_a_blank_url_is_refused_without_the_public_opt_in(
+    monkeypatch: pytest.MonkeyPatch, fulcio: str, rekor: str
+) -> None:
+    monkeypatch.setenv("KNOCK_ATTEST_SIGNER", "keyless")
+    monkeypatch.setenv("KNOCK_ATTEST_FULCIO_URL", fulcio)
+    monkeypatch.setenv("KNOCK_ATTEST_REKOR_URL", rekor)
+    monkeypatch.delenv("KNOCK_ATTEST_PUBLIC_SIGSTORE", raising=False)
+    with pytest.raises(ValidationError) as exc:
+        Settings()
+    for name in ("FULCIO_URL", "REKOR_URL", "PUBLIC_SIGSTORE=true"):
+        assert f"KNOCK_ATTEST_{name}" in str(exc.value)
+
+
+def test_keyless_public_sigstore_opt_in_accepts_blank_urls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KNOCK_ATTEST_SIGNER", "keyless")
+    monkeypatch.setenv("KNOCK_ATTEST_PUBLIC_SIGSTORE", "true")
+    monkeypatch.delenv("KNOCK_ATTEST_FULCIO_URL", raising=False)
+    monkeypatch.delenv("KNOCK_ATTEST_REKOR_URL", raising=False)
+    assert Settings().attest.public_sigstore is True
+
+
+def test_keyed_signers_accept_blank_urls_without_the_opt_in() -> None:
+    for signer in ("kms", "key"):
+        a = AttestSettings(signer=signer, key_ref="k")
+        assert (a.fulcio_url, a.rekor_url, a.public_sigstore) == ("", "", False)
+
+
 def test_attest_schema_is_serializable_and_lists_fields() -> None:
     import json
 
@@ -363,6 +396,7 @@ def test_attest_schema_is_serializable_and_lists_fields() -> None:
         "key_ref",
         "fulcio_url",
         "rekor_url",
+        "public_sigstore",
         "builder_id",
         "verify_identity",
         "verify_oidc_issuer",

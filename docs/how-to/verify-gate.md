@@ -60,6 +60,8 @@ trivy image --format sarif --output scan.sarif.json registry.example.com/lib/red
 
 # 2. Attach (sign and publish the attestation — needs KNOCK_ATTEST_SIGNER)
 export KNOCK_ATTEST_SIGNER=keyless
+export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
+export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 knock attach registry.example.com/lib/redis@sha256:abc… --report scan.sarif.json
 
 # 3. Gate (exit 0 = pass, 1 = fail)
@@ -107,6 +109,10 @@ spec:
                     env:
                       - name: KNOCK_ATTEST_SIGNER
                         value: keyless
+                      - name: KNOCK_ATTEST_FULCIO_URL
+                        value: https://fulcio.corp
+                      - name: KNOCK_ATTEST_REKOR_URL
+                        value: https://rekor.corp
                       - name: KNOCK_ATTEST_VERIFY_IDENTITY
                         valueFrom:
                           secretKeyRef:
@@ -136,6 +142,8 @@ mode from `KNOCK_ATTEST_SIGNER`.
 
 ```bash
 export KNOCK_ATTEST_SIGNER=keyless
+export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
+export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 export KNOCK_ATTEST_VERIFY_IDENTITY=https://github.com/your-org/.github/workflows/sign.yml@refs/heads/main
 export KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com
 
@@ -145,6 +153,11 @@ knock verify registry.example.com/lib/redis@sha256:abc… --require scan-pass
 `KNOCK_ATTEST_VERIFY_IDENTITY` and `KNOCK_ATTEST_VERIFY_OIDC_ISSUER` scope the trust to the
 specific workflow and issuer that signed the attestation. Without them, cosign applies its
 default certificate-identity check.
+
+> [!IMPORTANT]
+> `keyless` needs both URLs, even to verify only: knock reads the signer config as one block. If the
+> signatures come from the public Sigstore, set `KNOCK_ATTEST_PUBLIC_SIGSTORE=true` instead. Verifying
+> writes nothing to its log.
 
 ### Key or KMS
 

@@ -22,10 +22,14 @@ produced, attached to the image digest as OCI referrers:
   signed via the configured signer.
 
 Trust is org configuration, never baked in: `keyless` uses Fulcio + an OIDC identity
-(point `KNOCK_ATTEST_FULCIO_URL` at an internal CA if you run one); `kms`/`key` sign with
-`KNOCK_ATTEST_KEY_REF` (a KMS URI or a key path). A blank `KNOCK_ATTEST_REKOR_URL` writes
-**no transparency-log entry** — the air-gapped path. See
-[`attested/redis.yml`](../examples/attested/redis.yml).
+and a transparency log; `kms`/`key` sign with `KNOCK_ATTEST_KEY_REF` (a KMS URI or a key path).
+With `kms`/`key`, a blank `KNOCK_ATTEST_REKOR_URL` writes **no transparency-log entry** — the
+air-gapped path. See [`attested/redis.yml`](../examples/attested/redis.yml).
+
+With `keyless`, knock refuses to start unless `KNOCK_ATTEST_FULCIO_URL` and
+`KNOCK_ATTEST_REKOR_URL` are both set. The public Sigstore is a choice you state with
+`KNOCK_ATTEST_PUBLIC_SIGSTORE=true`: each signature then publishes the image digest, the signer
+identity and the OIDC issuer in a log that anyone can read and nobody can delete.
 
 The **same signer** also covers the **`knock attach` path**: with `KNOCK_ATTEST_SIGNER` set, each
 ingested scan result is attached *both* as the raw SARIF referrer *and* as a signed in-toto

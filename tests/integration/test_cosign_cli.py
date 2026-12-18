@@ -31,7 +31,9 @@ def test_attest_uses_signing_config_not_service_flags(
     log = tmp_path / "cosign.log"
     monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
     monkeypatch.setenv("FAKE_COSIGN_SCENARIO", "success")
-    cfg = AttestSettings(signer="keyless", fulcio_url="https://fulcio.corp")
+    cfg = AttestSettings(
+        signer="keyless", fulcio_url="https://fulcio.corp", rekor_url="https://rekor.corp"
+    )
     ref = CosignAdapter(cfg).attest(SUBJECT, STATEMENT)
 
     args = _log_text(log)
@@ -85,7 +87,7 @@ def test_keyless_blank_fulcio_omits_key_and_service_flags(
     log = tmp_path / "cosign.log"
     monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
     monkeypatch.setenv("FAKE_COSIGN_SCENARIO", "success")
-    CosignAdapter(AttestSettings(signer="keyless")).attest(SUBJECT, STATEMENT)
+    CosignAdapter(AttestSettings(signer="keyless", public_sigstore=True)).attest(SUBJECT, STATEMENT)
 
     args = _log_text(log)
     assert "--key" not in args
@@ -97,12 +99,16 @@ def test_keyless_blank_fulcio_omits_key_and_service_flags(
 def test_failure_raises_cosign_error(fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_COSIGN_SCENARIO", "fail")
     with pytest.raises(CosignError):
-        CosignAdapter(AttestSettings(signer="keyless")).attest(SUBJECT, STATEMENT)
+        CosignAdapter(AttestSettings(signer="keyless", public_sigstore=True)).attest(
+            SUBJECT, STATEMENT
+        )
 
 
 def test_explicit_missing_binary_raises_cosign_error() -> None:
     with pytest.raises(CosignError, match="not found"):
-        CosignAdapter(AttestSettings(signer="keyless"), binary="/nonexistent/cosign")
+        CosignAdapter(
+            AttestSettings(signer="keyless", public_sigstore=True), binary="/nonexistent/cosign"
+        )
 
 
 def test_signing_config_file_content_carries_operator_and_media_type(
@@ -127,3 +133,17 @@ def test_signing_config_file_content_carries_operator_and_media_type(
     assert written["rekorTlogUrls"][0]["url"] == "https://rekor.corp"
     assert written["rekorTlogUrls"][0]["operator"] == "https://knock.example/builders/main"
     assert written["rekorTlogConfig"] == {"selector": "ANY"}
+
+
+def test_public_sigstore_opt_in_reaches_the_signing_config(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured = tmp_path / "captured-signing-config.json"
+    monkeypatch.setenv("FAKE_COSIGN_LOG", str(tmp_path / "cosign.log"))
+    monkeypatch.setenv("FAKE_COSIGN_SIGNING_CONFIG", str(captured))
+    monkeypatch.setenv("FAKE_COSIGN_SCENARIO", "success")
+    CosignAdapter(AttestSettings(signer="keyless", public_sigstore=True)).attest(SUBJECT, STATEMENT)
+
+    written = json.loads(captured.read_text())
+    assert written["caUrls"][0]["url"] == "https://fulcio.sigstore.dev"
+    assert written["rekorTlogUrls"][0]["url"] == "https://rekor.sigstore.dev"

@@ -317,15 +317,21 @@
     },
     "attest_fulcio_url": {
       "default": "",
-      "description": "Keyless CA URL; blank \u21d2 public Fulcio for `keyless`, no CA for `kms`/`key`.",
+      "description": "Keyless CA URL; required for `keyless` unless `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; blank \u21d2 no CA for `kms`/`key`.",
       "title": "Attest Fulcio Url",
       "type": "string"
     },
     "attest_rekor_url": {
       "default": "",
-      "description": "Transparency-log URL; blank \u21d2 public Rekor for `keyless`, no log for `kms`/`key`.",
+      "description": "Transparency-log URL; required for `keyless` unless `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; blank \u21d2 no log for `kms`/`key`.",
       "title": "Attest Rekor Url",
       "type": "string"
+    },
+    "attest_public_sigstore": {
+      "default": false,
+      "description": "Let `keyless` use the public Sigstore instance for each blank URL. Every signature then writes a public, permanent Rekor entry. No effect on `kms`/`key`.",
+      "title": "Attest Public Sigstore",
+      "type": "boolean"
     },
     "attest_builder_id": {
       "default": "",

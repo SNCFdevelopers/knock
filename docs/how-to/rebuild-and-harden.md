@@ -66,8 +66,10 @@ is org configuration, not policy — the file stays portable:
 ```bash
 export KNOCK_ATTEST_SIGNER=keyless                       # or: kms | key
 export KNOCK_ATTEST_BUILDER_ID=https://knock.example/builders/main
-# keyless: optional internal CA + transparency log (blank rekor => no log entry)
+# keyless: your CA + transparency log, both required
 export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
+export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
+# or the public Sigstore, whose log anyone can read: export KNOCK_ATTEST_PUBLIC_SIGSTORE=true
 
 knock reconcile docs/examples/attested
 # rebuilt … → attested/redis:7.2.x
