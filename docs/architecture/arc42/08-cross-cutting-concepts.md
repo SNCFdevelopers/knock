@@ -226,7 +226,8 @@ each failed read a second time, in its use case (ADR 0065).
 - `KNOCK_LOG_FORMAT` / `KNOCK_LOG_LEVEL`, `KNOCK_DRY_RUN_TAGS` / `KNOCK_DRY_RUN_DELETIONS`
 - `KNOCK_ATTEST_*` — SLSA/in-toto signing (off by default): `KNOCK_ATTEST_SIGNER`
   (`""` | `keyless` | `kms` | `key`), `KNOCK_ATTEST_KEY_REF` (required for `kms`/`key`),
-  `KNOCK_ATTEST_FULCIO_URL` / `KNOCK_ATTEST_REKOR_URL` / `KNOCK_ATTEST_BUILDER_ID`
+  `KNOCK_ATTEST_FULCIO_URL` / `KNOCK_ATTEST_REKOR_URL` (both required for `keyless`, unless
+  `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`: ADR 0067), `KNOCK_ATTEST_BUILDER_ID`
 - `KNOCK_PURGE_MIN_IDLE_DAYS` — the idle window `knock purge` requires before reaping a marked tag
 
 Nested registry / cert / mirror configs are JSON sub-objects inside their env var (not separate

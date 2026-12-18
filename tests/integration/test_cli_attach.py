@@ -135,6 +135,7 @@ def test_attach_signs_when_signer_configured(
     monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "default")
     monkeypatch.setenv("FAKE_COSIGN_SCENARIO", "success")
     monkeypatch.setenv("KNOCK_ATTEST_SIGNER", "keyless")
+    monkeypatch.setenv("KNOCK_ATTEST_PUBLIC_SIGSTORE", "true")
     monkeypatch.setenv("KNOCK_ATTEST_BUILDER_ID", "knock://ci")
     report = tmp_path / "scan.sarif.json"
     report.write_text(SARIF)

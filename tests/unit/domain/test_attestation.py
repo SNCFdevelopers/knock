@@ -182,9 +182,16 @@ def test_signing_config_both_services_present() -> None:
     assert cfg["rekorTlogConfig"] == {"selector": "ANY"}
 
 
-def test_keyless_signing_config_blank_urls_default_to_public_sigstore() -> None:
-    """keyless has no key to fall back on: a CA-less config cannot sign at all."""
+def test_keyless_signing_config_never_names_public_sigstore_without_the_opt_in() -> None:
     cfg = build_signing_config(fulcio_url="", rekor_url="", operator="knock", keyless=True)
+    assert "caUrls" not in cfg
+    assert "rekorTlogUrls" not in cfg
+
+
+def test_keyless_signing_config_opt_in_fills_blank_urls_with_public_sigstore() -> None:
+    cfg = build_signing_config(
+        fulcio_url="", rekor_url="", operator="knock", keyless=True, public_sigstore=True
+    )
     assert PUBLIC_FULCIO_URL == "https://fulcio.sigstore.dev"
     assert PUBLIC_REKOR_URL == "https://rekor.sigstore.dev"
     assert cfg["caUrls"] == [
@@ -212,33 +219,44 @@ def test_keyless_signing_config_explicit_urls_win_over_public_defaults() -> None
         rekor_url="https://rekor.corp",
         operator="knock",
         keyless=True,
+        public_sigstore=True,
     )
     assert [s["url"] for s in cfg["caUrls"]] == ["https://fulcio.corp"]
     assert [s["url"] for s in cfg["rekorTlogUrls"]] == ["https://rekor.corp"]
 
 
-def test_keyless_signing_config_defaults_only_the_blank_url() -> None:
+def test_keyless_signing_config_opt_in_fills_only_the_blank_url() -> None:
     ca_only = build_signing_config(
-        fulcio_url="https://fulcio.corp", rekor_url="", operator="knock", keyless=True
+        fulcio_url="https://fulcio.corp",
+        rekor_url="",
+        operator="knock",
+        keyless=True,
+        public_sigstore=True,
     )
     assert [s["url"] for s in ca_only["caUrls"]] == ["https://fulcio.corp"]
     assert [s["url"] for s in ca_only["rekorTlogUrls"]] == [PUBLIC_REKOR_URL]
 
     tlog_only = build_signing_config(
-        fulcio_url="", rekor_url="https://rekor.corp", operator="knock", keyless=True
+        fulcio_url="",
+        rekor_url="https://rekor.corp",
+        operator="knock",
+        keyless=True,
+        public_sigstore=True,
     )
     assert [s["url"] for s in tlog_only["caUrls"]] == [PUBLIC_FULCIO_URL]
     assert [s["url"] for s in tlog_only["rekorTlogUrls"]] == ["https://rekor.corp"]
 
 
 def test_keyed_signers_keep_the_air_gapped_empty_config_and_contact_nothing() -> None:
-    """Regression guard: the public-Sigstore default must NOT leak into kms/key.
+    """Regression guard: the public-Sigstore opt-in must NOT leak into kms/key.
 
     Those signers already hold a key and need no CA; an air-gapped deployment
     depends on knock reaching out to nothing. Delete the ``keyless`` condition in
     ``build_signing_config`` and this test fails — that is exactly its job.
     """
-    cfg = build_signing_config(fulcio_url="", rekor_url="", operator="knock", keyless=False)
+    cfg = build_signing_config(
+        fulcio_url="", rekor_url="", operator="knock", keyless=False, public_sigstore=True
+    )
     assert "caUrls" not in cfg
     assert "rekorTlogUrls" not in cfg
     assert cfg == {

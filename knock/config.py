@@ -199,15 +199,22 @@ class AttestSettings(BaseModel):
     fulcio_url: str = Field(
         default="",
         description=(
-            "Keyless CA URL; blank ⇒ public Fulcio for `keyless`, "
-            "no CA at all for `kms`/`key` (the air-gapped path)."
+            "Keyless CA URL; required for `keyless` unless `public_sigstore`; "
+            "blank ⇒ no CA at all for `kms`/`key` (the air-gapped path)."
         ),
     )
     rekor_url: str = Field(
         default="",
         description=(
-            "Transparency-log URL; blank ⇒ public Rekor for `keyless`, "
-            "no log entry for `kms`/`key` (the air-gapped path)."
+            "Transparency-log URL; required for `keyless` unless `public_sigstore`; "
+            "blank ⇒ no log entry for `kms`/`key` (the air-gapped path)."
+        ),
+    )
+    public_sigstore: bool = Field(
+        default=False,
+        description=(
+            "Let `keyless` use the public Sigstore instance for each blank URL. Every signature "
+            "then writes a public, permanent Rekor entry. No effect on `kms`/`key`."
         ),
     )
     builder_id: str = Field(
@@ -224,6 +231,20 @@ class AttestSettings(BaseModel):
     def _key_required_for_keyed_signers(self) -> AttestSettings:
         if self.signer in ("kms", "key") and not self.key_ref:
             raise ValueError(f"signer {self.signer!r} requires KNOCK_ATTEST_KEY_REF")
+        return self
+
+    @model_validator(mode="after")
+    def _public_sigstore_is_explicit(self) -> AttestSettings:
+        if (
+            self.signer == "keyless"
+            and not (self.fulcio_url and self.rekor_url)
+            and not self.public_sigstore
+        ):
+            raise ValueError(
+                "signer 'keyless' requires both KNOCK_ATTEST_FULCIO_URL and "
+                "KNOCK_ATTEST_REKOR_URL; to use the public Sigstore instance, which publishes "
+                "every signature in a public log, set KNOCK_ATTEST_PUBLIC_SIGSTORE=true"
+            )
         return self
 
 
@@ -302,12 +323,23 @@ class Settings(BaseSettings):
     attest_key_ref: str = Field(default="", description="KMS URI (`kms`) or key path (`key`).")
     attest_fulcio_url: str = Field(
         default="",
-        description=("Keyless CA URL; blank ⇒ public Fulcio for `keyless`, no CA for `kms`/`key`."),
+        description=(
+            "Keyless CA URL; required for `keyless` unless `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; "
+            "blank ⇒ no CA for `kms`/`key`."
+        ),
     )
     attest_rekor_url: str = Field(
         default="",
         description=(
-            "Transparency-log URL; blank ⇒ public Rekor for `keyless`, no log for `kms`/`key`."
+            "Transparency-log URL; required for `keyless` unless "
+            "`KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; blank ⇒ no log for `kms`/`key`."
+        ),
+    )
+    attest_public_sigstore: bool = Field(
+        default=False,
+        description=(
+            "Let `keyless` use the public Sigstore instance for each blank URL. Every signature "
+            "then writes a public, permanent Rekor entry. No effect on `kms`/`key`."
         ),
     )
     attest_builder_id: str = Field(default="", description="URI identifying this knock builder.")
@@ -325,6 +357,7 @@ class Settings(BaseSettings):
             key_ref=self.attest_key_ref,
             fulcio_url=self.attest_fulcio_url,
             rekor_url=self.attest_rekor_url,
+            public_sigstore=self.attest_public_sigstore,
             builder_id=self.attest_builder_id,
             verify_identity=self.attest_verify_identity,
             verify_oidc_issuer=self.attest_verify_oidc_issuer,

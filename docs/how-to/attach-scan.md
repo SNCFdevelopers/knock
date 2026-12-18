@@ -37,6 +37,8 @@ referrer above. This is what lets an admission controller *require* a signed sca
 
 ```bash
 export KNOCK_ATTEST_SIGNER=keyless          # or kms | key
+export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
+export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 export KNOCK_ATTEST_BUILDER_ID=knock://ci   # identifies this knock attester
 knock attach harbor.corp/lib/redis:7.2.0 --report scan.sarif.json
 # attached sarif scan (trivy 0.50.1) → harbor.corp/lib/redis@sha256:ref…

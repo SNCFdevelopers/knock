@@ -63,7 +63,8 @@ list is the generated [config reference](../reference/configuration.md) (and
 | `KNOCK_WORK_DIR` | no | `/tmp/knock-work` | Scratch directory for build contexts. |
 | `KNOCK_TRANSFORM_CA_CERTS` | no | `{}` | JSON map of name → CA source, resolved by the `injectCA` transform. |
 | `KNOCK_TRANSFORM_PACKAGE_MIRRORS` | no | `{}` | JSON map of name → package mirror, resolved by `rewritePackageSources`. |
-| `KNOCK_ATTEST_SIGNER` | no | `""` | `""` (off) / `keyless` / `kms` / `key` — enables signed SLSA attestations on the rebuild path. `kms`/`key` also need `KNOCK_ATTEST_KEY_REF`; keyless uses `KNOCK_ATTEST_FULCIO_URL` / `_REKOR_URL`. |
+| `KNOCK_ATTEST_SIGNER` | no | `""` | `""` (off) / `keyless` / `kms` / `key` — enables signed SLSA attestations on the rebuild path. `kms`/`key` also need `KNOCK_ATTEST_KEY_REF`; `keyless` needs both `KNOCK_ATTEST_FULCIO_URL` and `KNOCK_ATTEST_REKOR_URL`, or `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`. |
+| `KNOCK_ATTEST_PUBLIC_SIGSTORE` | no | `false` | Let `keyless` use the public Sigstore instance for each blank URL. Every signature then writes a public, permanent entry: image digest, signer identity, OIDC issuer. |
 | `KNOCK_PURGE_MIN_IDLE_DAYS` | no | _unset_ | Idle window `knock purge` requires before reaping a marked tag (required to run `purge`). |
 | `KNOCK_RETENTION` | no | _unset_ | JSON `Archive` object (`{keep, olderThanDays}`) enabling fleet-wide retention marking during `reconcile`; a policy's `archive:` overrides it per field. Unset ⇒ retention off everywhere. |
 | `KNOCK_LOG_FORMAT` | no | `text` | `text` or `json`. |

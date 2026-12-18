@@ -92,6 +92,7 @@ class CosignAdapter:
                     rekor_url=cfg.rekor_url,
                     operator=cfg.builder_id or "knock",
                     keyless=cfg.signer == "keyless",
+                    public_sigstore=cfg.public_sigstore,
                 ),
                 sort_keys=True,
             )
