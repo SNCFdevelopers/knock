@@ -191,6 +191,26 @@ def test_package_mirror_requires_at_least_one_manager() -> None:
         PackageMirror()
 
 
+@pytest.mark.parametrize("path", ["/alpine", "/os/alpine", "/a.b-c_d"])
+def test_package_mirror_accepts_a_plain_strip_path(path: str) -> None:
+    assert PackageMirror(apk="https://m", apk_strip_path=path).apk_strip_path == path
+
+
+@pytest.mark.parametrize(
+    "path", ["alpine", "/alpine/", "/", "", "/../x", "/./x", "/a b", "/a#b", "/a'b", "/a(b)"]
+)
+def test_package_mirror_rejects_a_strip_path_that_is_not_plain(path: str) -> None:
+    with pytest.raises(ValueError, match="invalid strip path"):
+        PackageMirror(apk="https://m", apk_strip_path=path)
+
+
+def test_package_mirror_strip_path_needs_its_manager() -> None:
+    with pytest.raises(ValueError, match="apk_strip_path needs apk"):
+        PackageMirror(apt="https://m", apk_strip_path="/alpine")
+    with pytest.raises(ValueError, match="apt_strip_path needs apt"):
+        PackageMirror(apk="https://m", apt_strip_path="/debian")
+
+
 def test_rosters_parse_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("KNOCK_TRANSFORM_CA_CERTS", '{"corp": {"path": "/etc/knock/certs/c.pem"}}')
     monkeypatch.setenv(

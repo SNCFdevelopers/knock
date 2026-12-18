@@ -313,6 +313,20 @@ def test_a_copy_only_import_is_built_on_order_and_carries_the_epoch() -> None:
     assert dockerfile is not None
 
 
+def test_the_mirror_strip_path_reaches_the_rebuild() -> None:
+    policy, registry, builder = _policy(transform=False), _registry(), FakeImageBuilder()
+    mirrors = {"corp": PackageMirror(apk="https://mirror.corp/alpine", apk_strip_path="/alpine")}
+    _run(
+        policy,
+        registry,
+        builder=builder,
+        gate=_approved(policy, registry),
+        staging=_staging(),
+        package_mirrors=mirrors,
+    )
+    assert "(/alpine)?([/[:space:]]|$)#https://mirror.corp/alpine\\2#g" in builder.dockerfiles[0]
+
+
 def test_applied_operations_link_source_to_written_digest_and_name_reasons() -> None:
     from knock.use_cases.report import applied_operations
 

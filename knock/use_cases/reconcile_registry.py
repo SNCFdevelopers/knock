@@ -180,7 +180,14 @@ def _resolve_ref(
         return ResolvedResource(kind="caCert", name=name, filename=f"{name}.crt", content=content)
     if ref.kind == "packageMirror":
         m = resolve_mirror(ref.name, package_mirrors)
-        return ResolvedResource(kind="packageMirror", name=ref.name, apt=m.apt, apk=m.apk)
+        return ResolvedResource(
+            kind="packageMirror",
+            name=ref.name,
+            apt=m.apt,
+            apk=m.apk,
+            apt_strip_path=m.apt_strip_path,
+            apk_strip_path=m.apk_strip_path,
+        )
     raise InternalError(f"no resolver for resource kind {ref.kind!r}")
 
 

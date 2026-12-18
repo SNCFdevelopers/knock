@@ -29,6 +29,8 @@ class ResolvedResource:
     content: str | None = None  # caCert: PEM text
     apt: str | None = None  # packageMirror
     apk: str | None = None  # packageMirror
+    apt_strip_path: str | None = None  # packageMirror
+    apk_strip_path: str | None = None  # packageMirror
 
 
 @dataclass(frozen=True)

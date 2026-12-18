@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from knock.domain.mirror_policy import TransformStep
-from knock.domain.transforms.base import ContextFile, ResolvedStep
+from knock.domain.transforms.base import ContextFile, ResolvedResource, ResolvedStep
 from knock.domain.transforms.registry import DEFAULT_REGISTRY
 from knock.domain.transforms.steps import ROOT_EQUIVALENT, SAFE_USER
 from knock.errors import PolicyValidationError, UnsafeSourceUserError
@@ -169,6 +169,24 @@ def render_probe(image_ref: str, command: Sequence[str]) -> str:
     return f"FROM {image_ref}\nRUN {json.dumps(list(command))}\n"
 
 
+def _resource_payload(r: ResolvedResource) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "kind": r.kind,
+        "name": r.name,
+        "filename": r.filename,
+        "content": r.content,
+        "apt": r.apt,
+        "apk": r.apk,
+    }
+    # Added only when set: a mirror without a strip path keeps the version it had before
+    # these fields existed, so upgrading knock does not rebuild every transformed image.
+    if r.apt_strip_path is not None:
+        payload["aptStripPath"] = r.apt_strip_path
+    if r.apk_strip_path is not None:
+        payload["apkStripPath"] = r.apk_strip_path
+    return payload
+
+
 def transform_version(resolved_steps: Sequence[ResolvedStep]) -> str:
     """Content hash of the resolved transform: step names/params + resolved resource data.
 
@@ -179,17 +197,7 @@ def transform_version(resolved_steps: Sequence[ResolvedStep]) -> str:
         [
             rs.step.name,
             rs.step.params,
-            [
-                {
-                    "kind": r.kind,
-                    "name": r.name,
-                    "filename": r.filename,
-                    "content": r.content,
-                    "apt": r.apt,
-                    "apk": r.apk,
-                }
-                for r in rs.resources
-            ],
+            [_resource_payload(r) for r in rs.resources],
         ]
         for rs in resolved_steps
     ]
