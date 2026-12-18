@@ -82,6 +82,11 @@ REFUSED = [
     "io.regis.",
     "io.regisfoo",
     "io.regis.a=b",
+    "io.regis",
+    "io.regis..x",
+    "io.regis.-",
+    "io.regis.a-",
+    "io.regis.Product",
 ]
 
 
@@ -96,11 +101,47 @@ def test_refuses_a_key_outside_the_allowlist(key: str, level: str) -> None:
         jsonschema.validate(document, mirror_policy_json_schema())
 
 
-def test_refuses_a_newline() -> None:
+def test_refuses_a_key_that_ends_with_a_newline() -> None:
     with pytest.raises(PolicyValidationError, match="cannot be set by a policy"):
         _parse(_document({"io.regis.a\n": "x"}))
-    with pytest.raises(PolicyValidationError, match="newline"):
-        _parse(_document({PRODUCT: "node\njs"}))
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        (PRODUCT, "", "at least 1 character"),  # so an import cannot remove a policy's key
+        (SOURCE, "", "at least 1 character"),
+        (PRODUCT, "x" * 1025, "at most 1024 characters"),
+        (PRODUCT, "node\njs", "control character"),
+        (PRODUCT, "node\x00", "control character"),
+        (PRODUCT, "node\x1b[31m", "control character"),
+        (PRODUCT, "node\x7f", "control character"),
+        (PRODUCT, "node\x85", "control character"),
+        (SOURCE, "nodejs", "https://"),
+        (SOURCE, "http://github.com/nodejs/node", "https://"),
+        (SOURCE, "https://", "https://"),
+        (SOURCE, "https://github.com/nodejs/node more", "https://"),
+    ],
+)
+@pytest.mark.parametrize("level", ["policy", "imported"])
+def test_refuses_a_value(key: str, value: str, message: str, level: str) -> None:
+    document = _document(**{level: {key: value}})
+    with pytest.raises(PolicyValidationError, match=message):
+        _parse(document)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(document, mirror_policy_json_schema())
+
+
+def test_accepts_the_values_at_the_limits() -> None:
+    annotations = {
+        PRODUCT: "x" * 1024,
+        "io.regis.end_of-life.a1": "Node.js é",
+        SOURCE: "https://github.com/nodejs/node",
+    }
+    document = _document(annotations)
+    [resolved] = resolve_imports(_parse(document).spec)
+    assert resolved.annotations == annotations
+    jsonschema.validate(document, mirror_policy_json_schema())
 
 
 def test_the_template_holds_annotations_only() -> None:
