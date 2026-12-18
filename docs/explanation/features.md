@@ -57,7 +57,7 @@ scripts — so any organisation's hardening becomes *configuration*:
 - **`setTimezone`** — pin the image timezone.
 - **`dropSetuid`** — clear the setuid and setgid bits on every file of the image.
 - **`setHealthcheck`** — declare an exec-form `HEALTHCHECK` (config only, no layer).
-- **`setLabels`** — declare descriptive config labels, never the OCI keys knock stamps.
+- **`setLabels`** — declare descriptive config labels, never the OCI keys knock stamps nor those a template declares.
 - **`setUser`** — run the rebuilt image as another user. **Behavior-altering**: the import
   declares a `probe` that must exit 0 inside the rebuilt image, and the rebuild only reaches its
   destination through staging and `promote`. Under `remediate:` too, last, where it applies to a
@@ -89,7 +89,7 @@ a non-empty prefix and refuses to stamp under an empty one. The full contract is
 
 A policy can add annotations of its own next to the stamp, in `template.metadata.annotations`:
 `io.regis.*` keys, and `org.opencontainers.image.source`, the URL of the source code. It cannot
-overwrite what knock stamps. See the [template example](../reference/examples/template.md).
+overwrite what knock stamps. knock drops the `io.regis.*` annotations of the upstream image. See the [template example](../reference/examples/template.md).
 
 ## Package-level SBOM — the inventory on every image
 

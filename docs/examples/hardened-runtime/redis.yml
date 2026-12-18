@@ -3,7 +3,7 @@
 #
 # Three steps harden the image without changing what it runs: `dropSetuid` clears the
 # setuid/setgid bits, `setHealthcheck` declares an exec-form HEALTHCHECK, `setLabels` declares
-# descriptive labels (never the five OCI keys knock stamps). One step changes what it does:
+# descriptive labels (never the OCI keys knock stamps). One step changes what it does:
 # `setUser` makes the rebuilt image run as the named user instead of the user the source
 # declared. It is behavior-altering, so the import must declare a `probe`, a command that must
 # exit 0 inside the rebuilt image as that user, on every platform built, and its rebuilds only

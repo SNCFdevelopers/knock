@@ -108,7 +108,7 @@ With a non-empty prefix (knock identity + lineage):
 
 Declared by the policy, copied as is next to the stamp (`template.metadata.annotations`, ADR 0066):
 
-- `io.regis.*`
+- `io.regis.*`; the upstream's own are deleted from what knock places
 - `org.opencontainers.image.source`, the URL of the source code. knock does not know it for an image,
   so it never writes one of its own. With a git source, knock stamps the URL it fetched.
 

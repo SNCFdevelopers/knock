@@ -22,11 +22,31 @@ SHALL win. knock SHALL copy the result as is onto the manifest it places, next t
 - **WHEN** only the template changes, and the image is already placed
 - **THEN** the reconcile places nothing, and the image keeps its annotations
 
+#### Scenario: An import tries to remove a key
+
+- **WHEN** an import declares a key of the policy with an empty value
+- **THEN** the policy is refused: an import overrides a key, it does not remove it
+
+### Requirement: The operator alone speaks under `io.regis`
+
+When knock places an image from a registry, it SHALL delete the `io.regis.*` annotations the
+upstream declares, on the index and on each platform manifest. Only the template's SHALL remain.
+`setLabels` SHALL refuse `io.regis.*` and `org.opencontainers.image.source`, with a message that
+points to `spec.template.metadata.annotations`. An upstream key that contains `=` or an unprintable
+character MAY stay, since `regctl` cannot delete it.
+
+#### Scenario: The producer declared a product
+
+- **WHEN** the upstream index and a platform manifest carry `io.regis.endoflife.product`, and the
+  template declares another value
+- **THEN** the placed index carries the template's value, and the platform manifest carries none
+
 ### Requirement: A template never overwrites what knock attests
 
 A template SHALL accept only keys under `io.regis.` and the key `org.opencontainers.image.source`.
 Any other key SHALL be refused when the policy is parsed, with a message that names the key. A stamp
-prefix under `io.regis` SHALL be refused as a configuration error.
+prefix under `io.regis` SHALL be refused as a configuration error. A value SHALL have 1 to 1024
+characters and no control character. `org.opencontainers.image.source` SHALL be an `https://` URL.
 
 #### Scenario: A stamped key
 
