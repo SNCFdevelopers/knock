@@ -11,6 +11,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from knock.domain.scan.refs import pin_to_digest
 from knock.errors import ArtifactAnnotationError, ArtifactBlobPathError, ConfigError, RegctlError
 from knock.ports.registry import ImageInfo, Referrer
 
@@ -220,18 +221,42 @@ class RegctlAdapter:
         self._run(["image", "copy", *flags, src_ref, dst_ref])
 
     def annotate(
-        self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
+        self,
+        image_ref: str,
+        annotations: dict[str, str],
+        *,
+        publish_as: str | None = None,
+        drop_prefix: str | None = None,
     ) -> str:
         args = ["image", "mod", image_ref]
         # --create publishes the annotated result at another ref, so image_ref can be
         # digest-pinned; --replace rewrites the tag in place when the caller has no digest.
         args += ["--create", publish_as] if publish_as else ["--replace"]
+        # No value deletes the key, and `[*]` applies to the index and every manifest it lists
+        # (checked against regctl 0.11.5). regctl applies flags in order: delete, then set.
+        if drop_prefix:
+            for key in self._annotation_keys(image_ref, drop_prefix):
+                args += ["--annotation", f"[*]{key}"]
         for key, value in annotations.items():
             args += ["--annotation", f"{key}={value}"]
         self._run(args)
         # `image mod` prints the resulting reference, never a digest (and has no --format),
         # so the post-annotate digest still has to be read back from the published ref.
         return self._run(["image", "digest", publish_as or image_ref]).strip()
+
+    def _annotation_keys(self, image_ref: str, prefix: str) -> list[str]:
+        """The keys under `prefix`, on the manifest and on each manifest an index lists."""
+        manifest = self._json(["manifest", "get", image_ref, "--format", "{{json .}}"])
+        own = manifest.get("annotations")
+        keys = {str(k) for k in own} if isinstance(own, dict) else set()
+        entries = manifest.get("manifests")
+        for entry in entries if isinstance(entries, list) else []:
+            # not the entry's own annotations: regctl does not edit them
+            child = pin_to_digest(image_ref, str(entry["digest"]))
+            keys.update(self.get_annotations(child)[1])
+        # The producer chose these keys. Deleting `a=b` would set `a` to `b`, and an unprintable
+        # key may not fit in an argument: leave both, since no consumer asks for such a key.
+        return sorted(k for k in keys if k.startswith(prefix) and "=" not in k and k.isprintable())
 
     def delete_tag(self, image_ref: str) -> None:
         self._run(["tag", "rm", image_ref])

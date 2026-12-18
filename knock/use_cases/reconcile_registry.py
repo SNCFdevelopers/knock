@@ -45,7 +45,13 @@ from knock.domain.lifecycle import (
     build_pending_deletion_annotations,
     parse_pending_mark,
 )
-from knock.domain.mirror_policy import Archive, MirrorPolicy, RegistrySource, TransformStep
+from knock.domain.mirror_policy import (
+    TEMPLATE_ANNOTATION_NAMESPACE,
+    Archive,
+    MirrorPolicy,
+    RegistrySource,
+    TransformStep,
+)
 from knock.domain.policy_merge import resolve_imports
 from knock.domain.reconcile import (
     MirrorArtifact,
@@ -767,6 +773,8 @@ def _apply_plan(
                         template=plan.expanded.annotations,
                     ),
                     publish_as=publish_as,
+                    # regis trusts these as the operator's word: the producer's must not pass
+                    drop_prefix=f"{TEMPLATE_ANNOTATION_NAMESPACE}.",
                 )
                 # SBOM (both paths): scan the placed digest, attach one referrer per
                 # configured format. Inside the try => a generation/attach failure fails
