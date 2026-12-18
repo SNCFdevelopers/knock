@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -13,11 +13,12 @@ from knock.errors import ConfigError, CosignError
 from knock.ports.attestor import AttestationRef
 from knock.ports.registry import ImageInfo, Referrer
 from knock.use_cases.reconcile import reconcile_policies
-from knock.use_cases.report import RunReport
+from knock.use_cases.report import Operation, RunReport
 from tests.fakes.attestor import FakeAttestor
 from tests.fakes.image_builder import FakeImageBuilder
 from tests.fakes.registry import FakeRegistryPort
 from tests.fakes.reporter import FakeReporter
+from tests.fakes.sbom_generator import FakeSbomGenerator
 from tests.fakes.source import FakeSourcePort
 
 NOW = datetime(2026, 6, 11, tzinfo=UTC)
@@ -326,6 +327,121 @@ def test_sign_failure_fails_the_operation() -> None:
     report = _run(_admitted(_copy_policy()), _busybox_registry(), attestor=_SignFails())
     op = report.policies[0].targets[0].variants[0].operations[0]
     assert op.error is not None and op.error.type == "CosignError"
+
+
+# --- a failure after placement withdraws an admitted tag (#374) ---
+
+
+class _SignFails(FakeAttestor):
+    def sign(self, subject_ref: str) -> None:
+        raise CosignError("sign down")
+
+
+def _only_op(report: RunReport) -> Operation:
+    [op] = report.policies[0].targets[0].variants[0].operations
+    return op
+
+
+def test_admitted_import_whose_signature_fails_leaves_no_tag() -> None:
+    # Copied, stamped and attested, then `cosign sign` fails: the new tag must not stay
+    # in the destination unsigned. The next reconcile plans it as an import again.
+    registry = _busybox_registry()
+    report = _run(_admitted(_copy_policy()), registry, attestor=_SignFails())
+    op = _only_op(report)
+    assert op.error is not None and op.error.type == "CosignError"
+    assert op.reason == "withdrawn"
+    assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
+
+
+def test_admitted_import_whose_sbom_fails_leaves_no_tag() -> None:
+    # The SBOM comes before the signature: a syft failure is a failure after the copy too.
+    registry = _busybox_registry()
+    attestor = FakeAttestor()
+    report = _run(
+        _admitted(_copy_policy()),
+        registry,
+        attestor=attestor,
+        sbom_generator=FakeSbomGenerator(fail=True),
+        sbom_formats=["spdx-json"],
+    )
+    assert _only_op(report).error is not None
+    assert attestor.signed == []
+    assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
+
+
+def test_admitted_update_whose_signature_fails_puts_the_tag_back() -> None:
+    # The tag already named an admitted digest: it goes back to it, not away.
+    src = "docker.io/library/busybox"
+    dest = "reg.local/demo/busybox"
+    registry = FakeRegistryPort(
+        tags={src: ["1.36.0"], dest: ["1.36.0"]},
+        infos={
+            f"{src}:1.36.0": ImageInfo(
+                digest="sha256:new", created=NOW - timedelta(days=30), annotations={}
+            ),
+            f"{dest}:1.36.0": ImageInfo(
+                digest="sha256:admitted",
+                created=NOW - timedelta(days=30),
+                annotations={"org.opencontainers.image.base.digest": "sha256:old"},
+            ),
+        },
+    )
+    report = _run(_admitted(_copy_policy()), registry, attestor=_SignFails())
+    op = _only_op(report)
+    assert op.kind == "updated" and op.error is not None
+    assert op.reason == "withdrawn"
+    assert registry.copied[-1] == (f"{dest}@sha256:admitted", f"{dest}:1.36.0")
+    assert registry.deleted == []
+
+
+def test_admitted_import_failing_before_placement_has_nothing_to_withdraw() -> None:
+    # The copy lands by digest (#378): failing it never touched the tag.
+    registry = _busybox_registry(fail_copy={"reg.local/demo/busybox@sha256:s"})
+    report = _run(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
+    op = _only_op(report)
+    assert op.error is not None and op.reason is None
+    assert registry.deleted == []
+
+
+def test_admitted_import_whose_stamp_fails_has_nothing_to_withdraw() -> None:
+    # Only the stamp publishes the tag: a failed stamp leaves no tag to take back, and no
+    # "could not withdraw" noise from deleting a tag that was never written.
+    registry = _busybox_registry(fail_annotate={"reg.local/demo/busybox@sha256:s"})
+    report = _run(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
+    op = _only_op(report)
+    assert op.error is not None and op.reason is None
+    assert "could not withdraw" not in op.error.message
+    assert registry.deleted == []
+    assert all(dst != "reg.local/demo/busybox:1.36.0" for _src, dst in registry.copied)
+
+
+def test_withdrawal_that_fails_is_reported_with_the_cause() -> None:
+    registry = _busybox_registry(fail_delete={"reg.local/demo/busybox:1.36.0"})
+    report = _run(_admitted(_copy_policy()), registry, attestor=_SignFails())
+    op = _only_op(report)
+    assert op.reason is None  # the tag is still there: not withdrawn
+    assert op.error is not None
+    assert "sign down" in op.error.message
+    assert "could not withdraw" in op.error.message
+
+
+def test_withdrawn_import_does_not_move_the_alias() -> None:
+    policy = _copy_policy()
+    imp = policy.spec.imports[0]
+    tags = imp.tags.model_copy(update={"aliases": ["1"]})
+    policy.spec.imports[0] = imp.model_copy(update={"tags": tags})
+    registry = _busybox_registry()
+    _run(_admitted(policy), registry, attestor=_SignFails())
+    assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
+    assert all(dst != "reg.local/demo/busybox:1" for _src, dst in registry.copied)
+
+
+def test_non_admitted_import_failure_keeps_its_tag_for_the_backfill() -> None:
+    # Without admission there is no signature to wait for: the backfill repairs it.
+    registry = _busybox_registry()
+    report = _run(_copy_policy(), registry, attestor=_AttestFails())
+    assert _only_op(report).error is not None
+    assert registry.deleted == []
 
 
 def test_admitted_backfill_signs_alongside_the_attestation() -> None:

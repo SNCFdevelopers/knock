@@ -15,6 +15,12 @@ signer and signing-config, only after the SBOM and provenance attestations succe
 failure SHALL fail the operation. When the attestation backfill runs on an `admit: true` policy, the
 system SHALL sign the image in the same operation.
 
+An image of an `admit: true` policy SHALL NOT stay under its destination tag without its signature.
+When an operation fails after it moved the destination tag (stamp, SBOM, attestation or signature),
+the system SHALL withdraw the tag: remove it when it did not exist before the run, or put it back on
+the digest it named. The failed operation SHALL carry the reason `withdrawn`, and no alias SHALL
+move onto a withdrawn tag. A staged operation is not withdrawn: its destination tag never moved.
+
 #### Scenario: Admitted copy is signed after it is attested
 
 - **WHEN** an `admit: true` policy imports a new tag
@@ -29,6 +35,23 @@ system SHALL sign the image in the same operation.
 
 - **WHEN** attesting the output digest fails
 - **THEN** the operation fails and no signature is placed
+
+#### Scenario: A failure after the copy withdraws a new admitted tag
+
+- **WHEN** an `admit: true` policy imports a new tag and the SBOM, the attestation or the signature
+  fails
+- **THEN** the tag is removed, the operation fails with the reason `withdrawn`, and the next
+  reconcile plans the import again
+
+#### Scenario: A failure after an update puts the tag back
+
+- **WHEN** an `admit: true` policy updates a tag and the signature fails
+- **THEN** the tag names again the digest it named before the run
+
+#### Scenario: A failed withdrawal is reported
+
+- **WHEN** withdrawing the tag fails too
+- **THEN** the operation's error names both failures and carries no `withdrawn` reason
 
 #### Scenario: Admit without a signer is refused
 
