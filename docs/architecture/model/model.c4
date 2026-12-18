@@ -132,7 +132,7 @@ model {
         technology "Pure Python"
       }
       domAttestation = domain "attestation predicate (Pure Python)" {
-        description "Builds the in-toto transform Statement (predicate type /v1)."
+        description "Builds the in-toto transform Statement (predicate type /v1), and the regis declarations/v1 Statement with its read-back (domain/declarations.py)."
         technology "Pure Python"
       }
       domScan = domain "scan ingestion (Pure Python)" {

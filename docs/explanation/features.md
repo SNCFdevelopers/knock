@@ -87,9 +87,13 @@ a non-empty prefix and refuses to stamp under an empty one. The full contract is
 [provenance-stamp reference](../reference/schemas/mirror-policy.md), and the rationale is in
 [transforms & signed attestations](attestations.md).
 
-A policy can add annotations of its own next to the stamp, in `template.metadata.annotations`:
-`io.regis.*` keys, and `org.opencontainers.image.source`, the URL of the source code. It cannot
-overwrite what knock stamps. knock drops the `io.regis.*` annotations of the upstream image. See the [template example](../reference/examples/template.md).
+A policy can add one annotation of its own next to the stamp, in `template.metadata.annotations`:
+`org.opencontainers.image.source`, the URL of the source code. It cannot overwrite what knock
+stamps. See the [template example](../reference/examples/template.md).
+
+What the operator knows about an image, such as its product, goes to regis in `declarations`.
+knock signs it in an attestation on each image it places, and attests again when it changes,
+without placing the image again. See the [declarations example](../reference/examples/declarations.md).
 
 ## Package-level SBOM — the inventory on every image
 

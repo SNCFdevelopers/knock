@@ -107,12 +107,15 @@ With a non-empty prefix (knock identity + lineage):
 - `{prefix}.transform.steps`, `{prefix}.transform.version` (only when a transform ran)
 
 Declared by the policy, copied as is next to the stamp (`template.metadata.annotations`, ADR 0066):
+`org.opencontainers.image.source`, the URL of the source code. knock does not know it for an image,
+so it never writes one of its own. With a git source, knock stamps the URL it fetched. The policy
+model refuses any other key, and the stamp is written over the template.
 
-- `io.regis.*`; the upstream's own are deleted from what knock places
-- `org.opencontainers.image.source`, the URL of the source code. knock does not know it for an image,
-  so it never writes one of its own. With a git source, knock stamps the URL it fetched.
-
-An allowlist in the policy model refuses any other key, and the stamp is written over the template.
+knock writes nothing under `io.regis`, and leaves the upstream's keys there as they are: regis
+reads them as the producer's word. What the operator declares for regis (`spec.declarations`)
+goes in a signed attestation instead, `https://regis.dev/predicate/declarations/v1` (ADR 0068,
+built by `domain/declarations.py`). knock attests it on each image it places, and again on a
+digest it keeps when the declarations change.
 
 **Deliberately not stamped:** no registry / location fact (the same digest lives in many
 registries — a runtime fact resolved downstream). Immutable build facts on the artifact;

@@ -1,0 +1,34 @@
+# What the operator declares about the images this policy places, for regis to read.
+# knock signs it in a `https://regis.dev/predicate/declarations/v1` attestation; nothing
+# lands on the manifest. Needs a signer (KNOCK_ATTEST_SIGNER).
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata:
+  name: node-declared
+spec:
+  artifactType: image
+  source:
+    registry: docker.io
+    repository: library/node
+  declarations:
+    analyzers:
+      endoflife:
+        product: nodejs          # read by regis instead of guessing from the repository name
+  imports:
+    - name: v22
+      tags:
+        includeRegex: "^22\\.11\\.0$"
+      destinations:
+        - project: demo
+          repository: node
+    - name: v22-alpine
+      tags:
+        includeRegex: "^22\\.11\\.0-alpine$"
+        semverOnly: false
+      destinations:
+        - project: demo
+          repository: node-alpine
+      declarations:
+        analyzers:
+          endoflife:
+            product: nodejs-alpine   # overrides this field only, for this import

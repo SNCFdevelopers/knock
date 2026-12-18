@@ -1,0 +1,62 @@
+## MODIFIED Requirements
+
+### Requirement: A policy declares annotations for what it places
+
+A MirrorPolicy SHALL accept annotations under `spec.template.metadata.annotations` and under
+`template.metadata.annotations` of each import. The two SHALL be merged key by key, and the import
+SHALL win. knock SHALL copy the result as is onto the manifest it places, next to its stamp.
+
+#### Scenario: The import overrides one key
+
+- **WHEN** the policy declares a source URL, and an import declares another one
+- **THEN** what this import places carries the import's source URL
+
+#### Scenario: The template changes alone
+
+- **WHEN** only the template changes, and the image is already placed
+- **THEN** the reconcile places nothing, and the image keeps its annotations
+
+#### Scenario: An import tries to remove a key
+
+- **WHEN** an import declares a key of the policy with an empty value
+- **THEN** the policy is refused: an import overrides a key, it does not remove it
+
+### Requirement: A template never overwrites what knock attests
+
+A template SHALL accept only the key `org.opencontainers.image.source`.
+Any other key SHALL be refused when the policy is parsed, with a message that names the key. A stamp
+prefix under `io.regis` SHALL be refused as a configuration error. A value SHALL have 1 to 1024
+characters and no control character. `org.opencontainers.image.source` SHALL be an `https://` URL.
+
+#### Scenario: A stamped key
+
+- **WHEN** a template declares `io.knock.policy`, `org.opencontainers.image.base.name` or
+  `io.regis.endoflife.product`
+- **THEN** the policy is refused, and nothing is placed
+
+#### Scenario: A source knock fetched
+
+- **WHEN** a policy with a git source declares `org.opencontainers.image.source` in a template
+- **THEN** the policy is refused, since knock stamps the URL it fetched
+
+## REMOVED Requirements
+
+### Requirement: The operator alone speaks under `io.regis`
+
+**Reason**: regis reads the operator's declarations from a signed attestation, and an annotation
+as the producer's word.
+**Migration**: declare the keys under `spec.declarations.analyzers`.
+
+## ADDED Requirements
+
+### Requirement: knock leaves `io.regis` to the producer
+
+knock SHALL write no annotation under `io.regis`, and SHALL keep the upstream's. `setLabels` SHALL
+refuse `io.regis.*`, with a message that points to `spec.declarations.analyzers`, and
+`org.opencontainers.image.source`, with a message that points to
+`spec.template.metadata.annotations`.
+
+#### Scenario: The producer declared a product
+
+- **WHEN** the upstream index carries `io.regis.endoflife.product`
+- **THEN** the placed index carries it unchanged

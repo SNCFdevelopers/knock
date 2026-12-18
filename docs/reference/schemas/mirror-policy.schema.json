@@ -43,6 +43,39 @@
       "title": "ArtifactType",
       "type": "string"
     },
+    "Declarations": {
+      "additionalProperties": false,
+      "properties": {
+        "analyzers": {
+          "description": "Inputs of regis analyzers, by analyzer then field, as regis `--meta analyzers.<analyzer>.<field>` takes them (`endoflife: {product: nodejs}`). Names are lower case; a value is 1 to 1024 characters, without control characters. knock does not check them against regis's schemas: regis does, when it reads the attestation.",
+          "patternProperties": {
+            "^[a-z0-9]+([_-][a-z0-9]+)*$": {
+              "patternProperties": {
+                "^[a-z0-9]+([_-][a-z0-9]+)*$": {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "not": {
+                    "pattern": "[\\u0000-\\u001f\\u007f-\\u009f]"
+                  },
+                  "type": "string"
+                }
+              },
+              "propertyNames": {
+                "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+              },
+              "type": "object"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+          },
+          "title": "Analyzers",
+          "type": "object"
+        }
+      },
+      "title": "Declarations",
+      "type": "object"
+    },
     "Defaults": {
       "additionalProperties": false,
       "properties": {
@@ -413,6 +446,18 @@
           ],
           "default": null,
           "description": "Template of this import; its annotations override the policy's, key by key. An import can change a key of the policy, not remove it. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: an artifact already placed keeps its annotations until its next placement."
+        },
+        "declarations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Declarations"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Declarations of this import; a field overrides the policy's, analyzer by analyzer and field by field. An import can change a field of the policy, not remove it. knock signs them in a `https://regis.dev/predicate/declarations/v1` attestation on every image it places, and attests again an image already placed when they change. Requires a configured signer, and a registry source."
         }
       },
       "required": [
@@ -547,6 +592,18 @@
           "default": null,
           "description": "Template for every import. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: an artifact already placed keeps its annotations until its next placement."
         },
+        "declarations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Declarations"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the operator declares about every image the policy places, for regis to read. knock signs them in a `https://regis.dev/predicate/declarations/v1` attestation on every image it places, and attests again an image already placed when they change. Requires a configured signer, and a registry source."
+        },
         "imports": {
           "description": "One or more import profiles (at least one).",
           "items": {
@@ -659,9 +716,9 @@
               }
             }
           ],
-          "description": "Manifest annotations knock copies as is onto what it places, next to its own stamp. Accepted keys: `io.regis.*` in lower case, and `org.opencontainers.image.source` (the `https://` URL of the source code; refused with a git source, whose URL knock stamps itself). A value is 1 to 1024 characters, without control characters.",
+          "description": "Manifest annotations knock copies as is onto what it places, next to its own stamp. The one accepted key is `org.opencontainers.image.source`: the `https://` URL of the source code, refused with a git source, whose URL knock stamps itself. A value is 1 to 1024 characters, without control characters.",
           "propertyNames": {
-            "pattern": "^(io\\.regis(\\.[a-z0-9]+([_-][a-z0-9]+)*)+|org\\.opencontainers\\.image\\.source)$"
+            "pattern": "^org\\.opencontainers\\.image\\.source$"
           },
           "title": "Annotations",
           "type": "object"

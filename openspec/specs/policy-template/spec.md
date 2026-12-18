@@ -14,8 +14,8 @@ SHALL win. knock SHALL copy the result as is onto the manifest it places, next t
 
 #### Scenario: The import overrides one key
 
-- **WHEN** the policy declares a product and a source URL, and an import declares another product
-- **THEN** what this import places carries the import's product and the policy's source URL
+- **WHEN** the policy declares a source URL, and an import declares another one
+- **THEN** what this import places carries the import's source URL
 
 #### Scenario: The template changes alone
 
@@ -27,30 +27,29 @@ SHALL win. knock SHALL copy the result as is onto the manifest it places, next t
 - **WHEN** an import declares a key of the policy with an empty value
 - **THEN** the policy is refused: an import overrides a key, it does not remove it
 
-### Requirement: The operator alone speaks under `io.regis`
+### Requirement: knock leaves `io.regis` to the producer
 
-When knock places an image from a registry, it SHALL delete the `io.regis.*` annotations the
-upstream declares, on the index and on each platform manifest. Only the template's SHALL remain.
-`setLabels` SHALL refuse `io.regis.*` and `org.opencontainers.image.source`, with a message that
-points to `spec.template.metadata.annotations`. An upstream key that contains `=` or an unprintable
-character MAY stay, since `regctl` cannot delete it.
+knock SHALL write no annotation under `io.regis`, and SHALL keep the upstream's. `setLabels` SHALL
+refuse `io.regis.*`, with a message that points to `spec.declarations.analyzers`, and
+`org.opencontainers.image.source`, with a message that points to
+`spec.template.metadata.annotations`.
 
 #### Scenario: The producer declared a product
 
-- **WHEN** the upstream index and a platform manifest carry `io.regis.endoflife.product`, and the
-  template declares another value
-- **THEN** the placed index carries the template's value, and the platform manifest carries none
+- **WHEN** the upstream index carries `io.regis.endoflife.product`
+- **THEN** the placed index carries it unchanged
 
 ### Requirement: A template never overwrites what knock attests
 
-A template SHALL accept only keys under `io.regis.` and the key `org.opencontainers.image.source`.
+A template SHALL accept only the key `org.opencontainers.image.source`.
 Any other key SHALL be refused when the policy is parsed, with a message that names the key. A stamp
 prefix under `io.regis` SHALL be refused as a configuration error. A value SHALL have 1 to 1024
 characters and no control character. `org.opencontainers.image.source` SHALL be an `https://` URL.
 
 #### Scenario: A stamped key
 
-- **WHEN** a template declares `io.knock.policy` or `org.opencontainers.image.base.name`
+- **WHEN** a template declares `io.knock.policy`, `org.opencontainers.image.base.name` or
+  `io.regis.endoflife.product`
 - **THEN** the policy is refused, and nothing is placed
 
 #### Scenario: A source knock fetched

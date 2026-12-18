@@ -7,7 +7,8 @@ copy-path example end to end.
 
 - [Reference policy](reference.md) — the reference policy the demo reconciles: copy (busybox) and rebuild (debian-tz) in one self-contained pass.
 - [Redis: semver selection](redis.md) — semver selection and alias tracking over a real image (redis 7.2.x).
-- [Template annotations](template.md) — annotations the policy declares for the images it places, read by regis.
+- [Template annotations](template.md) — the source URL the policy declares for the images it places.
+- [Declarations for regis](declarations.md) — what the operator declares about an image, signed for regis to read.
 - [Hardened rebuild](hardened.md) — rebuild path with org hardening: inject internal CA, rewrite package sources.
 - [Attested rebuild](attested.md) — rebuild path with signed in-toto attestations (SLSA + knock transform).
 - [Repair rebuild](repaired.md) — rebuild path that upgrades OS packages from the internal mirror, on an operator-chosen epoch.
