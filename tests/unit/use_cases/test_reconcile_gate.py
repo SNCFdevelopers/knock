@@ -148,8 +148,8 @@ def test_plan_out_marks_a_settled_upstream_move_as_update() -> None:
 def test_apply_plan_places_only_approved_operations() -> None:
     registry = _registry()
     report = _run(_policy(), registry, _approve(_entry("1.36.0", "sha256:s36")))
-    assert registry.copied[0] == (f"{SRC}@sha256:s36", f"{DEST}:1.36.0")
-    assert not any(dst == f"{DEST}:1.37.0" for _src, dst in registry.copied)
+    assert registry.copied[0] == (f"{SRC}@sha256:s36", f"{DEST}@sha256:s36")
+    assert not any(dst == f"{DEST}@sha256:s37" for _src, dst in registry.copied)
     kinds = {op.out_tag: op.kind for op in _ops(report)}
     assert kinds["1.36.0"] == "imported"
     assert kinds["1.37.0"] == "withheld"
