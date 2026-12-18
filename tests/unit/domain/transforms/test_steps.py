@@ -1,3 +1,8 @@
+import shutil
+import subprocess
+
+import pytest
+
 from knock.domain.transforms.base import ContextFile, Fragment, ResolvedResource, ResourceRef
 from knock.domain.transforms.steps import (
     InjectCA,
@@ -35,8 +40,42 @@ def test_inject_ca_fragment_copies_and_updates_trust_store() -> None:
     )
 
 
-def _mirror(apt: str | None = None, apk: str | None = None) -> ResolvedResource:
-    return ResolvedResource(kind="packageMirror", name="corp", apt=apt, apk=apk)
+def _mirror(
+    apt: str | None = None,
+    apk: str | None = None,
+    apt_strip_path: str | None = None,
+    apk_strip_path: str | None = None,
+) -> ResolvedResource:
+    return ResolvedResource(
+        kind="packageMirror",
+        name="corp",
+        apt=apt,
+        apk=apk,
+        apt_strip_path=apt_strip_path,
+        apk_strip_path=apk_strip_path,
+    )
+
+
+def _sed_expression(run: str, target: str) -> str:
+    """The sed expression the RUN line applies to `target`."""
+    marker = "sed -ri '"
+    for part in run.split("; "):
+        if part.endswith(f"{target}; fi") or part.endswith(target):
+            start = part.index(marker) + len(marker)
+            return part[start : part.index("'", start)]
+    raise AssertionError(f"no sed on {target} in {run!r}")
+
+
+def _apply(expression: str, text: str) -> str:
+    """Run the rendered sed expression on `text`, as the rebuild does."""
+    if shutil.which("sed") is None:
+        pytest.skip("sed not installed")
+    # `-E` on stdin rather than the rendered `-ri`: BSD sed (macOS) reads `-i`'s next
+    # argument as a backup suffix; the expression is the same.
+    out = subprocess.run(
+        ["sed", "-E", expression], input=text.encode(), capture_output=True, check=True
+    )
+    return out.stdout.decode()
 
 
 def test_rewrite_resource_refs_one_mirror() -> None:
@@ -73,6 +112,72 @@ def test_rewrite_fragment_apt_only_omits_apk() -> None:
     (run,) = frag.instructions
     assert "/etc/apt/sources.list" in run
     assert "/etc/apk/repositories" not in run
+
+
+def test_rewrite_apk_keeps_the_original_path_without_strip_path() -> None:
+    p = RewritePackageSources.params_model(mirror="corp")
+    (run,) = RewritePackageSources().fragment(p, (_mirror(apk="http://m.example/os"),)).instructions
+    out = _apply(
+        _sed_expression(run, "/etc/apk/repositories"),
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\n",
+    )
+    assert out == "http://m.example/os/alpine/v3.23/main\n"
+
+
+def test_rewrite_apk_strips_the_path_a_root_mirror_does_not_serve() -> None:
+    # Regression for #375: a mirror serving `v3.23/main` at its root got
+    # `<mirror>/alpine/v3.23/main` and `apk upgrade` failed on a 404.
+    p = RewritePackageSources.params_model(mirror="corp")
+    resources = (_mirror(apk="http://m.example/os/alpine", apk_strip_path="/alpine"),)
+    (run,) = RewritePackageSources().fragment(p, resources).instructions
+    out = _apply(
+        _sed_expression(run, "/etc/apk/repositories"),
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/main\n"
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/community\n"
+        "https://other.example/alpinex/edge/testing\n",
+    )
+    assert out == (
+        "http://m.example/os/alpine/v3.23/main\n"
+        "http://m.example/os/alpine/v3.23/community\n"
+        # a path that does not start with the strip path keeps it
+        "http://m.example/os/alpine/alpinex/edge/testing\n"
+    )
+
+
+def test_rewrite_apt_strip_path_applies_to_every_apt_file() -> None:
+    p = RewritePackageSources.params_model(mirror="corp")
+    resources = (_mirror(apt="https://m.example/ubuntu-mirror", apt_strip_path="/ubuntu"),)
+    (run,) = RewritePackageSources().fragment(p, resources).instructions
+    for target in (
+        "/etc/apt/sources.list",
+        "/etc/apt/sources.list.d/*.list",
+        "/etc/apt/sources.list.d/*.sources",
+    ):
+        out = _apply(
+            _sed_expression(run, target),
+            "deb http://archive.ubuntu.com/ubuntu noble main\n"
+            "URIs: http://security.ubuntu.com/ubuntu/\n",
+        )
+        assert out == (
+            "deb https://m.example/ubuntu-mirror noble main\n"
+            "URIs: https://m.example/ubuntu-mirror/\n"
+        )
+
+
+def test_rewrite_strip_path_escapes_its_dots() -> None:
+    p = RewritePackageSources.params_model(mirror="corp")
+    resources = (_mirror(apk="https://m", apk_strip_path="/a.b"),)
+    (run,) = RewritePackageSources().fragment(p, resources).instructions
+    assert _sed_expression(run, "/etc/apk/repositories") == (
+        "s#https?://[^/[:space:]]+(/a\\.b)?([/[:space:]]|$)#https://m\\2#g"
+    )
+
+
+def test_rewrite_strip_path_of_one_manager_leaves_the_other_alone() -> None:
+    p = RewritePackageSources.params_model(mirror="corp")
+    resources = (_mirror(apt="https://m", apk="https://m", apk_strip_path="/alpine"),)
+    (run,) = RewritePackageSources().fragment(p, resources).instructions
+    assert _sed_expression(run, "/etc/apt/sources.list") == "s#https?://[^/]+#https://m#g"
 
 
 def test_set_timezone_has_no_resource_refs() -> None:

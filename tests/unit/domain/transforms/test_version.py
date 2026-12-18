@@ -3,7 +3,9 @@ from knock.domain.transforms.base import ResolvedResource, ResolvedStep
 from knock.domain.transforms.render import transform_version
 
 
-def _steps(cert_content: str = "PEM", apt: str = "https://m") -> list[ResolvedStep]:
+def _steps(
+    cert_content: str = "PEM", apt: str = "https://m", apt_strip_path: str | None = None
+) -> list[ResolvedStep]:
     return [
         ResolvedStep(
             TransformStep(name="injectCA", params={"certs": ["corp"]}),
@@ -15,7 +17,11 @@ def _steps(cert_content: str = "PEM", apt: str = "https://m") -> list[ResolvedSt
         ),
         ResolvedStep(
             TransformStep(name="rewritePackageSources", params={"mirror": "corp"}),
-            (ResolvedResource(kind="packageMirror", name="corp", apt=apt),),
+            (
+                ResolvedResource(
+                    kind="packageMirror", name="corp", apt=apt, apt_strip_path=apt_strip_path
+                ),
+            ),
         ),
     ]
 
@@ -33,6 +39,13 @@ def test_version_changes_with_cert_content() -> None:
 
 def test_version_changes_with_mirror_url() -> None:
     assert transform_version(_steps(apt="https://a")) != transform_version(_steps(apt="https://b"))
+
+
+def test_version_changes_with_the_strip_path() -> None:
+    assert transform_version(_steps()) != transform_version(_steps(apt_strip_path="/debian"))
+    assert transform_version(_steps(apt_strip_path="/a")) != transform_version(
+        _steps(apt_strip_path="/b")
+    )
 
 
 def test_version_changes_with_params() -> None:

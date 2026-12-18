@@ -38,6 +38,17 @@ export KNOCK_TRANSFORM_CA_CERTS='{"corp": {"path": "/etc/knock/certs/corp-root.p
 export KNOCK_TRANSFORM_PACKAGE_MIRRORS='{"corp": {"apt": "https://mirror.corp/debian", "apk": "https://mirror.corp/alpine"}}'
 ```
 
+`rewritePackageSources` replaces the scheme and host of each source URL and keeps its path:
+`https://dl-cdn.alpinelinux.org/alpine/v3.23/main` becomes `https://mirror.corp/alpine/alpine/v3.23/main`.
+When the mirror serves the tree at its root instead (`https://mirror.corp/alpine/v3.23/main`), name
+the leading path it does not serve with `apk_strip_path` (or `apt_strip_path`):
+
+```bash
+export KNOCK_TRANSFORM_PACKAGE_MIRRORS='{"corp": {"apk": "https://mirror.corp/alpine", "apk_strip_path": "/alpine"}}'
+```
+
+A URL whose path does not start with the strip path keeps its path.
+
 ## 3. Reconcile (rebuild)
 
 ```bash

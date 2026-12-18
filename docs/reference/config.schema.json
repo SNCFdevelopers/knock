@@ -104,6 +104,32 @@
           "default": null,
           "description": "Override URL for the apk package source (at least one of `apt` | `apk`).",
           "title": "Apk"
+        },
+        "apt_strip_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leading path of each original apt source URL that the mirror does not serve, e.g. `/ubuntu`: dropped when the host is replaced by `apt`. Unset keeps the original path.",
+          "title": "Apt Strip Path"
+        },
+        "apk_strip_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leading path of each original apk repository URL that the mirror does not serve, e.g. `/alpine` for a mirror that serves `v3.23/main` at its root: dropped when the host is replaced by `apk`. Unset keeps the original path.",
+          "title": "Apk Strip Path"
         }
       },
       "title": "PackageMirror",

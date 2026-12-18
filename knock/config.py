@@ -7,6 +7,7 @@ See spec §6.1.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -126,6 +127,9 @@ class CACertSource(BaseModel):
         return self
 
 
+_STRIP_PATH_RE = re.compile(r"^(?:/(?!\.\.?(?:/|\Z))[A-Za-z0-9._-]+)+\Z")
+
+
 class PackageMirror(BaseModel):
     """Override URLs for one or more OS package managers during image hardening."""
 
@@ -139,11 +143,40 @@ class PackageMirror(BaseModel):
         default=None,
         description="Override URL for the apk package source (at least one of `apt` | `apk`).",
     )
+    apt_strip_path: str | None = Field(
+        default=None,
+        description="Leading path of each original apt source URL that the mirror does not "
+        "serve, e.g. `/ubuntu`: dropped when the host is replaced by `apt`. Unset keeps "
+        "the original path.",
+    )
+    apk_strip_path: str | None = Field(
+        default=None,
+        description="Leading path of each original apk repository URL that the mirror does "
+        "not serve, e.g. `/alpine` for a mirror that serves `v3.23/main` at its root: "
+        "dropped when the host is replaced by `apk`. Unset keeps the original path.",
+    )
+
+    @field_validator("apt_strip_path", "apk_strip_path")
+    @classmethod
+    def _plain_path(cls, value: str | None) -> str | None:
+        # The value is written into a sed regex inside a RUN line: only plain path
+        # segments are accepted, so it can neither break out of the quoting nor carry
+        # regex syntax beyond `.`, which the renderer escapes.
+        if value is not None and not _STRIP_PATH_RE.match(value):
+            raise ValueError(
+                f"invalid strip path {value!r}: expected an absolute path such as "
+                "`/alpine` (segments of [A-Za-z0-9._-], no trailing slash, no '..')"
+            )
+        return value
 
     @model_validator(mode="after")
     def _at_least_one(self) -> PackageMirror:
         if self.apt is None and self.apk is None:
             raise ValueError("a package mirror needs at least one of apt | apk")
+        if self.apt is None and self.apt_strip_path is not None:
+            raise ValueError("apt_strip_path needs apt")
+        if self.apk is None and self.apk_strip_path is not None:
+            raise ValueError("apk_strip_path needs apk")
         return self
 
 

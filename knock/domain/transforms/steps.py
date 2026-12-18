@@ -57,6 +57,25 @@ class InjectCA(TransformStepCompiler[_InjectCAParams]):
         )
 
 
+def _host_swap(mirror: str, strip_path: str | None) -> str:
+    """The sed expression that points each source URL at `mirror`.
+
+    Without `strip_path`, only the scheme and host are replaced and the original path is
+    kept (`http://cdn/alpine/v3.23/main` becomes `<mirror>/alpine/v3.23/main`). With it,
+    a leading path equal to `strip_path` is dropped as well, for a mirror that serves the
+    tree at its root (`<mirror>/v3.23/main`); a URL whose path does not start with it keeps
+    its path. One expression, so the mirror URL just written is never rewritten again.
+    """
+    if strip_path is None:
+        return f"s#https?://[^/]+#{mirror}#g"
+    # The config validator admits only [A-Za-z0-9._-] segments; `.` is the one ERE
+    # metacharacter among them.
+    prefix = strip_path.replace(".", "\\.")
+    # The prefix must end a path segment: followed by `/`, by the blank that ends a one-line
+    # apt entry (`.../ubuntu noble main`), or by the end of the line. That character is kept.
+    return f"s#https?://[^/[:space:]]+({prefix})?([/[:space:]]|$)#{mirror}\\2#g"
+
+
 class _RewritePackageSourcesParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mirror: str = Field(min_length=1)
@@ -75,24 +94,24 @@ class RewritePackageSources(TransformStepCompiler[_RewritePackageSourcesParams])
         (m,) = resources
         rewrites: list[str] = []
         if m.apt:
+            swap = _host_swap(m.apt, m.apt_strip_path)
             rewrites.append(
-                f"if [ -f /etc/apt/sources.list ]; then "
-                f"sed -ri 's#https?://[^/]+#{m.apt}#g' /etc/apt/sources.list; fi"
+                f"if [ -f /etc/apt/sources.list ]; then sed -ri '{swap}' /etc/apt/sources.list; fi"
             )
             rewrites.append(
                 f"if ls /etc/apt/sources.list.d/*.list >/dev/null 2>&1; then "
-                f"sed -ri 's#https?://[^/]+#{m.apt}#g' /etc/apt/sources.list.d/*.list; fi"
+                f"sed -ri '{swap}' /etc/apt/sources.list.d/*.list; fi"
             )
             # deb822 (Debian 12 / Ubuntu 24.04+): the host lives in the `URIs:` field as a
             # plain URL, so the same host-swap sed applies; `Signed-By:` is a path, not http(s).
             rewrites.append(
                 f"if ls /etc/apt/sources.list.d/*.sources >/dev/null 2>&1; then "
-                f"sed -ri 's#https?://[^/]+#{m.apt}#g' /etc/apt/sources.list.d/*.sources; fi"
+                f"sed -ri '{swap}' /etc/apt/sources.list.d/*.sources; fi"
             )
         if m.apk:
+            swap = _host_swap(m.apk, m.apk_strip_path)
             rewrites.append(
-                f"if [ -f /etc/apk/repositories ]; then "
-                f"sed -ri 's#https?://[^/]+#{m.apk}#g' /etc/apk/repositories; fi"
+                f"if [ -f /etc/apk/repositories ]; then sed -ri '{swap}' /etc/apk/repositories; fi"
             )
         instructions = ("RUN set -eux; " + "; ".join(rewrites),) if rewrites else ()
         return Fragment(instructions=instructions)
