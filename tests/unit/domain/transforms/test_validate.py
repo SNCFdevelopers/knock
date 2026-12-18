@@ -159,10 +159,15 @@ def test_rejects_a_label_key_knock_stamps(key: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "key", ["org.opencontainers.image.source", "io.regis", "io.regis.endoflife.product"]
+    ("key", "where"),
+    [
+        ("org.opencontainers.image.source", r"spec\.template\.metadata\.annotations"),
+        ("io.regis", r"spec\.declarations\.analyzers"),
+        ("io.regis.endoflife.product", r"spec\.declarations\.analyzers"),
+    ],
 )
-def test_sends_a_template_key_to_the_template(key: str) -> None:
-    with pytest.raises(PolicyValidationError, match=r"spec\.template\.metadata\.annotations") as e:
+def test_sends_an_operator_key_where_the_policy_declares_it(key: str, where: str) -> None:
+    with pytest.raises(PolicyValidationError, match=where) as e:
         validate_transform_steps([_step("setLabels", {"labels": {key: "x"}})])
     assert key in str(e.value)
     assert "stamped by knock" not in str(e.value)

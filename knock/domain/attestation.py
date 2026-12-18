@@ -73,7 +73,7 @@ class TransformPredicate(BaseModel):
     remediation: RemediationFact | None = None
 
 
-def _subject_digest(digest: str) -> dict[str, str]:
+def in_toto_digest(digest: str) -> dict[str, str]:
     """`sha256:abc` -> `{"sha256": "abc"}` (the in-toto subject digest shape)."""
     algo, sep, value = digest.partition(":")
     if not sep:
@@ -133,7 +133,7 @@ def build_transform_statement(
     )
     return {
         "_type": STATEMENT_TYPE,
-        "subject": [{"name": subject_name, "digest": _subject_digest(subject_digest)}],
+        "subject": [{"name": subject_name, "digest": in_toto_digest(subject_digest)}],
         "predicateType": PREDICATE_TYPE,
         # exclude_none: an unremediated predicate stays byte-identical to what /v1 always was
         "predicate": predicate.model_dump(by_alias=True, exclude_none=True),

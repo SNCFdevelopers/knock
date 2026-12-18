@@ -88,7 +88,6 @@ spec:
       template:
         metadata:
           annotations:
-            io.regis.endoflife.product: redis
             org.opencontainers.image.source: https://github.com/redis/redis
       tags: { includeRegex: "^7\\\\.", aliases: ["{major}.{minor}", "latest"] }
       destinations: [{ project: lib, repository: redis }]
@@ -191,9 +190,7 @@ def test_reconcile_copies_new_tags_and_stamps() -> None:
     assert stamped[pinned]["io.knock.owners"] == "group:default/platform-data"
     assert stamped[pinned]["org.opencontainers.image.title"] == "redis"
     assert stamped[pinned]["org.opencontainers.image.vendor"] == "ACME Platform"
-    assert stamped[pinned]["io.regis.endoflife.product"] == "redis"
     assert stamped[pinned]["org.opencontainers.image.source"] == "https://github.com/redis/redis"
-    assert fake.dropped_prefixes == ["io.regis."] * 2  # the producer's own never pass
     assert ("harbor.corp/lib/redis:7.3.0", "harbor.corp/lib/redis:latest") in fake.copied
     assert report.totals.imported == 2
 

@@ -14,7 +14,11 @@ class FakeAttestor:
         predicates: list[VerifiedPredicate] | None = None,
         image_signed: bool = False,
         attestation_verifies: bool = True,
+        statements: dict[str, list[dict[str, Any]]] | None = None,
     ) -> None:
+        # subject ref -> statements already attached before the run (seeded)
+        self._statements = statements or {}
+        self.predicates_read: list[tuple[str, str]] = []
         self.attested_checks: list[tuple[str, str]] = []
         self._attestation_verifies = attestation_verifies
         self.attested: list[tuple[str, dict[str, Any]]] = []
@@ -39,6 +43,16 @@ class FakeAttestor:
             raise CosignError("fake attestor configured to fail")
         self.verified.append((subject_ref, predicate_type))
         return list(self._predicates)
+
+    def predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
+        if self._fail:
+            raise CosignError("fake attestor configured to fail")
+        self.predicates_read.append((subject_ref, predicate_type))
+        attached = [
+            *self._statements.get(subject_ref, []),
+            *(s for r, s in self.attested if r == subject_ref),
+        ]
+        return [s["predicate"] for s in attached if s.get("predicateType") == predicate_type]
 
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         if self._fail:

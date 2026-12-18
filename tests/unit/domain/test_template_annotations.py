@@ -13,8 +13,8 @@ from knock.domain.mirror_policy import MirrorPolicy, mirror_policy_json_schema, 
 from knock.domain.policy_merge import resolve_imports
 from knock.errors import PolicyValidationError
 
-PRODUCT = "io.regis.endoflife.product"
 SOURCE = "org.opencontainers.image.source"
+NODE = "https://github.com/nodejs/node"
 REGISTRY = {"registry": "docker.io", "repository": "library/node"}
 GIT = {"url": "https://github.com/example/skill.git", "ref": "main"}
 
@@ -55,12 +55,12 @@ def _parse(document: dict[str, Any]) -> MirrorPolicy:
     ("policy", "imported", "expected"),
     [
         (None, None, {}),
-        ({PRODUCT: "nodejs"}, None, {PRODUCT: "nodejs"}),
-        (None, {PRODUCT: "nodejs"}, {PRODUCT: "nodejs"}),
+        ({SOURCE: NODE}, None, {SOURCE: NODE}),
+        (None, {SOURCE: NODE}, {SOURCE: NODE}),
         (
-            {PRODUCT: "nodejs", SOURCE: "https://github.com/nodejs/node"},
-            {PRODUCT: "node-lts"},
-            {PRODUCT: "node-lts", SOURCE: "https://github.com/nodejs/node"},
+            {SOURCE: NODE},
+            {SOURCE: "https://github.com/nodejs/lts"},
+            {SOURCE: "https://github.com/nodejs/lts"},
         ),
     ],
 )
@@ -79,14 +79,9 @@ REFUSED = [
     "org.opencontainers.image.revision",
     "org.opencontainers.image.source.x",
     "com.example.team",
-    "io.regis.",
+    "io.regis.endoflife.product",
     "io.regisfoo",
-    "io.regis.a=b",
     "io.regis",
-    "io.regis..x",
-    "io.regis.-",
-    "io.regis.a-",
-    "io.regis.Product",
 ]
 
 
@@ -103,20 +98,22 @@ def test_refuses_a_key_outside_the_allowlist(key: str, level: str) -> None:
 
 def test_refuses_a_key_that_ends_with_a_newline() -> None:
     with pytest.raises(PolicyValidationError, match="cannot be set by a policy"):
-        _parse(_document({"io.regis.a\n": "x"}))
+        _parse(_document({SOURCE + "\n": NODE}))
+
+
+def test_sends_a_regis_key_to_the_declarations() -> None:
+    with pytest.raises(PolicyValidationError, match=r"declarations\.analyzers"):
+        _parse(_document({"io.regis.endoflife.product": "nodejs"}))
 
 
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     [
-        (PRODUCT, "", "at least 1 character"),  # so an import cannot remove a policy's key
-        (SOURCE, "", "at least 1 character"),
-        (PRODUCT, "x" * 1025, "at most 1024 characters"),
-        (PRODUCT, "node\njs", "control character"),
-        (PRODUCT, "node\x00", "control character"),
-        (PRODUCT, "node\x1b[31m", "control character"),
-        (PRODUCT, "node\x7f", "control character"),
-        (PRODUCT, "node\x85", "control character"),
+        (SOURCE, "", "at least 1 character"),  # so an import cannot remove a policy's key
+        (SOURCE, "https://" + "x" * 1017, "at most 1024 characters"),
+        (SOURCE, NODE + "\x00", "control character"),
+        (SOURCE, NODE + "\x1b[31m", "control character"),
+        (SOURCE, NODE + "\x85", "control character"),
         (SOURCE, "nodejs", "https://"),
         (SOURCE, "http://github.com/nodejs/node", "https://"),
         (SOURCE, "https://", "https://"),
@@ -133,11 +130,7 @@ def test_refuses_a_value(key: str, value: str, message: str, level: str) -> None
 
 
 def test_accepts_the_values_at_the_limits() -> None:
-    annotations = {
-        PRODUCT: "x" * 1024,
-        "io.regis.end_of-life.a1": "Node.js é",
-        SOURCE: "https://github.com/nodejs/node",
-    }
+    annotations = {SOURCE: "https://" + "é" * 1016}
     document = _document(annotations)
     [resolved] = resolve_imports(_parse(document).spec)
     assert resolved.annotations == annotations
@@ -145,7 +138,7 @@ def test_accepts_the_values_at_the_limits() -> None:
 
 
 def test_the_template_holds_annotations_only() -> None:
-    document = _document({PRODUCT: "nodejs"})
+    document = _document({SOURCE: NODE})
     document["spec"]["template"]["metadata"]["labels"] = {"a": "b"}
     with pytest.raises(PolicyValidationError, match="labels"):
         _parse(document)
@@ -156,8 +149,3 @@ def test_a_git_source_refuses_a_declared_source(level: str) -> None:
     # knock fetched that repository itself: the URL is a fact it attests
     with pytest.raises(PolicyValidationError, match="git source"):
         _parse(_document(**{level: {SOURCE: "https://github.com/else/where"}}, git=True))
-
-
-def test_a_git_source_accepts_the_other_keys() -> None:
-    [resolved] = resolve_imports(_parse(_document({PRODUCT: "x"}, git=True)).spec)
-    assert resolved.annotations == {PRODUCT: "x"}

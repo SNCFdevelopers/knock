@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import base64
+
+import pytest
+
 from knock.adapters.cosign_cli import CosignAdapter
 from knock.config import AttestSettings
 from knock.ports.attestor import VerifiedPredicate
@@ -17,6 +21,31 @@ def test_verify_returns_predicate(fake_bin_path, monkeypatch):
     assert out == [
         VerifiedPredicate(summary={"vuln.critical": "0"}, attested_at="2026-06-24T00:00:00+00:00")
     ]
+
+
+DECLARATIONS = "https://regis.dev/predicate/declarations/v1"
+
+
+def test_predicates_returns_each_verified_predicate_as_signed(fake_bin_path, monkeypatch):
+    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verified")
+    pred = '{"analyzers": {"endoflife": {"product": "nodejs"}}, "attested_at": "t"}'
+    monkeypatch.setenv("FAKE_COSIGN_PRED", pred)
+    assert _adapter().predicates(SUBJECT, DECLARATIONS) == [
+        {"analyzers": {"endoflife": {"product": "nodejs"}}, "attested_at": "t"}
+    ]
+
+
+@pytest.mark.parametrize("scenario", ["none", "verifyfail"])
+def test_predicates_unverifiable_is_empty_list(fake_bin_path, monkeypatch, scenario):
+    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", scenario)
+    assert _adapter().predicates(SUBJECT, DECLARATIONS) == []
+
+
+def test_predicates_skips_a_malformed_line() -> None:
+    from knock.adapters.cosign_cli import _parse_predicates
+
+    line = '{"payload": "' + base64.b64encode(b'{"predicate": 3}').decode() + '"}'
+    assert _parse_predicates("not json\n{}\n" + line + "\n") == []
 
 
 def test_verify_none_is_empty_list(fake_bin_path, monkeypatch):
