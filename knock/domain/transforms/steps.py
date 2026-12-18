@@ -7,6 +7,7 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from knock.domain.mirror_policy import OCI_SOURCE, TEMPLATE_ANNOTATION_NAMESPACE
 from knock.domain.transforms.base import (
     ContextFile,
     Fragment,
@@ -258,15 +259,21 @@ class SetHealthcheck(TransformStepCompiler[_SetHealthcheckParams]):
 _LABEL_KEY = re.compile(r"^[a-z0-9]+([._-][a-z0-9]+)*$")
 
 # The keys knock stamps (domain/stamp.py): a policy must not contradict the provenance.
+# `image.source` is not one of them for an image: see `_is_template_key`.
 STAMPED_LABEL_KEYS = frozenset(
     {
-        "org.opencontainers.image.source",
         "org.opencontainers.image.revision",
         "org.opencontainers.image.base.name",
         "org.opencontainers.image.base.digest",
         "org.opencontainers.image.created",
     }
 )
+
+
+def _is_template_key(key: str) -> bool:
+    """What a policy declares as a template annotation: as a config label, regis and scanners
+    would read it as the producer's word, not the operator's."""
+    return key == OCI_SOURCE or f"{key}.".startswith(f"{TEMPLATE_ANNOTATION_NAMESPACE}.")
 
 
 class _SetLabelsParams(BaseModel):
@@ -279,6 +286,11 @@ class _SetLabelsParams(BaseModel):
         for key, value in labels.items():
             if key in STAMPED_LABEL_KEYS:
                 raise ValueError(f"label {key!r} is stamped by knock and cannot be set by a policy")
+            if _is_template_key(key):
+                raise ValueError(
+                    f"label {key!r} would be read as the image producer's: declare it in "
+                    "`spec.template.metadata.annotations` instead"
+                )
             if not _LABEL_KEY.match(key):
                 raise ValueError(f"label key {key!r} is not a lower-case dotted name")
             if "\n" in value:
@@ -287,7 +299,7 @@ class _SetLabelsParams(BaseModel):
 
 
 class SetLabels(TransformStepCompiler[_SetLabelsParams]):
-    """Declare config labels, except the ones knock stamps."""
+    """Declare config labels, except the ones knock stamps or a template declares."""
 
     name = "setLabels"
     params_model = _SetLabelsParams

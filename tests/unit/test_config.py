@@ -39,6 +39,15 @@ def test_label_prefix_default(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Settings().label_prefix == "io.knock"
 
 
+@pytest.mark.parametrize("prefix", ["io.regis", "io.regis.knock"])
+def test_label_prefix_refuses_the_namespace_policies_write(
+    monkeypatch: pytest.MonkeyPatch, prefix: str
+) -> None:
+    monkeypatch.setenv("KNOCK_LABEL_PREFIX", prefix)
+    with pytest.raises(ValidationError, match="template annotations"):
+        Settings()
+
+
 def test_label_prefix_override(monkeypatch: pytest.MonkeyPatch) -> None:
     """KNOCK_LABEL_PREFIX peut être surchargé via la variable d'environnement."""
     monkeypatch.setenv("KNOCK_LABEL_PREFIX", "com.example.myorg")

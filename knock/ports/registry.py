@@ -49,9 +49,17 @@ class RegistryPort(Protocol):
         ...
 
     def annotate(
-        self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
+        self,
+        image_ref: str,
+        annotations: dict[str, str],
+        *,
+        publish_as: str | None = None,
+        drop_prefix: str | None = None,
     ) -> str:
         """Annotate image_ref; publish the result to publish_as (default: in place).
+
+        `drop_prefix` first deletes every annotation under that prefix, on the manifest and, for
+        an index, on each manifest it lists: only those in `annotations` are left.
 
         Returns the resulting (post-annotate) manifest digest. A caller that already knows
         the digest it placed should pass a digest-pinned image_ref plus the tag to publish,

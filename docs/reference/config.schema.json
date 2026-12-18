@@ -189,7 +189,7 @@
   "properties": {
     "label_prefix": {
       "default": "io.knock",
-      "description": "Prefix for knock's own provenance annotations; empty \u21d2 no knock labels (OCI-standard keys only).",
+      "description": "Prefix for knock's own provenance annotations; empty \u21d2 no knock labels (OCI-standard keys only). Refused under `io.regis`, which policies write through their template.",
       "title": "Label Prefix",
       "type": "string"
     },

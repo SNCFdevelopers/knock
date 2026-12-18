@@ -10,6 +10,8 @@ upstream *image* and writes `base.name`/`base.digest`. `build_git_stamp_annotati
 stamps an artifact ingested from a *git* repository, which has no base image — ADR
 0020 forbids fabricating one, so those keys are omitted and the upstream commit is
 carried as `revision` instead.
+
+Both copy the policy's `template` annotations next to the stamp, and never over it.
 """
 
 from __future__ import annotations
@@ -66,6 +68,7 @@ def build_git_stamp_annotations(
     policy: str,
     import_name: str,
     variant: str,
+    template: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Stamp an artifact built from a git source rather than an upstream image.
 
@@ -97,6 +100,7 @@ def build_git_stamp_annotations(
             "org.opencontainers.image.revision is fabrication-by-emptiness"
         )
     annotations: dict[str, str] = {
+        **(template or {}),  # first, so the stamp always wins
         "org.opencontainers.image.title": title,
         "org.opencontainers.image.source": url,
         "org.opencontainers.image.revision": revision,
@@ -135,12 +139,15 @@ def build_stamp_annotations(
     remediation_steps: list[str] | None = None,
     remediation_epoch: str | None = None,
     remediation_skipped: list[str] | None = None,
+    template: dict[str, str] | None = None,
 ) -> dict[str, str]:
     source = f"{source_registry}/{source_repository}"
+    # No `image.source` of knock's own: that key is the URL of the source code, which knock does
+    # not know. The policy may declare it in its template; the upstream image is `base.name`.
     annotations: dict[str, str] = {
+        **(template or {}),  # first, so the stamp always wins
         # human-readable name = the upstream image's short name (so registry UIs read it for free)
         "org.opencontainers.image.title": source_repository.rsplit("/", 1)[-1],
-        "org.opencontainers.image.source": source,
         "org.opencontainers.image.base.name": f"{source}:{source_tag}",
         "org.opencontainers.image.base.digest": source_digest,
     }

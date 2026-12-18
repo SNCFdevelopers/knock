@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, m
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from knock.domain.deletion_mode import DeletionMode
-from knock.domain.mirror_policy import Archive
+from knock.domain.mirror_policy import TEMPLATE_ANNOTATION_NAMESPACE, Archive
 from knock.domain.sbom import FORMAT_MEDIA_TYPES
 from knock.domain.scan.refs import registry_host
 from knock.errors import ConfigError
@@ -204,7 +204,8 @@ class Settings(BaseSettings):
     label_prefix: str = Field(
         default="io.knock",
         description="Prefix for knock's own provenance annotations; "
-        "empty ⇒ no knock labels (OCI-standard keys only).",
+        "empty ⇒ no knock labels (OCI-standard keys only). Refused under `io.regis`, which "
+        "policies write through their template.",
     )
     registries: dict[str, RegistryConfig] = Field(
         default_factory=dict,
@@ -295,6 +296,16 @@ class Settings(BaseSettings):
             verify_identity=self.attest_verify_identity,
             verify_oidc_issuer=self.attest_verify_oidc_issuer,
         )
+
+    @field_validator("label_prefix")
+    @classmethod
+    def _prefix_is_not_what_policies_write(cls, v: str) -> str:
+        if f"{v}.".startswith(f"{TEMPLATE_ANNOTATION_NAMESPACE}."):
+            raise ValueError(
+                f"KNOCK_LABEL_PREFIX must not be under `{TEMPLATE_ANNOTATION_NAMESPACE}`: policies "
+                "write that namespace (template annotations), so it cannot carry what knock attests"
+            )
+        return v
 
     @model_validator(mode="after")
     def _validate_attest(self) -> Settings:

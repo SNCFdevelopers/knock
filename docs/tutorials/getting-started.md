@@ -85,7 +85,6 @@ regctl manifest get localhost:5001/demo/busybox:1.37.0 --format '{{json .}}' \
 
 ```jsonc
 {
-  "org.opencontainers.image.source": "docker.io/library/busybox",
   "org.opencontainers.image.base.name": "docker.io/library/busybox:1.37.0",
   "org.opencontainers.image.base.digest": "sha256:9532…",   // the source digest = idempotency key
   // org.opencontainers.image.revision is omitted here because the busybox upstream image

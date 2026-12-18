@@ -145,7 +145,6 @@ def test_rejects_malformed_healthcheck(params: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     "key",
     [
-        "org.opencontainers.image.source",
         "org.opencontainers.image.revision",
         "org.opencontainers.image.base.name",
         "org.opencontainers.image.base.digest",
@@ -156,6 +155,21 @@ def test_rejects_a_label_key_knock_stamps(key: str) -> None:
     with pytest.raises(PolicyValidationError) as e:
         validate_transform_steps([_step("setLabels", {"labels": {key: "x"}})])
     assert key in str(e.value)
+    assert "stamped by knock" in str(e.value)
+
+
+@pytest.mark.parametrize(
+    "key", ["org.opencontainers.image.source", "io.regis", "io.regis.endoflife.product"]
+)
+def test_sends_a_template_key_to_the_template(key: str) -> None:
+    with pytest.raises(PolicyValidationError, match=r"spec\.template\.metadata\.annotations") as e:
+        validate_transform_steps([_step("setLabels", {"labels": {key: "x"}})])
+    assert key in str(e.value)
+    assert "stamped by knock" not in str(e.value)
+
+
+def test_accepts_a_label_that_only_looks_like_a_template_key() -> None:
+    validate_transform_steps([_step("setLabels", {"labels": {"io.regisfoo": "x"}})])
 
 
 @pytest.mark.parametrize(

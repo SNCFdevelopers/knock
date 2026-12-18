@@ -4,7 +4,7 @@ Each field is set as `KNOCK_<FIELD>` (the property name upper-cased). JSON-typed
 
 | Variable | Type | Default | Description |
 | --- | --- | --- | --- |
-| `KNOCK_LABEL_PREFIX` | string | `io.knock` | Prefix for knock's own provenance annotations; empty ⇒ no knock labels (OCI-standard keys only). |
+| `KNOCK_LABEL_PREFIX` | string | `io.knock` | Prefix for knock's own provenance annotations; empty ⇒ no knock labels (OCI-standard keys only). Refused under `io.regis`, which policies write through their template. |
 | `KNOCK_REGISTRIES` | JSON object | `{}` | JSON map of logical registry name → `RegistryConfig`. At least one is needed to reconcile. |
 | `KNOCK_LOG_FORMAT` | string | `text` | Log output format: `text` or `json`. |
 | `KNOCK_LOG_LEVEL` | string | `INFO` | Minimum log level. |

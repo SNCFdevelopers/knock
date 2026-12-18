@@ -181,6 +181,21 @@ def test_apply_imports_and_aliases_a_new_revision(policy: MirrorPolicy, tmp_path
     assert [ev.kind for ev in reporter.operations] == ["imported", "aliased"]
 
 
+def test_the_template_annotations_reach_the_placed_artifact(tmp_path: Path) -> None:
+    policy = parse_mirror_policy(
+        _SKILL + "      template: { metadata: { annotations: { io.regis.team: docs } } }\n"
+    )
+    registry = FakeRegistryPort(tags={_DEST: []})
+    source = FakeSourcePort(revisions={(_URL, _REF): _REV}, tree=_TREE)
+    planner = _planner(source, registry, work_dir=tmp_path)
+    planner.plan([policy])
+    planner.apply(reporter=FakeReporter(), executor=None)
+
+    [(*_, annotations)] = registry.artifacts
+    assert annotations["io.regis.team"] == "docs"
+    assert annotations["org.opencontainers.image.source"] == _URL
+
+
 def _converged(revision: str = _REV) -> FakeRegistryPort:
     """A destination already reconciled onto `revision`: the immutable revision tag is
     placed AND the moving alias designates it — which is the whole convergence

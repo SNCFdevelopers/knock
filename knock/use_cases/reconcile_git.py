@@ -86,6 +86,7 @@ class _GitPlan:
     import_name: str
     owners: list[str] | None
     vendor: str | None
+    annotations: dict[str, str]
     dest_repo: str
     config: RegistryConfig
     revision: str
@@ -174,6 +175,7 @@ class GitPlanner:
                             import_name=resolved.name,
                             owners=list(resolved.owners) if resolved.owners else None,
                             vendor=resolved.vendor,
+                            annotations=resolved.annotations,
                             dest_repo=dest_repo,
                             config=cfg,
                             revision=revision,
@@ -312,6 +314,7 @@ class GitPlanner:
                         import_name=plan.import_name,
                         owners=plan.owners,
                         vendor=plan.vendor,
+                        annotations=plan.annotations,
                         # A subdirectory of the temp dir, never the temp dir itself:
                         # `GitAdapter._claim_workdir` refuses a workdir it did not create.
                         workdir=Path(tmp) / "src",

@@ -1,0 +1,35 @@
+# Annotations for the images this policy places. As in a Kubernetes Deployment,
+# `template.metadata` describes what is created; the policy's own `metadata` names the policy.
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata:
+  name: node
+spec:
+  artifactType: image
+  source:
+    registry: docker.io
+    repository: library/node
+  template:
+    metadata:
+      annotations:
+        io.regis.endoflife.product: nodejs       # read by regis instead of guessing
+        org.opencontainers.image.source: https://github.com/nodejs/node
+  imports:
+    - name: v22
+      tags:
+        includeRegex: "^22\\.11\\.0$"
+      destinations:
+        - project: demo
+          repository: node
+    - name: v22-alpine
+      tags:
+        includeRegex: "^22\\.11\\.0-alpine$"
+        semverOnly: false
+      destinations:
+        - project: demo
+          repository: node-alpine
+      template:
+        metadata:
+          annotations:
+            # overrides this key only; the product above still applies
+            org.opencontainers.image.source: https://github.com/nodejs/docker-node
