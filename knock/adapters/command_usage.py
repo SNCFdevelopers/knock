@@ -3,7 +3,8 @@
 knock stays on its subprocess-or-stdlib grain — no HTTP, no backend SDK in-tree.
 "Datadog" is one such command (an example script). Contract:
   stdin  <- {"digest","image_ref","identity":{policy,import,variant},"since"}
-  stdout -> {"last_seen": <ISO-8601> | null, "detail"?: str}
+  stdout -> {"last_seen": <ISO-8601> | null, "detail"?: str}  (UsageAnswer, published as
+            docs/reference/schemas/usage-oracle-answer.schema.json)
   exit 0 = answered; non-zero / timeout / bad stdout => UsageOracleError (fail-closed).
 """
 
@@ -13,9 +14,40 @@ import json
 import shlex
 import subprocess
 from datetime import datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 from knock.errors import UsageOracleError
 from knock.ports.usage_oracle import UsageObservation, UsageQuery
+
+
+def _timestamp(value: object) -> object:
+    """Parse an ISO-8601 string (trailing `Z` included); leave anything else to the type check."""
+    if isinstance(value, str):
+        return datetime.fromisoformat(value)
+    return value
+
+
+class UsageAnswer(BaseModel):
+    """What a usage oracle prints on stdout (published as usage-oracle-answer.schema.json).
+
+    `last_seen` null or absent means genuinely unseen (purgeable). A present but malformed
+    timestamp fails validation (fail-closed): a bad value never passes for "unseen".
+    """
+
+    model_config = ConfigDict(extra="allow", strict=True)
+
+    last_seen: Annotated[datetime | None, BeforeValidator(_timestamp)] = Field(
+        default=None,
+        description="Last time the image was seen in production (ISO-8601), or null if never.",
+    )
+    detail: str = Field(default="", description="Free text kept with the observation.")
+
+
+def usage_answer_json_schema() -> dict[str, Any]:
+    """Published JSON Schema for the usage oracle answer (derived, never hand-written)."""
+    return UsageAnswer.model_json_schema(mode="validation")
 
 
 class CommandUsageAdapter:
@@ -52,25 +84,13 @@ class CommandUsageAdapter:
         if r.returncode != 0:
             raise UsageOracleError(f"usage oracle failed: {r.stderr.strip()}")
         try:
-            data = json.loads(r.stdout)
-        except json.JSONDecodeError as e:
-            raise UsageOracleError(f"invalid JSON from usage oracle: {e}") from e
-        if not isinstance(data, dict):
-            raise UsageOracleError(f"expected JSON object from usage oracle: {data!r}")
-        return UsageObservation(
-            last_seen=_parse_last_seen(data.get("last_seen")),
-            detail=str(data.get("detail", "")),
-        )
+            answer = UsageAnswer.model_validate_json(r.stdout)
+        except ValidationError as e:
+            raise UsageOracleError(f"invalid answer from usage oracle: {_first_error(e)}") from e
+        return UsageObservation(last_seen=answer.last_seen, detail=answer.detail)
 
 
-def _parse_last_seen(value: object) -> datetime | None:
-    """`null`/absent => None (genuinely unseen => purgeable). A present-but-malformed
-    timestamp raises (fail-closed): never let a bad value masquerade as 'unseen'."""
-    if value is None:
-        return None
-    if not isinstance(value, str) or not value:
-        raise UsageOracleError(f"invalid last_seen from usage oracle: {value!r}")
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as e:
-        raise UsageOracleError(f"invalid last_seen timestamp {value!r}: {e}") from e
+def _first_error(exc: ValidationError) -> str:
+    err = exc.errors(include_url=False)[0]
+    where = ".".join(str(part) for part in err["loc"])
+    return f"{where}: {err['msg']}" if where else err["msg"]
