@@ -118,6 +118,13 @@ run = ".github/apply-settings.sh"
 description = "Regenerate docs/reference/ (policy + config + CLI) from the schemas and Typer app"
 run = "uv run --group docs python scripts/gen_reference.py"
 
+[tasks.contracts]
+description = "Refresh the copies of the schemas regis publishes for knock (tests/contracts/regis/)"
+run = """
+curl -fsSL https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas/predicate/declarations-v1.schema.json \
+  -o tests/contracts/regis/declarations-v1.schema.json
+"""
+
 [tasks.views]
 description = "Write the LikeC4 model views into the arc42 sections"
 run = "python3 docs/architecture/embed_views.py"
