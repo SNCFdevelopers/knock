@@ -9,7 +9,6 @@ import typer
 
 from knock.cli._di import build_container
 from knock.cli.render import render_verify_report
-from knock.domain.scan.summary import Severity
 from knock.domain.verify import parse_duration, parse_requirements
 from knock.logging import configure
 from knock.use_cases.verify import verify_exit_code, verify_image
@@ -19,13 +18,14 @@ def verify(
     image_ref: Annotated[str, typer.Argument(help="Image reference (tag or digest) to verify.")],
     require: Annotated[
         str,
-        typer.Option("--require", help="Comma-separated: scan-pass,stamp,sbom,image-signature."),
-    ] = "scan-pass",
-    max_severity: Annotated[
-        Severity, typer.Option("--max-severity", help="Fail at or above this scan severity.")
-    ] = Severity.high,
+        typer.Option("--require", help="Comma-separated: verdict,stamp,sbom,image-signature."),
+    ] = "verdict",
     max_age: Annotated[
-        str, typer.Option("--max-age", help="Scan freshness SLA (e.g. 7d, 12h, 30m).")
+        str,
+        typer.Option(
+            "--max-age",
+            help="Oldest verdict accepted, by its timeVerified (e.g. 7d, 12h, 30m).",
+        ),
     ] = "7d",
     registry_name: Annotated[
         str | None, typer.Option("--registry", help="Roster entry to authenticate against.")
@@ -44,7 +44,6 @@ def verify(
         attestor=container.attestor,
         clock=container.clock,
         label_prefix=container.settings.label_prefix,
-        max_severity=max_severity,
         max_age=parse_duration(max_age),
         roster=container.settings.registries,
         registry_override=registry_name,

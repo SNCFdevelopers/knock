@@ -74,7 +74,7 @@ See [docs/how-to/reference-deployment.md](../how-to/reference-deployment.md).
 knock/
 ├── domain/      pure logic — mirror_policy, selection, aliases, semver, expand, policy_merge,
 │                variants, platforms, reconcile, gate, collision, sharding, stamp, attestation, sbom,
-│                declarations, admission_report, coverage, verify, lifecycle, retention,
+│                declarations, admission_report, verdict, coverage, verify, lifecycle, retention,
 │                purge, deletion_mode, packaging, scan/, scan_queue, transforms/
 ├── ports/       typing.Protocol interfaces — registry, image_builder, attestor, sbom, queue,
 │                usage_oracle, reporter, clock, source, archiver

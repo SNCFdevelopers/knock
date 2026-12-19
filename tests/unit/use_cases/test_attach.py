@@ -70,7 +70,7 @@ def test_attach_unknown_format_raises() -> None:
         attach_scan(REF, b"not json", registry=reg, clock=FakeClock(TS), label_prefix="io.knock")
 
 
-def test_attach_signs_when_attestor_present() -> None:
+def test_attach_signs_the_verdict_on_its_threshold() -> None:
     reg = _registry()
     att = FakeAttestor()
     outcome = attach_scan(
@@ -81,15 +81,49 @@ def test_attach_signs_when_attestor_present() -> None:
         label_prefix="io.knock",
         attestor=att,
         builder_id="knock://ci",
+        fail_on=Severity.critical,
     )
     assert outcome.attestation is not None
-    assert outcome.attestation.predicate_type == "https://knock.dev/predicate/scan/v1"
+    assert outcome.attestation.predicate_type == "https://slsa.dev/verification_summary/v1"
     assert len(att.attested) == 1
     subject, statement = att.attested[0]
     assert subject == "harbor.corp/lib/redis@sha256:abc"
-    assert statement["predicateType"] == "https://knock.dev/predicate/scan/v1"
-    assert statement["predicate"]["report_digest"] == outcome.referrer_digest
-    assert statement["predicate"]["scanner"]["name"] == "trivy"
+    vsa = statement["predicate"]
+    assert statement["predicateType"] == "https://slsa.dev/verification_summary/v1"
+    assert vsa["verificationResult"] == "FAILED"  # the SARIF has a critical finding
+    assert vsa["policy"]["uri"] == "https://knock.dev/policies/fail-on/v1#critical"
+    assert vsa["verifier"] == {"id": "knock://ci", "version": {"trivy": "0.50.1"}}
+    assert vsa["resourceUri"] == "oci://harbor.corp/lib/redis@sha256:abc"
+    assert vsa["inputAttestations"][0]["uri"] == (
+        f"oci://harbor.corp/lib/redis@{outcome.referrer_digest}"
+    )
+    assert vsa["timeVerified"] == TS.isoformat()
+
+
+def test_attach_verdict_passes_under_the_threshold() -> None:
+    clean = SARIF.replace(b'"results": [{"ruleId": "CVE-1"}]', b'"results": []')
+    att = FakeAttestor()
+    attach_scan(
+        REF,
+        clean,
+        registry=_registry(),
+        clock=FakeClock(TS),
+        label_prefix="io.knock",
+        attestor=att,
+        fail_on=Severity.critical,
+    )
+    vsa = att.attested[0][1]["predicate"]
+    assert vsa["verificationResult"] == "PASSED"
+    assert vsa["verifier"]["id"] == "https://knock.dev/builders/unnamed"
+
+
+def test_attach_without_a_threshold_signs_no_verdict() -> None:
+    # A verdict needs a policy: nothing was judged, so nothing is signed.
+    att = FakeAttestor()
+    outcome = attach_scan(
+        REF, SARIF, registry=_registry(), clock=FakeClock(TS), label_prefix="io.knock", attestor=att
+    )
+    assert outcome.attestation is None and att.attested == []
 
 
 def test_attach_no_attestor_no_attestation() -> None:
@@ -110,6 +144,7 @@ def test_attach_signing_failure_propagates_after_referrer_attached() -> None:
             clock=FakeClock(TS),
             label_prefix="io.knock",
             attestor=att,
+            fail_on=Severity.critical,
         )
     assert reg.artifact_referrers  # raw referrer attached before the signing attempt
 

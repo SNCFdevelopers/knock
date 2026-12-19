@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the policy + config + CLI reference.
 
-The policy and scan-predicate pages come from the Pydantic schemas: for each, this writes
+The policy and predicate pages come from the Pydantic schemas: for each, this writes
 a `*.schema.json` (the published, machine-readable contract — editor/CI validation)
 and renders a human `*.md` page with `json-schema-for-humans` under docs/reference/schemas/.
 The configuration page is a custom Markdown table of KNOCK_* vars derived from the
@@ -36,7 +36,7 @@ from knock.domain.gate import (
     staged_rebuilds_json_schema,
 )
 from knock.domain.mirror_policy import mirror_policy_json_schema
-from knock.domain.scan.attestation import scan_predicate_json_schema
+from knock.domain.verdict import verdict_json_schema
 from knock.use_cases.audit import coverage_report_json_schema
 from knock.use_cases.lint import lint_report_json_schema
 
@@ -56,7 +56,10 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
         dependency_predicate_json_schema,
         "Copy attestation predicate (SLSA dependency/v1, draft)",
     ),
-    "scan-predicate": (scan_predicate_json_schema, "Scan attestation predicate (/scan/v1)"),
+    "verification-summary": (
+        verdict_json_schema,
+        "Verdict (SLSA Verification Summary Attestation v1, as knock writes it)",
+    ),
     "reconcile-plan": (reconcile_plan_json_schema, "ReconcilePlan (the gate's plan file)"),
     "staged-rebuilds": (
         staged_rebuilds_json_schema,
@@ -76,7 +79,7 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
 
 
 def _write_schemas() -> None:
-    """Render mirror-policy and scan-predicate schemas into docs/reference/schemas/."""
+    """Render the schemas into docs/reference/schemas/."""
     # json-schema-for-humans is a docs-only dependency; import it lazily so the rest of
     # this module (the config-table generator) imports fine without it — the CI test job
     # syncs without the `docs` group, and tests import `_write_config_table` directly.

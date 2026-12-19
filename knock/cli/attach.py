@@ -38,7 +38,10 @@ def attach(
         Severity | None,
         typer.Option(
             "--fail-on",
-            help="Exit non-zero if the scan has a finding at or above this severity (CI gate).",
+            help=(
+                "Exit non-zero if the scan has a finding at or above this severity (CI gate). "
+                "With KNOCK_ATTEST_SIGNER, also sign the verdict as a SLSA VSA."
+            ),
         ),
     ] = None,
 ) -> None:
@@ -56,6 +59,7 @@ def attach(
         format_override=format_,
         attestor=container.attestor,
         builder_id=container.settings.attest_builder_id,
+        fail_on=fail_on,
         roster=container.settings.registries,
         registry_override=registry_name,
     )

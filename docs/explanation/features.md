@@ -128,9 +128,9 @@ Three features turn knock from observation into a gate:
   [the verify gate](../how-to/verify-gate.md).
 - **`knock verify`** is the **decision** verb: read-only, it evaluates the facts `attach` and
   `reconcile` already placed on a digest and returns a single verdict — exit 0 = pass,
-  exit 1 = fail. `--require` selects which facts must hold (`scan-pass`, the *signature-verified*
-  scan attestation, plus `stamp` and `sbom`); `--max-severity` sets the finding threshold and
-  `--max-age` a freshness SLA on the signed `attested_at`. It never scans and never writes.
+  exit 1 = fail. `--require` selects which facts must hold (`verdict`, the newest
+  *signature-verified* verdict, plus `stamp`, `sbom` and `image-signature`); `--max-age` bounds
+  the age of the verdict's signed `timeVerified`. It never scans and never writes.
   See [Gate a promotion or CI step](../how-to/verify-gate.md).
 - **`knock audit`** is the coverage gate: it walks the registries and reports which images do
   **not** carry the stamp — the verifiable front door. Three tiers stack on one read:

@@ -14,7 +14,7 @@
 #   attestation and no SBOM: the stamp already records the provenance as annotations, and
 #   syft over a source tree would attach coverage that is not there. So this digest
 #   answers `--require image-signature` and deliberately does NOT answer `--require sbom`
-#   or `--require scan-pass`.
+#   or `--require verdict`.
 #
 # Turning `admit` on over a mirror that is ALREADY placed signs it on the next run: knock
 # lists each converged revision's referrers and signs the ones carrying no signature. A

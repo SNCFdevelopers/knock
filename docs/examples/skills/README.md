@@ -118,7 +118,7 @@ Two things differ from the image path, and both follow from there being no base 
 - **A signature and nothing else.** A git-placed artifact carries no in-toto attestation and no
   SBOM. The stamp already records the provenance as annotations, and syft over a source tree would
   attach coverage that is not there. So an admitted skill answers `knock verify --require
-  image-signature` and deliberately does not answer `--require sbom` or `--require scan-pass`.
+  image-signature` and deliberately does not answer `--require sbom` or `--require verdict`.
 
 Turning `admit` on over an existing mirror signs it on the next run: every converged revision whose
 digest carries no signature is signed, and a steady-state run signs nothing twice. `admit: true`

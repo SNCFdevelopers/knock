@@ -22,9 +22,8 @@ from typing import Any
 
 from knock.config import AttestSettings, RegistryConfig, match_registry_by_host
 from knock.domain.attestation import build_signing_config
-from knock.domain.scan.attestation import ScanPredicate
 from knock.errors import CosignError
-from knock.ports.attestor import AttestationRef, VerifiedPredicate
+from knock.ports.attestor import AttestationRef
 
 _DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}(?![0-9a-f])")
 
@@ -238,12 +237,6 @@ class CosignAdapter:
                 env=self._registry_env(subject_ref, tmp),
             )
 
-    def verify(self, subject_ref: str, predicate_type: str) -> list[VerifiedPredicate]:
-        r = self._verify_attestation(subject_ref, predicate_type)
-        if r.returncode != 0:
-            return []  # cosign ran, nothing verifiable -> fail-closed at the gate
-        return _parse_verified_predicates(r.stdout)
-
     def predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
         r = self._verify_attestation(subject_ref, predicate_type)
         if r.returncode != 0:
@@ -251,8 +244,7 @@ class CosignAdapter:
         return _parse_predicates(r.stdout)
 
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
-        # cosign prints one DSSE envelope per verified attestation. `verify` cannot answer
-        # this for a transform predicate: it decodes scan predicates and drops the rest.
+        # cosign prints one DSSE envelope per verified attestation.
         r = self._verify_attestation(subject_ref, predicate_type)
         return r.returncode == 0 and any(_is_envelope(ln) for ln in r.stdout.splitlines())
 
@@ -309,23 +301,4 @@ def _parse_predicates(stdout: str) -> list[dict[str, Any]]:
         pred = statement.get("predicate") if isinstance(statement, dict) else None
         if isinstance(pred, dict):
             out.append(pred)
-    return out
-
-
-def _parse_verified_predicates(stdout: str) -> list[VerifiedPredicate]:
-    """Decode cosign verify-attestation DSSE lines to scan predicates; drop anything that is
-    not a `ScanPredicate`, the model that wrote it (ADR-0005: no field-by-field check)."""
-    out: list[VerifiedPredicate] = []
-    for line in stdout.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            bundle = json.loads(line)
-            statement = json.loads(base64.b64decode(bundle["payload"]))
-            pred = ScanPredicate.model_validate(statement["predicate"])
-        except (KeyError, TypeError, ValueError, binascii.Error):
-            # ValueError covers json.JSONDecodeError and pydantic's ValidationError
-            continue
-        out.append(VerifiedPredicate(summary=pred.summary, attested_at=pred.attested_at))
     return out

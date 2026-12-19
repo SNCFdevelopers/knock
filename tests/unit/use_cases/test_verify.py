@@ -2,10 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from knock.domain.scan.summary import Severity
 from knock.domain.verify import Requirement
 from knock.errors import ConfigError
-from knock.ports.attestor import VerifiedPredicate
 from knock.ports.registry import Referrer
 from tests.fakes.attestor import FakeAttestor
 from tests.fakes.clock import FakeClock
@@ -23,27 +21,26 @@ def _registry(*, annotations=None, referrers=None):
     )
 
 
-def test_verify_scan_pass_green():
+def test_verify_verdict_green():
     from knock.use_cases.verify import verify_exit_code, verify_image
 
-    attestor = FakeAttestor(
-        predicates=[
-            VerifiedPredicate(summary={"vuln.high": "0"}, attested_at="2026-06-24T11:00:00+00:00")
-        ]
-    )
+    vsa = {
+        "predicateType": "https://slsa.dev/verification_summary/v1",
+        "predicate": {"timeVerified": "2026-06-24T11:00:00+00:00", "verificationResult": "PASSED"},
+    }
+    attestor = FakeAttestor(statements={REF: [vsa]})
     report = verify_image(
         REF,
-        requirements={Requirement.scan_pass},
+        requirements={Requirement.verdict},
         registry=_registry(),
         attestor=attestor,
         clock=FakeClock(NOW),
         label_prefix="io.knock",
-        max_severity=Severity.high,
         max_age=timedelta(days=7),
     )
     assert report.passed is True
     assert verify_exit_code(report) == 1 - int(report.passed)  # 0 when passed
-    assert attestor.verified == [(REF, "https://knock.dev/predicate/scan/v1")]
+    assert attestor.predicates_read == [(REF, "https://slsa.dev/verification_summary/v1")]
 
 
 def test_verify_is_read_only():
@@ -52,12 +49,11 @@ def test_verify_is_read_only():
     reg = _registry()
     verify_image(
         REF,
-        requirements={Requirement.scan_pass},
+        requirements={Requirement.verdict},
         registry=reg,
-        attestor=FakeAttestor(predicates=[]),
+        attestor=FakeAttestor(),
         clock=FakeClock(NOW),
         label_prefix="io.knock",
-        max_severity=Severity.high,
         max_age=timedelta(days=7),
     )
     assert reg.copied == [] and reg.annotated == [] and reg.deleted == []
@@ -85,24 +81,22 @@ def test_verify_stamp_and_sbom_presence():
         attestor=None,
         clock=FakeClock(NOW),
         label_prefix="io.knock",
-        max_severity=Severity.high,
         max_age=timedelta(days=7),
     )
     assert report.passed is True
 
 
-def test_verify_scan_pass_without_attestor_is_config_error():
+def test_verify_verdict_without_attestor_is_config_error():
     from knock.use_cases.verify import verify_image
 
     with pytest.raises(ConfigError):
         verify_image(
             REF,
-            requirements={Requirement.scan_pass},
+            requirements={Requirement.verdict},
             registry=_registry(),
             attestor=None,
             clock=FakeClock(NOW),
             label_prefix="io.knock",
-            max_severity=Severity.high,
             max_age=timedelta(days=7),
         )
 
@@ -117,7 +111,6 @@ def _verify_signature(attestor):
         attestor=attestor,
         clock=FakeClock(NOW),
         label_prefix="io.knock",
-        max_severity=Severity.high,
         max_age=timedelta(days=7),
     )
 
@@ -156,7 +149,6 @@ def _verify_skill_signature(attestor):
         attestor=attestor,
         clock=FakeClock(NOW),
         label_prefix="io.knock",
-        max_severity=Severity.high,
         max_age=timedelta(days=7),
     )
 

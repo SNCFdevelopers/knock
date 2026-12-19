@@ -156,5 +156,5 @@ modelled as an external producer: it generates the scan report and hands it to k
 `knock attach`. The relationship is explicitly scanner → knock (ingest-only); knock never
 calls or discovers the scanner, keeping the coupling to a file hand-off at the boundary.
 The knock→Signing service edge (introduced for the rebuild path in #49) now also covers
-`knock attach` signing the scan referrer (`https://knock.dev/predicate/scan/v1`) — no new
+`knock attach --fail-on` signing its verdict (`https://slsa.dev/verification_summary/v1`) — no new
 model element; the same Signing service and Transparency log systems are reused.

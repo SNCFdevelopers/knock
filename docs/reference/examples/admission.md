@@ -1,9 +1,9 @@
 # Admission gate (Kyverno)
 
-The consumer side of the [scan attestation](../../explanation/attestations.md): a Kyverno `ClusterPolicy` that admits a Pod only if every image carries a knock-signed scan attestation (`https://knock.dev/predicate/scan/v1`) whose `attested_at` is within a configured max-age. This is the freshness half of the [knock / Dependency-Track boundary](../../architecture/decisions/0032-attach-is-scan-provenance-not-a-store.md) — the gate is **purely temporal** (age of a timestamp), never vulnerability correlation. The signed predicate exists only when `KNOCK_ATTEST_SIGNER` is set on the `knock attach` run.
+The consumer side of the [admission verdict](../../explanation/attestations.md#the-admission-verdict): a Kyverno `ClusterPolicy` that admits a Pod only if every image carries a verdict signed by knock's admission key. The verdict is a SLSA Verification Summary Attestation (`https://slsa.dev/verification_summary/v1`). The policy requires `verificationResult: PASSED` and a `timeVerified` within a configured max-age. A verdict carries no expiry field: the reader sets the age it tolerates, and a re-judgment writes a newer verdict.
 
-Adapt three things to your environment: `imageReferences` (your front-door registry glob), `publicKeys` (knock's cosign public key), and the `-720h` window (your max-age) — also validate the Kyverno time expression against your Kyverno version. Re-attaching an old report resets `attested_at`, so keep CI honest: always scan-then-attach.
+Adapt three things to your environment: `imageReferences` (your front-door registry glob), `publicKeys` (the admission signer's public key), and the `-720h` window (your max-age). Also validate the Kyverno time expression against your Kyverno version.
 
-[`docs/examples/admission/require-fresh-knock-scan.yaml`](../../examples/admission/require-fresh-knock-scan.yaml)
+[`docs/examples/admission/require-fresh-knock-verdict.yaml`](../../examples/admission/require-fresh-knock-verdict.yaml)
 
-Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-scan.yaml` — requires Kyverno installed in the cluster and `KNOCK_ATTEST_SIGNER` set on the `knock attach` run that produced the scan attestation.
+Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It requires Kyverno in the cluster, and verdicts signed by knock at admission (`admit: true` with `evidence.report` in the plan) or by `knock attach --fail-on`.

@@ -1,0 +1,124 @@
+{
+  "$defs": {
+    "VerdictDescriptor": {
+      "additionalProperties": false,
+      "description": "An in-toto ResourceDescriptor: at least one of `uri` and `digest`.",
+      "properties": {
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uri"
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Digest"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "title": "VerdictDescriptor",
+      "type": "object"
+    },
+    "Verifier": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Who verified: the admission identity (KNOCK_ATTEST_BUILDER_ID).",
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Tool -> version of what the verdict rests on (regis and its analyzers).",
+          "title": "Version",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Verifier",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "SLSA VSA v1, as knock writes it.",
+  "properties": {
+    "verifier": {
+      "$ref": "#/$defs/Verifier"
+    },
+    "timeVerified": {
+      "description": "When the artifact was judged. The verdict has no expiry field: a reader refuses one older than it tolerates (knock verify --max-age).",
+      "title": "Timeverified",
+      "type": "string"
+    },
+    "resourceUri": {
+      "title": "Resourceuri",
+      "type": "string"
+    },
+    "policy": {
+      "$ref": "#/$defs/VerdictDescriptor"
+    },
+    "inputAttestations": {
+      "items": {
+        "$ref": "#/$defs/VerdictDescriptor"
+      },
+      "title": "Inputattestations",
+      "type": "array"
+    },
+    "verificationResult": {
+      "enum": [
+        "PASSED",
+        "FAILED"
+      ],
+      "title": "Verificationresult",
+      "type": "string"
+    },
+    "verifiedLevels": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Verifiedlevels",
+      "type": "array"
+    }
+  },
+  "required": [
+    "verifier",
+    "timeVerified",
+    "resourceUri",
+    "policy",
+    "verificationResult"
+  ],
+  "title": "Verdict (SLSA Verification Summary Attestation v1, as knock writes it)",
+  "type": "object"
+}

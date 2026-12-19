@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE
+from knock.domain.verdict import (
+    VSA_PREDICATE_TYPE,
+    VerdictDescriptor,
+    admission_mismatch,
+    admission_verdict,
+    build_verdict_statement,
+    canonical_digest,
+    read_verdicts,
+    report_policy,
+    report_tier,
+    report_versions,
+    resource_uri,
+    scan_verdict,
+    tier_level,
+    verdict_json_schema,
+)
+
+NOW = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)
+DIGEST = "sha256:" + "a" * 64
+RULESET = "sha256:" + "e" * 64
+SOURCE = "sha256:" + "d" * 64
+REPORT = {
+    "version": "0.46.0",
+    "request": {"digest": DIGEST, "timestamp": "2026-12-19T23:00:00+00:00"},
+    "producers": {
+        "analyzer:cve": {"tool": "grype", "tool_version": "0.87.0"},
+        "analyzer:sbom": {"tool": "syft", "tool_version": "1.20.0"},
+        "analyzer:size": {"depends_on": "image"},
+    },
+    "playbook": {
+        "playbook_name": "standard",
+        "ruleset_hash": RULESET,
+        "source": {"uri": "oci://reg/playbooks/standard:1", "digest": SOURCE, "signer": None},
+        "tier": "Gold",
+    },
+}
+
+
+def _verdict(report=REPORT, **over):
+    kw = dict(
+        report=report,
+        repository="reg.local/team/app",
+        digest=DIGEST,
+        verifier_id="knock://admission",
+        now=NOW,
+    )
+    kw.update(over)
+    return admission_verdict(**kw)
+
+
+def test_admission_verdict_maps_the_report_onto_vsa_fields() -> None:
+    vsa = build_verdict_statement(
+        subject_name="reg.local/team/app:1", subject_digest=DIGEST, verdict=_verdict()
+    )
+    assert vsa["predicateType"] == VSA_PREDICATE_TYPE
+    assert vsa["subject"] == [{"name": "reg.local/team/app:1", "digest": {"sha256": "a" * 64}}]
+    p = vsa["predicate"]
+    assert p["verifier"] == {
+        "id": "knock://admission",
+        "version": {"regis": "0.46.0", "grype": "0.87.0", "syft": "1.20.0"},
+    }
+    assert p["timeVerified"] == "2026-12-19T23:00:00+00:00"  # the analysis, not the admission
+    assert p["resourceUri"] == f"oci://reg.local/team/app@{DIGEST}"
+    assert p["policy"] == {
+        "uri": "oci://reg/playbooks/standard:1",
+        "digest": {"sha256": "d" * 64},
+        "name": "standard",
+    }
+    assert p["inputAttestations"] == [
+        {"name": REPORT_PREDICATE_TYPE, "digest": {"sha256": canonical_digest(REPORT)}}
+    ]
+    assert p["verificationResult"] == "PASSED"
+    assert p["verifiedLevels"] == ["REGIS_TIER_GOLD"]
+
+
+def test_the_report_attestation_is_named_when_the_signer_reports_it() -> None:
+    (report,) = _verdict(report_attestation="sha256:" + "b" * 64).input_attestations
+    assert report.uri == "oci://reg.local/team/app@sha256:" + "b" * 64
+
+
+def test_a_local_playbook_is_named_by_its_ruleset_hash() -> None:
+    local = {**REPORT, "playbook": {"playbook_name": "standard", "ruleset_hash": RULESET}}
+    assert report_policy(local) == VerdictDescriptor(digest={"sha256": "e" * 64}, name="standard")
+    assert _verdict(local).verified_levels == []
+
+
+@pytest.mark.parametrize(
+    "playbook",
+    [None, {}, {"ruleset_hash": "md5:x"}, {"source": {"uri": "oci://p", "digest": "bad"}}],
+)
+def test_a_report_without_its_playbook_cannot_back_a_verdict(playbook) -> None:
+    report = {**REPORT, "playbook": playbook}
+    assert report_policy(report) is None
+    assert "playbook" in (admission_mismatch(report, DIGEST) or "")
+    with pytest.raises(ValueError, match="playbook"):
+        _verdict(report)
+
+
+def test_admission_mismatch_keeps_the_digest_check_first() -> None:
+    assert admission_mismatch(REPORT, DIGEST) is None
+    assert "judged" in (admission_mismatch(REPORT, "sha256:" + "0" * 64) or "")
+
+
+def test_an_unreadable_report_time_falls_back_to_now() -> None:
+    for request in ({"digest": DIGEST}, {"digest": DIGEST, "timestamp": "yesterday"}):
+        assert _verdict({**REPORT, "request": request}).time_verified == NOW.isoformat()
+    naive = {"digest": DIGEST, "timestamp": "2026-12-19T23:00:00"}
+    assert _verdict({**REPORT, "request": naive}).time_verified == "2026-12-19T23:00:00+00:00"
+
+
+def test_versions_skip_what_names_no_tool() -> None:
+    assert report_versions({"producers": {"a": "x", "b": {"tool": "t"}}}) == {}
+    assert report_versions({"producers": []}) == {}
+
+
+def test_tier_prefers_the_stable_id() -> None:
+    assert report_tier({"playbook": {"tier_id": "gold-1", "tier": "Gold"}}) == "gold-1"
+    assert report_tier({"tier": "Silver"}) == "Silver"
+    assert report_tier({}) is None
+    assert tier_level("gold-1") == "REGIS_TIER_GOLD_1"
+    assert not tier_level("slsa").startswith("SLSA_")
+
+
+def test_scan_verdict_judges_the_threshold() -> None:
+    vsa = scan_verdict(
+        repository="reg/app",
+        digest=DIGEST,
+        verifier_id="knock://ci",
+        scanner_name="",
+        scanner_version="",
+        fail_on="high",
+        passed=False,
+        scan_referrer="sha256:" + "c" * 64,
+        now=NOW,
+    )
+    assert vsa.verification_result == "FAILED"
+    assert vsa.policy.uri == "https://knock.dev/policies/fail-on/v1#high"
+    assert vsa.verifier.version == {}
+    assert vsa.input_attestations[0].name is None
+
+
+def test_a_descriptor_names_something() -> None:
+    with pytest.raises(ValueError, match="uri or a digest"):
+        VerdictDescriptor(name="x")
+
+
+def test_read_verdicts_drops_what_it_cannot_read() -> None:
+    good = {"timeVerified": "2026-12-19T23:00:00", "verificationResult": "PASSED", "x": 1}
+    out = read_verdicts([good, {"verificationResult": "PASSED"}, {"timeVerified": "t"}, 3])
+    assert len(out) == 1 and out[0].time_verified.tzinfo is not None
+
+
+def test_resource_uri_keeps_an_explicit_scheme() -> None:
+    assert resource_uri("oci://reg/app", DIGEST) == f"oci://reg/app@{DIGEST}"
+
+
+def test_schema_uses_the_vsa_field_names() -> None:
+    props = verdict_json_schema()["properties"]
+    assert {"timeVerified", "resourceUri", "verificationResult", "inputAttestations"} <= set(props)

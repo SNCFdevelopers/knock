@@ -18,25 +18,9 @@ class AttestationRef:
     referrer_digest: str  # the attestation manifest digest, best-effort ("" if unknown)
 
 
-@dataclass(frozen=True)
-class VerifiedPredicate:
-    """A signature-verified scan predicate (the trustworthy form read back from a referrer)."""
-
-    summary: dict[str, str]  # prefix-less io.knock.scan.* facts, incl. vuln.<bucket> counts
-    attested_at: str  # ISO-8601; the signed freshness clock
-
-
 class AttestorPort(Protocol):
     def attest(self, subject_ref: str, statement: dict[str, Any]) -> AttestationRef:
         """Sign `statement` (DSSE) and attach it as a referrer to `subject_ref`."""
-        ...
-
-    def verify(self, subject_ref: str, predicate_type: str) -> list[VerifiedPredicate]:
-        """Return the signature-verified predicates of `predicate_type` on `subject_ref`.
-
-        Empty list = cosign ran but found no verifiable attestation (fail-closed at the gate).
-        Raises only when cosign cannot run.
-        """
         ...
 
     def predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
@@ -47,8 +31,7 @@ class AttestorPort(Protocol):
 
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         """Whether a signature-verified attestation of `predicate_type` is attached to the
-        subject. Unlike `verify`, it reads nothing from the predicate, so it holds for any
-        predicate type (`verify` decodes scan predicates only)."""
+        subject. It reads nothing from the predicate."""
         ...
 
     def sign(self, subject_ref: str) -> None:

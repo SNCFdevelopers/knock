@@ -67,6 +67,8 @@ def promote(
         max_concurrency=(
             concurrency if concurrency is not None else container.settings.max_concurrency
         ),
+        builder_id=container.settings.attest_builder_id,
+        now=container.clock.now(),
         reports={
             (e.destination, e.tag): read_report(e.evidence.report, base=staged.parent)
             for e in doc.entries

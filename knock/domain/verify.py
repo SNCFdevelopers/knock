@@ -1,8 +1,9 @@
 """Pure verdict logic for `knock verify` — the read-side gate over knock's referrers.
 
 No I/O, no config, no clock of its own: the use case resolves facts (annotations,
-referrers, verified predicates) and the clock, and passes them in. Reuses
-`gate_breached` so the severity semantics are identical to `attach --fail-on`.
+referrers, verified verdicts) and the clock, and passes them in. The `verdict`
+requirement reads SLSA VSAs (#389): the newest one must say `PASSED`, and be younger
+than `--max-age` (a VSA has no expiry field: its reader decides).
 """
 
 from __future__ import annotations
@@ -10,16 +11,15 @@ from __future__ import annotations
 import enum
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
-from knock.domain.scan.summary import Severity, gate_breached
+from knock.domain.verdict import PASSED, ReadVerdict
 from knock.errors import ConfigError
-from knock.ports.attestor import VerifiedPredicate
 
 
 class Requirement(enum.StrEnum):
     stamp = "stamp"
-    scan_pass = "scan-pass"  # noqa: S105
+    verdict = "verdict"
     sbom = "sbom"
     image_signature = "image-signature"
 
@@ -91,48 +91,30 @@ def _signature_outcome(signed: bool) -> RequirementOutcome:
     )
 
 
-def _to_utc(text: str) -> datetime:
-    dt = datetime.fromisoformat(text)
-    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
-
-
-def _scan_outcome(
-    preds: list[VerifiedPredicate], max_severity: Severity, max_age: timedelta, now: datetime
+def _verdict_outcome(
+    verdicts: list[ReadVerdict], max_age: timedelta, now: datetime
 ) -> RequirementOutcome:
-    if not preds:
-        return RequirementOutcome(Requirement.scan_pass, False, "no verifiable scan attestation")
-    try:
-        freshest = max(preds, key=lambda p: _to_utc(p.attested_at))
-        age = now - _to_utc(freshest.attested_at)
-    except ValueError:
-        # A signed predicate with a non-ISO attested_at can't establish freshness. The gate's
-        # posture is fail-closed, so reject rather than let ValueError escape the pure domain
-        # (it would surface as exit 4 InternalError instead of a clean exit-1 gate verdict).
+    if not verdicts:
+        return RequirementOutcome(Requirement.verdict, False, "no verifiable verdict (VSA)")
+    # A re-judgment writes a new VSA and keeps the old one: the newest is the verdict.
+    newest = max(verdicts, key=lambda v: v.time_verified)
+    age = now - newest.time_verified
+    if newest.verification_result != PASSED:
         return RequirementOutcome(
-            Requirement.scan_pass,
-            False,
-            "scan attestation has an unparseable attested_at timestamp",
-        )
-    if gate_breached(freshest.summary, max_severity):
-        breached = [
-            f"{n} finding(s) at {s.value}"
-            for s in Severity
-            if (n := int(freshest.summary.get(f"vuln.{s.value}", "0") or "0")) > 0
-            and gate_breached({f"vuln.{s.value}": str(n)}, max_severity)
-        ]
-        return RequirementOutcome(
-            Requirement.scan_pass, False, f"{'; '.join(breached)} (>= {max_severity.value})"
+            Requirement.verdict, False, f"verdict {newest.verification_result}"
         )
     if age > max_age:
         return RequirementOutcome(
-            Requirement.scan_pass,
+            Requirement.verdict,
             False,
-            f"scan attested {int(age.total_seconds())}s ago > {int(max_age.total_seconds())}s SLA",
+            f"verdict reached {int(age.total_seconds())}s ago > "
+            f"{int(max_age.total_seconds())}s allowed",
         )
+    levels = f" ({', '.join(newest.verified_levels)})" if newest.verified_levels else ""
     return RequirementOutcome(
-        Requirement.scan_pass,
+        Requirement.verdict,
         True,
-        f"severity <= {max_severity.value}, attested {int(age.total_seconds())}s ago",
+        f"verdict PASSED{levels}, reached {int(age.total_seconds())}s ago",
     )
 
 
@@ -141,8 +123,7 @@ def evaluate(
     requirements: set[Requirement],
     stamp_present: bool,
     sbom_present: bool,
-    scan_predicates: list[VerifiedPredicate],
-    max_severity: Severity,
+    verdicts: list[ReadVerdict],
     max_age: timedelta,
     now: datetime,
     image_signed: bool = False,
@@ -150,8 +131,8 @@ def evaluate(
     outcomes: list[RequirementOutcome] = []
     if Requirement.stamp in requirements:
         outcomes.append(_stamp_outcome(stamp_present))
-    if Requirement.scan_pass in requirements:
-        outcomes.append(_scan_outcome(scan_predicates, max_severity, max_age, now))
+    if Requirement.verdict in requirements:
+        outcomes.append(_verdict_outcome(verdicts, max_age, now))
     if Requirement.sbom in requirements:
         outcomes.append(_sbom_outcome(sbom_present))
     if Requirement.image_signature in requirements:

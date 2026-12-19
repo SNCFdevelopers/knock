@@ -8,7 +8,6 @@ import pytest
 
 from knock.adapters.cosign_cli import CosignAdapter
 from knock.config import AttestSettings
-from knock.ports.attestor import VerifiedPredicate
 
 SUBJECT = "reg.example/app@sha256:" + "c" * 64
 STATEMENT = {
@@ -21,22 +20,6 @@ STATEMENT = {
 
 def _adapter():
     return CosignAdapter(AttestSettings(signer="key", key_ref="/tmp/cosign.pub"))
-
-
-def test_verify_returns_predicate(fake_bin_path, monkeypatch):
-    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verified")
-    out = _adapter().verify(SUBJECT, "https://knock.dev/predicate/scan/v1")
-    assert out == [
-        VerifiedPredicate(summary={"vuln.critical": "0"}, attested_at="2026-06-24T00:00:00+00:00")
-    ]
-
-
-def test_verify_drops_a_predicate_that_is_not_a_scan_predicate(fake_bin_path, monkeypatch):
-    # summary and attested_at alone were enough before: now the whole ScanPredicate is checked
-    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verified")
-    pred = '{"summary": {"vuln.critical": "0"}, "attested_at": "2026-06-24T00:00:00+00:00"}'
-    monkeypatch.setenv("FAKE_COSIGN_PRED", pred)
-    assert _adapter().verify(SUBJECT, "https://knock.dev/predicate/scan/v1") == []
 
 
 DECLARATIONS = "https://regis.dev/predicate/declarations/v1"
@@ -64,21 +47,11 @@ def test_predicates_skips_a_malformed_line() -> None:
     assert _parse_predicates("not json\n{}\n" + line + "\n") == []
 
 
-def test_verify_none_is_empty_list(fake_bin_path, monkeypatch):
-    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "none")
-    assert _adapter().verify(SUBJECT, "https://knock.dev/predicate/scan/v1") == []
-
-
-def test_verify_verification_failure_is_empty_list(fake_bin_path, monkeypatch):
-    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verifyfail")
-    assert _adapter().verify(SUBJECT, "https://knock.dev/predicate/scan/v1") == []
-
-
 def test_verify_passes_key_and_tlog_flags(fake_bin_path, tmp_path, monkeypatch):
     log = tmp_path / "cosign.log"
     monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
     monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verified")
-    _adapter().verify(SUBJECT, "https://knock.dev/predicate/scan/v1")
+    _adapter().predicates(SUBJECT, DECLARATIONS)
     argv = log.read_text()
     assert "verify-attestation" in argv
     assert "--key" in argv
@@ -108,7 +81,7 @@ def test_attest_and_verify_allow_http_when_roster_says_tls_verify_false(
     subject = "registry.local:5000/app@sha256:" + "c" * 64
     adapter = _roster_adapter()
     adapter.attest(subject, {"predicateType": "https://knock.dev/p", "predicate": {}})
-    adapter.verify(subject, "https://knock.dev/p")
+    adapter.predicates(subject, "https://knock.dev/p")
     attest_line, verify_line = log.read_text().splitlines()
     assert INSECURE in attest_line
     assert INSECURE in verify_line
@@ -120,7 +93,7 @@ def test_tls_or_unknown_registry_gets_no_insecure_flags(fake_bin_path, tmp_path,
     adapter = _roster_adapter()
     for subject in (SUBJECT, "other.example/app@sha256:" + "c" * 64):
         adapter.attest(subject, {"predicateType": "https://knock.dev/p", "predicate": {}})
-        adapter.verify(subject, "https://knock.dev/p")
+        adapter.predicates(subject, "https://knock.dev/p")
     assert "--allow-" not in log.read_text()
 
 
@@ -205,7 +178,7 @@ def test_verify_with_a_private_key_file_derives_the_public_key(
     log = tmp_path / "cosign.log"
     monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
     adapter = CosignAdapter(AttestSettings(signer="key", key_ref=str(key)))
-    assert adapter.verify(SUBJECT, "https://knock.dev/predicate/scan/v1") != []
+    assert adapter.predicates(SUBJECT, DECLARATIONS) != []
     derive, verify = log.read_text().splitlines()
     # cosign refuses a private key for verification: derive its public half first.
     assert derive.split()[0] == "public-key" and _key_after(derive) == str(key)
@@ -231,7 +204,7 @@ def test_verify_with_a_public_key_file_uses_it_as_is(fake_bin_path, tmp_path, mo
     key.write_text(PUBLIC)
     log = tmp_path / "cosign.log"
     monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
-    CosignAdapter(AttestSettings(signer="key", key_ref=str(key))).verify(SUBJECT, "https://k/p")
+    CosignAdapter(AttestSettings(signer="key", key_ref=str(key))).predicates(SUBJECT, "https://k/p")
     (verify,) = log.read_text().splitlines()
     assert _key_after(verify) == str(key)
 
@@ -247,14 +220,14 @@ def test_verify_with_an_unusable_private_key_is_an_error(fake_bin_path, tmp_path
     adapter = CosignAdapter(AttestSettings(signer="key", key_ref=str(key)))
     # A broken key is a fault, not "no attestation found".
     with pytest.raises(CosignError, match="public key"):
-        adapter.verify(SUBJECT, "https://k/p")
+        adapter.predicates(SUBJECT, "https://k/p")
 
 
 def test_verify_with_kms_passes_the_reference_unchanged(fake_bin_path, tmp_path, monkeypatch):
     log = tmp_path / "cosign.log"
     monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
     ref = "awskms:///alias/knock"
-    CosignAdapter(AttestSettings(signer="kms", key_ref=ref)).verify(SUBJECT, "https://k/p")
+    CosignAdapter(AttestSettings(signer="kms", key_ref=ref)).predicates(SUBJECT, "https://k/p")
     (verify,) = log.read_text().splitlines()
     assert _key_after(verify) == ref
 
@@ -273,10 +246,8 @@ def test_has_attestation_is_false_when_nothing_verifies(fake_bin_path, monkeypat
 
 
 def test_has_attestation_does_not_read_the_predicate(fake_bin_path, monkeypatch):
-    # A transform predicate has no `summary`: `verify` drops it, `has_attestation` must not.
     monkeypatch.setenv("FAKE_COSIGN_PRED", '{"transformed": true}')
     adapter = _adapter()
-    assert adapter.verify(SUBJECT, "https://knock.dev/predicate/transform/v1") == []
     assert adapter.has_attestation(SUBJECT, "https://knock.dev/predicate/transform/v1") is True
 
 
@@ -326,7 +297,7 @@ def test_keyless_on_a_private_sigstore_passes_the_trusted_root_and_tsa(monkeypat
     )
     adapter.attest("reg.example/a@sha256:" + "a" * 64, STATEMENT)
     adapter.sign("reg.example/a@sha256:" + "a" * 64)
-    adapter.verify("reg.example/a@sha256:" + "a" * 64, "https://knock.dev/predicate/scan/v1")
+    adapter.predicates("reg.example/a@sha256:" + "a" * 64, DECLARATIONS)
     adapter.verify_signature("reg.example/a@sha256:" + "a" * 64)
     for call in calls:
         args = call["args"]
@@ -347,7 +318,7 @@ def test_key_verification_never_gets_a_trusted_root(monkeypatch, tmp_path):
         AttestSettings(signer="key", key_ref=str(pub), trusted_root="/root.json"),
         binary=__file__,
     )
-    adapter.verify("reg.example/a@sha256:" + "a" * 64, "https://knock.dev/predicate/scan/v1")
+    adapter.predicates("reg.example/a@sha256:" + "a" * 64, DECLARATIONS)
     # Key signatures carry no log entry: the tlog check is skipped, not rooted.
     assert "--trusted-root" not in calls[0]["args"]
     assert "--insecure-ignore-tlog=true" in calls[0]["args"]

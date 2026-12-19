@@ -139,10 +139,12 @@ def test_attach_signs_when_signer_configured(
     monkeypatch.setenv("KNOCK_ATTEST_BUILDER_ID", "knock://ci")
     report = tmp_path / "scan.sarif.json"
     report.write_text(SARIF)
-    result = runner.invoke(app, ["attach", "harbor.corp/lib/redis:7.2.0", "--report", str(report)])
-    assert result.exit_code == 0, result.stdout
+    result = runner.invoke(
+        app,
+        ["attach", "harbor.corp/lib/redis:7.2.0", "--report", str(report), "--fail-on", "low"],
+    )
     assert "signed:" in result.stdout
-    assert "https://knock.dev/predicate/scan/v1" in result.stdout
+    assert "https://slsa.dev/verification_summary/v1" in result.stdout
 
 
 def test_attach_unsigned_when_no_signer(

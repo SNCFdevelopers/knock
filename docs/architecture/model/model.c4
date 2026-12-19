@@ -176,7 +176,7 @@ model {
         technology "typing.Protocol"
       }
       portAttestor = port "AttestorPort (typing.Protocol)" {
-        description "Sign an in-toto Statement (DSSE) + attach it as an OCI referrer. Verify: cosign verify-attestation over a predicate type → list[VerifiedPredicate]. sign()/verify_signature() are the admission half, ref-generic: an image digest or a git-placed artifact digest alike."
+        description "Sign an in-toto Statement (DSSE) + attach it as an OCI referrer. Read: cosign verify-attestation over a predicate type → the verified predicates, as signed. sign()/verify_signature() are the admission half, ref-generic: an image digest or a git-placed artifact digest alike."
         technology "typing.Protocol"
       }
       portSbomGenerator = port "SbomGeneratorPort (typing.Protocol)" {
@@ -391,9 +391,9 @@ model {
   knock.knockCli.ucPurge -> knock.knockCli.portClock "Computes idle window [Protocol]"
   knock.knockCli.ucGc -> knock.knockCli.portRegistry "Lists repos + scan referrers; deletes superseded ones [Protocol]"
   knock.knockCli.ucGc -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
-  knock.knockCli.ucVerify -> knock.knockCli.domVerify "Evaluates stamp / sbom / scan-pass outcomes [Python]"
+  knock.knockCli.ucVerify -> knock.knockCli.domVerify "Evaluates stamp / sbom / verdict outcomes [Python]"
   knock.knockCli.ucVerify -> knock.knockCli.portRegistry "Reads annotations + lists SBOM referrers [Protocol]"
-  knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns list[VerifiedPredicate] [Protocol]"
+  knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns the verified VSA predicates [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.portClock "Reads now() for freshness [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucRegistrySession -> knock.knockCli.portRegistry "Calls configure_registry + login [Protocol]"

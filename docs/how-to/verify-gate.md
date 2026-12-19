@@ -1,29 +1,30 @@
 # Gate a promotion or CI step with knock verify
 
 `knock verify <ref>` is a **read-only gate**: it reads the facts that `attach` and `reconcile`
-already placed on a digest (signed scan attestation, provenance stamp, SBOM referrer) and
+already placed on a digest (signed verdict, provenance stamp, SBOM referrer) and
 produces a single pass/fail verdict. Exit 0 = every required fact passes. Exit 1 = at least one
 does not. It never scans, never writes, and never mutates the registry.
 
 > [!NOTE]
 > **The division of labour**
 >
-> `attach` **writes** scan provenance (signs and publishes the attestation). `verify` **reads** it.
+> `reconcile`, `promote` and `attach --fail-on` **write** the verdict (sign and publish it).
+> `verify` **reads** it.
 > The gate lives at the point where a promotion or a CI step needs a binary answer; the scan itself
 > lives upstream where the scanner runs.
 
 ## 1. What `verify` checks
 
-`--require` selects which facts to evaluate. The default is `scan-pass` alone.
+`--require` selects which facts to evaluate. The default is `verdict` alone.
 
 | `--require` value | Source | Trust |
 |---|---|---|
-| `scan-pass` | the **signed** in-toto scan attestation (`knock/predicate/scan/v1`) | **signature-verified** via cosign; freshness from the signed `attested_at` |
+| `verdict` | the **signed** verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the newest by `timeVerified` must say `PASSED` and be younger than `--max-age` |
 | `stamp` | manifest annotations | **presence** of `{KNOCK_LABEL_PREFIX}.artifact.type` |
 | `sbom` | OCI referrers | **presence** of an SPDX or CycloneDX referrer |
 | `image-signature` | the artifact's own cosign signature, placed by `reconcile` for `admit: true` policies — an image or a git-placed skill alike | **signature-verified** via `cosign verify`; the claim type must be `https://sigstore.dev/cosign/sign/v1` |
 
-Use `--require scan-pass,stamp,sbom,image-signature` to require all four; any comma-separated
+Use `--require verdict,stamp,sbom,image-signature` to require all four; any comma-separated
 subset is valid.
 
 > [!CAUTION]
@@ -47,38 +48,38 @@ subset is valid.
 > ```
 >
 > A git-placed artifact carries a signature and nothing else — no in-toto attestation and no SBOM — so
-> `--require sbom` and `--require scan-pass` do not apply to it. Those facts are genuinely absent, not
+> `--require sbom` and `--require verdict` do not apply to it. Those facts are genuinely absent, not
 > merely unplaced, and the gate fails closed on them.
 
-## 2. Gate a CI step on a signed scan
+## 2. Gate a CI step on a signed verdict
 
-Run a scan, attach it with `knock attach`, then call `knock verify` to gate the next step:
+An image admitted by `reconcile` or `promote` already carries its verdict. For a CI scan, judge
+it with `knock attach --fail-on`, then call `knock verify` to gate the next step:
 
 ```bash
 # 1. Scan (run your scanner; example with Trivy)
 trivy image --format sarif --output scan.sarif.json registry.example.com/lib/redis@sha256:abc…
 
-# 2. Attach (sign and publish the attestation — needs KNOCK_ATTEST_SIGNER)
+# 2. Attach and judge (sign and publish the verdict — needs KNOCK_ATTEST_SIGNER)
 export KNOCK_ATTEST_SIGNER=keyless
 export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
 export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
-knock attach registry.example.com/lib/redis@sha256:abc… --report scan.sarif.json
+knock attach registry.example.com/lib/redis@sha256:abc… --report scan.sarif.json --fail-on high
 
 # 3. Gate (exit 0 = pass, 1 = fail)
 knock verify registry.example.com/lib/redis@sha256:abc… \
-  --require scan-pass \
-  --max-severity high \
+  --require verdict \
   --max-age 7d
 ```
 
-The gate fails closed on anything missing or unverifiable: no attestation, an unverifiable
-signature, a stale scan, or a severity breach all produce exit 1.
+The gate fails closed on anything missing or unverifiable: no verdict, an unverifiable
+signature, a verdict older than `--max-age`, or a newest verdict that says `FAILED` all produce
+exit 1. A verdict has no expiry field: `--max-age` is the reader's rule.
 
 ## 3. Wire it as a Kargo `AnalysisTemplate`
 
 [Kargo](https://kargo.io) runs an `AnalysisTemplate` as a promotion gate. Add `knock verify` as
-a job-based analysis to block a promotion when the image's scan is absent, stale, or above your
-severity threshold:
+a job-based analysis to block a promotion when the image's verdict is absent, stale, or failed:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -103,8 +104,7 @@ spec:
                     args:
                       - verify
                       - "{{args.image-ref}}"
-                      - --require=scan-pass
-                      - --max-severity=high
+                      - --require=verdict
                       - --max-age=7d
                     env:
                       - name: KNOCK_ATTEST_SIGNER
@@ -147,7 +147,7 @@ export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 export KNOCK_ATTEST_VERIFY_IDENTITY=https://github.com/your-org/.github/workflows/sign.yml@refs/heads/main
 export KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com
 
-knock verify registry.example.com/lib/redis@sha256:abc… --require scan-pass
+knock verify registry.example.com/lib/redis@sha256:abc… --require verdict
 ```
 
 `KNOCK_ATTEST_VERIFY_IDENTITY` and `KNOCK_ATTEST_VERIFY_OIDC_ISSUER` scope the trust to the
@@ -165,7 +165,7 @@ default certificate-identity check.
 export KNOCK_ATTEST_SIGNER=key
 export KNOCK_ATTEST_KEY_REF=/etc/knock/cosign.pub   # or a KMS URI
 
-knock verify registry.example.com/lib/redis@sha256:abc… --require scan-pass
+knock verify registry.example.com/lib/redis@sha256:abc… --require verdict
 ```
 
 In key mode, `KNOCK_ATTEST_KEY_REF` points at the public key (file path or KMS reference
@@ -186,10 +186,10 @@ export KNOCK_REGISTRIES='{
 }'
 
 # host-match: knock finds the roster entry for registry.example.com automatically
-knock verify registry.example.com/lib/redis@sha256:abc… --require scan-pass
+knock verify registry.example.com/lib/redis@sha256:abc… --require verdict
 
 # --registry override: force a specific roster entry
-knock verify registry.example.com/lib/redis@sha256:abc… --require scan-pass --registry prod
+knock verify registry.example.com/lib/redis@sha256:abc… --require verdict --registry prod
 ```
 
 With no `--registry` and no matching roster entry, `verify` falls back to ambient regctl config
@@ -202,7 +202,7 @@ for downstream parsing in CI pipelines:
 
 ```bash
 knock verify registry.example.com/lib/redis@sha256:abc… \
-  --require scan-pass,stamp,sbom \
+  --require verdict,stamp,sbom \
   --output json
 ```
 
@@ -210,7 +210,7 @@ knock verify registry.example.com/lib/redis@sha256:abc… \
 {
   "passed": false,
   "outcomes": [
-    {"requirement": "scan-pass", "passed": true, "detail": "severity <= high, attested 3600s ago"},
+    {"requirement": "verdict",   "passed": true, "detail": "verdict PASSED (REGIS_TIER_GOLD), reached 3600s ago"},
     {"requirement": "stamp",     "passed": true, "detail": "knock stamp present"},
     {"requirement": "sbom",      "passed": false, "detail": "no SBOM referrer"}
   ]
@@ -234,7 +234,7 @@ or unverifiable attestation is a gate failure (exit 1), not an error (exit 2).
 
 ## 8. Limiting scope
 
-`--require scan-pass` needs `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
+`--require verdict` needs `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
 `--require sbom` do not (they are presence checks, not signature verifications).
 
 `--require stamp` also needs a non-empty `KNOCK_LABEL_PREFIX` (the default is `io.knock`).

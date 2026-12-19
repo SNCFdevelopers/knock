@@ -16,16 +16,22 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
-from knock.domain.admission_report import build_report_statement, report_mismatch
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PROVENANCE_PREDICATE_TYPE
+from knock.domain.admission_report import build_report_statement
+from knock.domain.attestation import (
+    COSIGN_ATTESTATION_ARTIFACT_TYPE,
+    DEFAULT_BUILDER_ID,
+    PROVENANCE_PREDICATE_TYPE,
+)
 from knock.domain.expand import expand_import
 from knock.domain.gate import StagedEntry, StagedRebuilds, staged_repository
 from knock.domain.mirror_policy import MirrorPolicy, RegistrySource
 from knock.domain.policy_merge import resolve_imports
 from knock.domain.sbom import missing_sboms
+from knock.domain.verdict import admission_mismatch, admission_verdict, build_verdict_statement
 from knock.errors import (
     ConfigError,
     PromotionRefusedError,
@@ -121,11 +127,14 @@ def promote_staged(
     reporter: Reporter,
     max_concurrency: int = 1,
     reports: Mapping[tuple[str, str], Any] | None = None,
+    builder_id: str = "",
+    now: datetime | None = None,
 ) -> RunReport:
     """Place each staged entry. `reports` holds, by (destination, tag), the regis report the
     orchestrator judged the staged digest on (`evidence.report`, already read): an image
     whose policy admits is promoted only with it, and it is attested before the signature."""
     judged = dict(reports or {})
+    verified_at = now or datetime.now(UTC)
     by_name = {p.metadata.name: p for p in policies}
     for entry in staged.entries:
         named = by_name.get(entry.policy)
@@ -167,7 +176,7 @@ def promote_staged(
                 # Fail closed, before anything is copied: admission signs what it judged.
                 if report is None:
                     raise _refuse(entry, "no report was handed for the staged digest")
-                why = report_mismatch(report, digest)
+                why = admission_mismatch(report, digest)
                 if why is not None:
                     raise _refuse(entry, why)
             ensure_registry_session(registry, trusted.stage_cfg, logged_in)
@@ -235,10 +244,25 @@ def promote_staged(
                 and not attestor.verify_signature(dest_by_digest)
             ):
                 assert report is not None  # an admitting entry without one was refused
-                attestor.attest(
+                ref = attestor.attest(
                     dest_by_digest,
                     build_report_statement(
                         subject_name=dest_tag, subject_digest=digest, report=report
+                    ),
+                )
+                attestor.attest(
+                    dest_by_digest,
+                    build_verdict_statement(
+                        subject_name=dest_tag,
+                        subject_digest=digest,
+                        verdict=admission_verdict(
+                            report=report,
+                            repository=entry.destination,
+                            digest=digest,
+                            verifier_id=builder_id or DEFAULT_BUILDER_ID,
+                            now=verified_at,
+                            report_attestation=ref.referrer_digest,
+                        ),
                     ),
                 )
                 attestor.sign(dest_by_digest)
