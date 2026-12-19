@@ -289,7 +289,7 @@ model {
     description "Answers ’was this image’s content seen in production lately?’ (e.g. Datadog). Queried point-in-time by knock purge; never owned by knock."
   }
   signingService = external "Signing / Key service" {
-    description "KMS or Fulcio (keyless CA) that knock’s attestor uses to sign in-toto attestations (DSSE). Trust is org configuration, not baked in."
+    description "KMS or Fulcio (keyless CA) that knock’s attestor uses to sign in-toto attestations (DSSE), with an RFC 3161 timestamp authority when the log is a Rekor v2. Trust is org configuration, not baked in: a private instance hands knock its trusted root."
   }
   transparencyLog = downstream "Transparency log (Rekor)" {
     description "Optional append-only signature log; blank in air-gapped orgs. knock can point at one but never deploys it."

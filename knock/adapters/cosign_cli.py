@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -63,6 +64,34 @@ class CosignAdapter:
             return ["--key", cfg.key_ref]
         return []
 
+    def _trust_args(self) -> list[str]:
+        # A private Sigstore without a TUF mirror: cosign checks each signature and log
+        # entry against this root, or against the public one and fails.
+        root = self._config.trusted_root
+        return ["--trusted-root", root] if root else []
+
+    def _registry_env(self, subject_ref: str, tmp: str) -> dict[str, str] | None:
+        """Hand cosign the roster's credentials for the subject's registry, if any.
+
+        Written as a Docker config in the call's temporary directory, read by cosign only
+        through DOCKER_CONFIG; without roster credentials cosign keeps its ambient config.
+        """
+        match = match_registry_by_host(subject_ref, self._roster)
+        if match is None:
+            return None
+        cfg = match[1]
+        if cfg.username is None or cfg.password is None:
+            return None
+        token = f"{cfg.username}:{cfg.password.get_secret_value()}".encode()
+        config_dir = Path(tmp) / "docker"
+        config_dir.mkdir(mode=0o700)
+        config_file = config_dir / "config.json"
+        config_file.write_text(
+            json.dumps({"auths": {cfg.registry_host: {"auth": base64.b64encode(token).decode()}}})
+        )
+        config_file.chmod(0o600)
+        return {**os.environ, "DOCKER_CONFIG": str(config_dir)}
+
     def _registry_args(self, subject_ref: str) -> list[str]:
         # The roster's tls_verify is the single source of truth, as for regctl/BuildKit:
         # `false` means plain HTTP, so cosign must both allow HTTP and skip TLS checks.
@@ -71,7 +100,9 @@ class CosignAdapter:
             return []
         return ["--allow-insecure-registry", "--allow-http-registry"]
 
-    def _run(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+    def _run(
+        self, args: list[str], env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
         try:
             return subprocess.run(  # noqa: S603
                 [self._resolve(), *args],
@@ -79,6 +110,7 @@ class CosignAdapter:
                 capture_output=True,
                 text=True,
                 timeout=300,
+                env=env,
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise CosignError(str(e)) from e
@@ -94,6 +126,8 @@ class CosignAdapter:
                     operator=cfg.builder_id or "knock",
                     keyless=cfg.signer == "keyless",
                     public_sigstore=cfg.public_sigstore,
+                    rekor_api_version=cfg.rekor_api_version,
+                    tsa_url=cfg.tsa_url,
                 ),
                 sort_keys=True,
             )
@@ -115,11 +149,13 @@ class CosignAdapter:
                     "--predicate",
                     str(pred_path),
                     *self._key_args(),
+                    *self._trust_args(),
                     *self._registry_args(subject_ref),
                     "--signing-config",
                     str(self._write_signing_config(tmp)),
                     subject_ref,
-                ]
+                ],
+                env=self._registry_env(subject_ref, tmp),
             )
         if r.returncode != 0:
             raise CosignError(f"cosign attest failed: {r.stderr.strip()}")
@@ -138,11 +174,13 @@ class CosignAdapter:
                     "sign",
                     "--yes",
                     *self._key_args(),
+                    *self._trust_args(),
                     *self._registry_args(subject_ref),
                     "--signing-config",
                     str(self._write_signing_config(tmp)),
                     subject_ref,
-                ]
+                ],
+                env=self._registry_env(subject_ref, tmp),
             )
         if r.returncode != 0:
             raise CosignError(f"cosign sign failed: {r.stderr.strip()}")
@@ -181,6 +219,7 @@ class CosignAdapter:
             cfg.verify_identity,
             "--certificate-oidc-issuer",
             cfg.verify_oidc_issuer,
+            *self._trust_args(),
         ]
 
     def _verify_attestation(
@@ -195,7 +234,8 @@ class CosignAdapter:
                     *self._verify_args(tmp),
                     *self._registry_args(subject_ref),
                     subject_ref,
-                ]
+                ],
+                env=self._registry_env(subject_ref, tmp),
             )
 
     def verify(self, subject_ref: str, predicate_type: str) -> list[VerifiedPredicate]:
@@ -224,7 +264,8 @@ class CosignAdapter:
                     *self._verify_args(tmp),
                     *self._registry_args(subject_ref),
                     subject_ref,
-                ]
+                ],
+                env=self._registry_env(subject_ref, tmp),
             )
         return r.returncode == 0 and _has_image_signature_claim(r.stdout)
 

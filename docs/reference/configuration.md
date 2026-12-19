@@ -22,6 +22,9 @@ Each field is set as `KNOCK_<FIELD>` (the property name upper-cased). JSON-typed
 | `KNOCK_ATTEST_KEY_REF` | string | `(empty)` | KMS URI (`kms`) or key path (`key`). |
 | `KNOCK_ATTEST_FULCIO_URL` | string | `(empty)` | Keyless CA URL; required for `keyless` unless `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; blank ⇒ no CA for `kms`/`key`. |
 | `KNOCK_ATTEST_REKOR_URL` | string | `(empty)` | Transparency-log URL; required for `keyless` unless `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; blank ⇒ no log for `kms`/`key`. |
+| `KNOCK_ATTEST_REKOR_API_VERSION` | integer | `1` | Major API version of the Rekor log: `1`, or `2` for a Rekor v2 (tile-backed) log, which needs `KNOCK_ATTEST_TSA_URL` for `keyless`. |
+| `KNOCK_ATTEST_TSA_URL` | string | `(empty)` | RFC 3161 timestamp authority URL; blank ⇒ no timestamp. |
+| `KNOCK_ATTEST_TRUSTED_ROOT` | string | `(empty)` | Path to a Sigstore trusted root (JSON) for a private instance without a TUF mirror, passed to cosign when signing and verifying; blank ⇒ cosign's own root. |
 | `KNOCK_ATTEST_PUBLIC_SIGSTORE` | boolean | `false` | Let `keyless` use the public Sigstore instance for each blank URL. Every signature then writes a public, permanent Rekor entry. No effect on `kms`/`key`. |
 | `KNOCK_ATTEST_BUILDER_ID` | string | `(empty)` | URI identifying this knock builder. |
 | `KNOCK_ATTEST_VERIFY_IDENTITY` | string | `(empty)` | Keyless verify identity regexp (KNOCK_ATTEST_VERIFY_IDENTITY). |

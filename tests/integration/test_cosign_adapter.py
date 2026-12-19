@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import json
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +11,12 @@ from knock.config import AttestSettings
 from knock.ports.attestor import VerifiedPredicate
 
 SUBJECT = "reg.example/app@sha256:" + "c" * 64
+STATEMENT = {
+    "_type": "https://in-toto.io/Statement/v1",
+    "subject": [{"name": "reg/x:1", "digest": {"sha256": "out"}}],
+    "predicateType": "https://knock.dev/predicate/transform/v1",
+    "predicate": {"source": "docker.io/library/redis"},
+}
 
 
 def _adapter():
@@ -270,3 +278,105 @@ def test_has_attestation_does_not_read_the_predicate(fake_bin_path, monkeypatch)
     adapter = _adapter()
     assert adapter.verify(SUBJECT, "https://knock.dev/predicate/transform/v1") == []
     assert adapter.has_attestation(SUBJECT, "https://knock.dev/predicate/transform/v1") is True
+
+
+# --- private Sigstore (#392): trusted root, Rekor v2 + TSA, roster credentials ----------
+
+
+def _capture(monkeypatch):
+    """Record each cosign call's argv, env and the Docker config it was handed."""
+    import subprocess as _sp
+
+    import knock.adapters.cosign_cli as mod
+
+    calls: list[dict] = []
+
+    def fake_run(args, **kwargs):
+        env = kwargs.get("env")
+        config = None
+        if env and env.get("DOCKER_CONFIG"):
+            path = Path(env["DOCKER_CONFIG"]) / "config.json"
+            config = json.loads(path.read_text())
+        signing = None
+        if "--signing-config" in args:
+            signing = json.loads(Path(args[args.index("--signing-config") + 1]).read_text())
+        calls.append({"args": args, "env": env, "config": config, "signing": signing})
+        return _sp.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    return calls
+
+
+def test_keyless_on_a_private_sigstore_passes_the_trusted_root_and_tsa(monkeypatch):
+    from knock.config import AttestSettings
+
+    calls = _capture(monkeypatch)
+    adapter = CosignAdapter(
+        AttestSettings(
+            signer="keyless",
+            fulcio_url="https://fulcio.corp",
+            rekor_url="https://rekor.corp",
+            rekor_api_version=2,
+            tsa_url="https://tsa.corp/api/v1/timestamp",
+            trusted_root="/etc/sigstore/trusted_root.json",
+            verify_identity="^knock@corp$",
+            verify_oidc_issuer="https://oidc.corp",
+        ),
+        binary=__file__,
+    )
+    adapter.attest("reg.example/a@sha256:" + "a" * 64, STATEMENT)
+    adapter.sign("reg.example/a@sha256:" + "a" * 64)
+    adapter.verify("reg.example/a@sha256:" + "a" * 64, "https://knock.dev/predicate/scan/v1")
+    adapter.verify_signature("reg.example/a@sha256:" + "a" * 64)
+    for call in calls:
+        args = call["args"]
+        assert args[args.index("--trusted-root") + 1] == "/etc/sigstore/trusted_root.json"
+    signing = calls[0]["signing"]
+    assert signing["rekorTlogUrls"][0]["majorApiVersion"] == 2
+    assert signing["tsaUrls"][0]["url"] == "https://tsa.corp/api/v1/timestamp"
+    assert signing["tsaConfig"] == {"selector": "ANY"}
+
+
+def test_key_verification_never_gets_a_trusted_root(monkeypatch, tmp_path):
+    from knock.config import AttestSettings
+
+    pub = tmp_path / "cosign.pub"
+    pub.write_text("-----BEGIN PUBLIC KEY-----\nZmFrZQ==\n-----END PUBLIC KEY-----\n")
+    calls = _capture(monkeypatch)
+    adapter = CosignAdapter(
+        AttestSettings(signer="key", key_ref=str(pub), trusted_root="/root.json"),
+        binary=__file__,
+    )
+    adapter.verify("reg.example/a@sha256:" + "a" * 64, "https://knock.dev/predicate/scan/v1")
+    # Key signatures carry no log entry: the tlog check is skipped, not rooted.
+    assert "--trusted-root" not in calls[0]["args"]
+    assert "--insecure-ignore-tlog=true" in calls[0]["args"]
+
+
+def test_roster_credentials_reach_cosign_through_a_private_docker_config(monkeypatch):
+    from pydantic import SecretStr
+
+    from knock.config import AttestSettings, RegistryConfig
+
+    calls = _capture(monkeypatch)
+    adapter = CosignAdapter(
+        AttestSettings(signer="key", key_ref="/keys/cosign.key"),
+        binary=__file__,
+        roster={
+            "corp": RegistryConfig(
+                host="reg.example/team", username="bot", password=SecretStr("s3cret")
+            ),
+            "open": RegistryConfig(host="open.example"),
+        },
+    )
+    adapter.attest("reg.example/team/a@sha256:" + "a" * 64, STATEMENT)
+    adapter.attest("open.example/a@sha256:" + "a" * 64, STATEMENT)
+    adapter.attest("elsewhere.example/a@sha256:" + "a" * 64, STATEMENT)
+    auth = calls[0]["config"]["auths"]
+    assert list(auth) == ["reg.example"]
+    assert base64.b64decode(auth["reg.example"]["auth"]) == b"bot:s3cret"
+    # The Docker config lives in the call's temporary directory, gone afterwards.
+    assert not Path(calls[0]["env"]["DOCKER_CONFIG"]).exists()
+    # No roster credentials: cosign keeps its ambient registry config.
+    assert calls[1]["env"] is None
+    assert calls[2]["env"] is None
