@@ -20,7 +20,16 @@ class BuildRequest:
     # False => build and discard: no output anywhere. The rebuild probe builds FROM a pushed
     # digest and runs one command; what it proves is the exit status, never an image.
     push: bool = True
+    # True => push the result by digest only: `image_ref` names the repository, no tag is
+    # written, and build_and_push returns the pushed digest. The caller then publishes
+    # the tag itself, once the image is probed and stamped (#378).
+    by_digest: bool = False
 
 
 class ImageBuilderPort(Protocol):
-    def build_and_push(self, request: BuildRequest) -> None: ...
+    def build_and_push(self, request: BuildRequest) -> str | None:
+        """Build, and push unless `push` is False.
+
+        Returns the pushed manifest digest when `by_digest` is set, None otherwise.
+        """
+        ...

@@ -8,6 +8,17 @@ if [ -n "${FAKE_BUILDCTL_LOG:-}" ]; then
     echo "$@" >> "$FAKE_BUILDCTL_LOG"
 fi
 
+# --metadata-file=<path>: write what a push by digest reports (FAKE_BUILDCTL_DIGEST).
+metadata=""
+for arg in "$@"; do
+    case "$arg" in
+        --metadata-file=*) metadata="${arg#--metadata-file=}" ;;
+    esac
+done
+if [ -n "$metadata" ] && [ -n "${FAKE_BUILDCTL_DIGEST:-}" ]; then
+    printf '{"containerimage.digest": "%s"}\n' "$FAKE_BUILDCTL_DIGEST" > "$metadata"
+fi
+
 case "${FAKE_BUILDCTL_SCENARIO:-success}" in
     success)
         echo "#1 [internal] load build definition"

@@ -53,6 +53,48 @@ def test_build_and_push_failure_raises_buildkit_error(
         BuildkitAdapter().build_and_push(_request(tmp_path))
 
 
+def _by_digest(tmp_path: Path) -> BuildRequest:
+    df = tmp_path / "Dockerfile"
+    df.write_text("FROM scratch\n")
+    return BuildRequest(
+        dockerfile_path=df,
+        context_dir=tmp_path,
+        image_ref="harbor.example.com/lib/busybox",
+        by_digest=True,
+    )
+
+
+def test_a_push_by_digest_writes_no_tag_and_returns_the_digest(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # #378: the rebuild lands by digest; knock publishes the tag after the probe and stamp.
+    log = tmp_path / "buildctl.log"
+    monkeypatch.setenv("FAKE_BUILDCTL_LOG", str(log))
+    monkeypatch.setenv("FAKE_BUILDCTL_DIGEST", "sha256:" + "a" * 64)
+    digest = BuildkitAdapter().build_and_push(_by_digest(tmp_path))
+    args = log.read_text()
+    assert digest == "sha256:" + "a" * 64
+    assert "name=harbor.example.com/lib/busybox,push=true" in args
+    assert "push-by-digest=true" in args and "--metadata-file=" in args
+
+
+def test_a_push_by_digest_without_a_digest_in_the_metadata_raises(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("FAKE_BUILDCTL_DIGEST", raising=False)
+    with pytest.raises(BuildkitError, match="metadata"):
+        BuildkitAdapter().build_and_push(_by_digest(tmp_path))
+
+
+def test_a_tagged_push_returns_no_digest(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    log = tmp_path / "buildctl.log"
+    monkeypatch.setenv("FAKE_BUILDCTL_LOG", str(log))
+    assert BuildkitAdapter().build_and_push(_request(tmp_path)) is None
+    assert "push-by-digest" not in log.read_text() and "--metadata-file" not in log.read_text()
+
+
 def test_explicit_missing_binary_raises_buildkit_error() -> None:
     with pytest.raises(BuildkitError, match="not found"):
         BuildkitAdapter(binary="/nonexistent/buildctl")
