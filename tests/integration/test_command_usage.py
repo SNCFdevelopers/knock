@@ -59,3 +59,33 @@ def test_garbage_stdout_raises(fake_bin_path: Path, monkeypatch: pytest.MonkeyPa
     adapter = CommandUsageAdapter(str(fake_bin_path / "oracle"))
     with pytest.raises(UsageOracleError):
         adapter.last_prod_usage(_query())
+
+
+def _answer(tmp_path: Path, stdout: str) -> CommandUsageAdapter:
+    script = tmp_path / "oracle"
+    script.write_text(f"#!/usr/bin/env sh\ncat >/dev/null\nprintf '%s\\n' '{stdout}'\n")
+    script.chmod(0o755)
+    return CommandUsageAdapter(str(script))
+
+
+@pytest.mark.parametrize(
+    ("stdout", "message"),
+    [
+        ("[]", "Input should be an object"),
+        ('{"last_seen":""}', "last_seen: Value error"),
+        ('{"last_seen":"yesterday"}', "last_seen: Value error"),
+        ('{"last_seen":1718000000}', "last_seen: Input should be a valid datetime"),
+        ('{"last_seen":null,"detail":3}', "detail: Input should be a valid string"),
+    ],
+)
+def test_an_answer_off_the_published_schema_raises(
+    tmp_path: Path, stdout: str, message: str
+) -> None:
+    with pytest.raises(UsageOracleError, match=message):
+        _answer(tmp_path, stdout).last_prod_usage(_query())
+
+
+def test_an_absent_last_seen_means_unseen_and_extra_keys_are_kept_out(tmp_path: Path) -> None:
+    obs = _answer(tmp_path, '{"detail":"none","source":"datadog"}').last_prod_usage(_query())
+    assert obs.last_seen is None
+    assert obs.detail == "none"

@@ -9,3 +9,4 @@ The machine-readable contracts knock publishes, rendered for humans. Each page h
 - [StagedRebuilds (the remediated images held in staging)](staged-rebuilds.md) ([`staged-rebuilds.schema.json`](staged-rebuilds.schema.json))
 - [AppliedOperations (what --apply-plan did with each operation)](applied-operations.md) ([`applied-operations.schema.json`](applied-operations.schema.json))
 - [CoverageReport (knock audit JSON output)](coverage-report.md) ([`coverage-report.schema.json`](coverage-report.schema.json))
+- [UsageAnswer (what a usage oracle prints on stdout)](usage-oracle-answer.md) ([`usage-oracle-answer.schema.json`](usage-oracle-answer.schema.json))

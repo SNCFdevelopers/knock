@@ -23,6 +23,7 @@ import typer
 import typer.main
 from typer.cli import get_docs_for_click
 
+from knock.adapters.command_usage import usage_answer_json_schema
 from knock.cli.main import app as cli_app
 from knock.config import Settings, settings_json_schema
 from knock.domain.gate import (
@@ -55,6 +56,10 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
     ),
     "coverage-report": (coverage_report_json_schema, "CoverageReport (knock audit JSON output)"),
     "lint-report": (lint_report_json_schema, "LintReport (knock lint output)"),
+    "usage-oracle-answer": (
+        usage_answer_json_schema,
+        "UsageAnswer (what a usage oracle prints on stdout)",
+    ),
 }
 
 
