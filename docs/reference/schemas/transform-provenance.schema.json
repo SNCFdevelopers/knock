@@ -1,0 +1,275 @@
+{
+  "$defs": {
+    "BuildMetadata": {
+      "additionalProperties": false,
+      "description": "SLSA `runDetails.metadata`, as far as knock fills it.",
+      "properties": {
+        "startedOn": {
+          "title": "Startedon",
+          "type": "string"
+        }
+      },
+      "required": [
+        "startedOn"
+      ],
+      "title": "BuildMetadata",
+      "type": "object"
+    },
+    "Builder": {
+      "additionalProperties": false,
+      "description": "SLSA `runDetails.builder`.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Builder",
+      "type": "object"
+    },
+    "RemediationFact": {
+      "additionalProperties": false,
+      "description": "The remediation applied on the plan's order: its steps and the order's epoch.",
+      "properties": {
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/TransformStepFact"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "epoch": {
+          "title": "Epoch",
+          "type": "string"
+        },
+        "skipped": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SkippedStepFact"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped"
+        }
+      },
+      "required": [
+        "steps",
+        "epoch"
+      ],
+      "title": "RemediationFact",
+      "type": "object"
+    },
+    "ResourceDescriptor": {
+      "additionalProperties": false,
+      "description": "An in-toto ResourceDescriptor, as far as knock fills it.",
+      "properties": {
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "digest": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Digest",
+          "type": "object"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "uri",
+        "digest"
+      ],
+      "title": "ResourceDescriptor",
+      "type": "object"
+    },
+    "RunDetails": {
+      "additionalProperties": false,
+      "description": "SLSA `runDetails` of a knock rebuild.",
+      "properties": {
+        "builder": {
+          "$ref": "#/$defs/Builder"
+        },
+        "metadata": {
+          "$ref": "#/$defs/BuildMetadata"
+        }
+      },
+      "required": [
+        "builder",
+        "metadata"
+      ],
+      "title": "RunDetails",
+      "type": "object"
+    },
+    "SkippedStepFact": {
+      "additionalProperties": false,
+      "description": "A declared remediation step the build left out, and why.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "sourceUser": {
+          "title": "Sourceuser",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "reason",
+        "sourceUser"
+      ],
+      "title": "SkippedStepFact",
+      "type": "object"
+    },
+    "TransformBuildDefinition": {
+      "additionalProperties": false,
+      "description": "SLSA `buildDefinition` of a knock rebuild.",
+      "properties": {
+        "buildType": {
+          "title": "Buildtype",
+          "type": "string"
+        },
+        "externalParameters": {
+          "$ref": "#/$defs/TransformParameters"
+        },
+        "internalParameters": {
+          "$ref": "#/$defs/TransformInternalParameters"
+        },
+        "resolvedDependencies": {
+          "items": {
+            "$ref": "#/$defs/ResourceDescriptor"
+          },
+          "title": "Resolveddependencies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "buildType",
+        "externalParameters",
+        "internalParameters",
+        "resolvedDependencies"
+      ],
+      "title": "TransformBuildDefinition",
+      "type": "object"
+    },
+    "TransformInternalParameters": {
+      "additionalProperties": false,
+      "description": "`internalParameters` of the `transform/v1` build type: what knock derived.",
+      "properties": {
+        "transformVersion": {
+          "title": "Transformversion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transformVersion"
+      ],
+      "title": "TransformInternalParameters",
+      "type": "object"
+    },
+    "TransformParameters": {
+      "additionalProperties": false,
+      "description": "`externalParameters` of the `transform/v1` build type: what the operator asked for.\n\n`import` uses its public spelling (the same key as `io.knock.import`) via an alias.",
+      "properties": {
+        "policy": {
+          "title": "Policy",
+          "type": "string"
+        },
+        "import": {
+          "title": "Import",
+          "type": "string"
+        },
+        "variant": {
+          "title": "Variant",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/TransformStepFact"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "remediation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemediationFact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "policy",
+        "import",
+        "variant"
+      ],
+      "title": "TransformParameters",
+      "type": "object"
+    },
+    "TransformStepFact": {
+      "additionalProperties": false,
+      "description": "One resolved hardening step as recorded in the provenance (name + params).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "TransformStepFact",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A SLSA Provenance v1 predicate whose build type is knock's `transform/v1`.\n\nBuildKit's own provenance stays: it says how the layers were built; this one says\nwhy, and from which source.",
+  "properties": {
+    "buildDefinition": {
+      "$ref": "#/$defs/TransformBuildDefinition"
+    },
+    "runDetails": {
+      "$ref": "#/$defs/RunDetails"
+    }
+  },
+  "required": [
+    "buildDefinition",
+    "runDetails"
+  ],
+  "title": "Rebuild provenance (SLSA Provenance v1, build type transform/v1)",
+  "type": "object"
+}

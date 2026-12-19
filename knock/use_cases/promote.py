@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PREDICATE_TYPE
+from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PROVENANCE_PREDICATE_TYPE
 from knock.domain.expand import expand_import
 from knock.domain.gate import StagedEntry, StagedRebuilds, staged_repository
 from knock.domain.mirror_policy import MirrorPolicy, RegistrySource
@@ -209,7 +209,7 @@ def promote_staged(
                     raise _refuse(entry, f"the SBOM ({named}) did not arrive")
                 if attestor is not None and (
                     COSIGN_ATTESTATION_ARTIFACT_TYPE not in present
-                    or not attestor.has_attestation(dest_by_digest, PREDICATE_TYPE)
+                    or not attestor.has_attestation(dest_by_digest, PROVENANCE_PREDICATE_TYPE)
                 ):
                     raise _refuse(entry, "the signed attestation did not arrive or does not verify")
                 registry.copy(dest_by_digest, dest_tag)

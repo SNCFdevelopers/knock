@@ -5,7 +5,9 @@ Date: 2026-06-11
 ## Status
 
 Accepted. Amended by [67. The public Sigstore is an explicit choice](0067-public-sigstore-is-an-explicit-choice.md):
-`keyless` needs both URLs, or `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`.
+`keyless` needs both URLs, or `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`. Amended by
+[69. A rebuild's lineage is a SLSA provenance](0069-lineage-as-slsa-provenance.md): `transform/v1`
+is replaced by SLSA Provenance v1 (rebuild) and SLSA `dependency/v1` (copy).
 
 Builds on [1. MirrorPolicy format & reconcile contract](0001-mirror-policy-format.md)
 

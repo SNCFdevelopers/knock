@@ -3,38 +3,104 @@ from __future__ import annotations
 import json
 
 from knock.domain.attestation import (
-    PREDICATE_TYPE,
+    DEFAULT_BUILDER_ID,
+    DEPENDENCY_PREDICATE_TYPE,
+    PROVENANCE_PREDICATE_TYPE,
     PUBLIC_FULCIO_URL,
     PUBLIC_REKOR_URL,
     SIGNING_CONFIG_MEDIA_TYPE,
     STATEMENT_TYPE,
+    TRANSFORM_BUILD_TYPE,
+    build_lineage_statement,
     build_signing_config,
-    build_transform_statement,
-    transform_predicate_json_schema,
+    dependency_predicate_json_schema,
+    lineage_predicate_type,
+    source_uri,
+    transform_provenance_json_schema,
 )
 
 
-def _statement() -> dict:
-    return build_transform_statement(
-        subject_name="reg.local/hardened/redis:7.2.5",
-        subject_digest="sha256:out123",
-        policy="redis-hardened",
-        import_name="v7",
-        variant="default",
-        source="docker.io/library/redis",
-        source_digest="sha256:src",
-        builder_id="https://knock.example/builders/main",
-        created="2026-06-11T00:00:00+00:00",
-        transform_version="sha256:tv",
-        steps=[("injectCA", {"certs": ["corp"]}), ("rewritePackageSources", {"mirror": "corp"})],
-        transformed=True,
+def _statement(**overrides: object) -> dict:
+    args: dict = {
+        "subject_name": "reg.local/hardened/redis:7.2.5",
+        "subject_digest": "sha256:out123",
+        "policy": "redis-hardened",
+        "import_name": "v7",
+        "variant": "default",
+        "source": "docker.io/library/redis",
+        "source_digest": "sha256:src",
+        "builder_id": "https://knock.example/builders/main",
+        "created": "2026-06-11T00:00:00+00:00",
+        "transform_version": "sha256:tv",
+        "steps": [("injectCA", {"certs": ["corp"]}), ("rewritePackageSources", {"mirror": "corp"})],
+        "transformed": True,
+    }
+    args.update(overrides)
+    return build_lineage_statement(**args)
+
+
+def _copy() -> dict:
+    return _statement(
+        subject_name="reg.local/mirror/redis:7.2.5",
+        subject_digest="sha256:src",
+        policy="redis-mirror",
+        transform_version="",
+        steps=[],
+        transformed=False,
+        source_tag="7.2.5",
     )
 
 
-def test_statement_envelope_uses_frozen_types() -> None:
+def test_a_rebuild_is_signed_as_slsa_provenance_v1() -> None:
     s = _statement()
     assert s["_type"] == STATEMENT_TYPE == "https://in-toto.io/Statement/v1"
-    assert s["predicateType"] == PREDICATE_TYPE == "https://knock.dev/predicate/transform/v1"
+    assert s["predicateType"] == PROVENANCE_PREDICATE_TYPE == "https://slsa.dev/provenance/v1"
+    bd = s["predicate"]["buildDefinition"]
+    assert bd["buildType"] == TRANSFORM_BUILD_TYPE == "https://knock.dev/buildtypes/transform/v1"
+
+
+def test_a_copy_is_signed_as_slsa_dependency_ingestion() -> None:
+    s = _copy()
+    assert s["predicateType"] == DEPENDENCY_PREDICATE_TYPE == "https://slsa.dev/dependency/v1"
+    assert s["predicate"] == {
+        "ingestor": {"id": "https://knock.example/builders/main", "name": "knock"},
+        "ingestionPlatform": {"id": "https://knock.dev"},
+        "upstream": {
+            "registry": "oci://docker.io",
+            "name": "library/redis",
+            "version": "7.2.5",
+            "digest": {"sha256": "src"},
+        },
+        "ingestion": {
+            "timestamp": "2026-06-11T00:00:00+00:00",
+            "path": "oci://reg.local/mirror/redis:7.2.5",
+        },
+        "knock": {"policy": "redis-mirror", "import": "v7", "variant": "default"},
+    }
+
+
+def test_a_copy_without_builder_id_names_the_default_ingestor() -> None:
+    s = build_lineage_statement(
+        subject_name="r/x:1",
+        subject_digest="sha256:o",
+        policy="p",
+        import_name="i",
+        variant="default",
+        source="ghcr.io/o/x",
+        source_digest="sha256:s",
+        builder_id="",
+        created="t",
+        transform_version="",
+        steps=[],
+        transformed=False,
+    )
+    assert s["predicate"]["ingestor"]["id"] == DEFAULT_BUILDER_ID
+    assert s["predicate"]["upstream"]["registry"] == "oci://ghcr.io"
+
+
+def test_lineage_predicate_type_follows_transformed() -> None:
+    assert lineage_predicate_type(transformed=True) == PROVENANCE_PREDICATE_TYPE
+    assert lineage_predicate_type(transformed=False) == DEPENDENCY_PREDICATE_TYPE
 
 
 def test_subject_is_output_digest_in_intoto_shape() -> None:
@@ -44,93 +110,77 @@ def test_subject_is_output_digest_in_intoto_shape() -> None:
     assert subject["digest"] == {"sha256": "out123"}
 
 
-def test_predicate_carries_lineage_with_public_import_key() -> None:
-    pred = _statement()["predicate"]
-    assert pred["policy"] == "redis-hardened"
-    assert pred["import"] == "v7"  # public spelling, via alias (mirrors io.knock.import)
-    assert pred["variant"] == "default"
-    assert pred["source"] == "docker.io/library/redis"
-    assert pred["source_digest"] == "sha256:src"
-    assert pred["builder_id"] == "https://knock.example/builders/main"
-    assert pred["created"] == "2026-06-11T00:00:00+00:00"
-    assert pred["transform_version"] == "sha256:tv"
-    assert pred["steps"] == [
-        {"name": "injectCA", "params": {"certs": ["corp"]}},
-        {"name": "rewritePackageSources", "params": {"mirror": "corp"}},
+def test_external_parameters_carry_what_the_operator_asked_for() -> None:
+    params = _statement()["predicate"]["buildDefinition"]["externalParameters"]
+    assert params == {
+        "policy": "redis-hardened",
+        "import": "v7",  # public spelling, via alias (mirrors io.knock.import)
+        "variant": "default",
+        "steps": [
+            {"name": "injectCA", "params": {"certs": ["corp"]}},
+            {"name": "rewritePackageSources", "params": {"mirror": "corp"}},
+        ],
+    }
+
+
+def test_internal_parameters_carry_the_transform_version() -> None:
+    bd = _statement()["predicate"]["buildDefinition"]
+    assert bd["internalParameters"] == {"transformVersion": "sha256:tv"}
+
+
+def test_the_source_is_the_one_resolved_dependency() -> None:
+    bd = _statement()["predicate"]["buildDefinition"]
+    assert bd["resolvedDependencies"] == [
+        {"uri": "oci://docker.io/library/redis", "digest": {"sha256": "src"}, "name": "source"}
     ]
 
 
+def test_source_uri_keeps_a_scheme_it_already_has() -> None:
+    assert source_uri("docker.io/library/redis") == "oci://docker.io/library/redis"
+    assert source_uri("oci://reg.local/x") == "oci://reg.local/x"
+
+
+def test_run_details_carry_the_builder_and_the_time() -> None:
+    rd = _statement()["predicate"]["runDetails"]
+    assert rd == {
+        "builder": {"id": "https://knock.example/builders/main"},
+        "metadata": {"startedOn": "2026-06-11T00:00:00+00:00"},
+    }
+
+
+def test_a_blank_builder_id_falls_back_on_a_default_since_slsa_requires_one() -> None:
+    rd = _statement(builder_id="")["predicate"]["runDetails"]
+    assert rd["builder"]["id"] == DEFAULT_BUILDER_ID
+
+
 def test_no_steps_yields_empty_list() -> None:
-    s = build_transform_statement(
-        subject_name="r:1",
-        subject_digest="sha256:out",
-        policy="p",
-        import_name="i",
-        variant="default",
-        source="docker.io/library/x",
-        source_digest="sha256:s",
-        builder_id="",
-        created="2026-06-11T00:00:00+00:00",
-        transform_version="sha256:tv",
-        steps=[],
-        transformed=False,
-    )
-    assert s["predicate"]["steps"] == []
+    s = _statement(steps=[], remediation=([("upgradePackages", {})], "e"))
+    assert s["predicate"]["buildDefinition"]["externalParameters"]["steps"] == []
 
 
 def test_bare_digest_without_algo_prefix_assumed_sha256() -> None:
-    s = build_transform_statement(
-        subject_name="r:1",
-        subject_digest="barehex",
-        policy="p",
-        import_name="i",
-        variant="default",
-        source="docker.io/library/x",
-        source_digest="sha256:s",
-        builder_id="",
-        created="2026-06-11T00:00:00+00:00",
-        transform_version="sha256:tv",
-        steps=[],
-        transformed=False,
-    )
+    s = _statement(subject_digest="barehex")
     assert s["subject"][0]["digest"] == {"sha256": "barehex"}
 
 
-def test_statement_is_json_serializable() -> None:
+def test_statements_are_json_serializable() -> None:
     json.dumps(_statement())  # must not raise
+    json.dumps(_copy())
 
 
-def test_rebuild_statement_marks_transformed_true() -> None:
-    pred = _statement()["predicate"]  # _statement() passes real steps
-    assert pred["transformed"] is True
-
-
-def test_copy_statement_marks_transformed_false_with_no_steps() -> None:
-    s = build_transform_statement(
-        subject_name="reg.local/mirror/redis:7.2.5",
-        subject_digest="sha256:out",
-        policy="redis-mirror",
-        import_name="v7",
-        variant="default",
-        source="docker.io/library/redis",
-        source_digest="sha256:src",
-        builder_id="https://knock.example/builders/main",
-        created="2026-06-15T00:00:00+00:00",
-        transform_version="",
-        steps=[],
-        transformed=False,
-    )
-    assert s["predicate"]["transformed"] is False
-    assert s["predicate"]["steps"] == []
-
-
-def test_published_schema_is_stable_and_documents_import_alias() -> None:
-    schema = transform_predicate_json_schema()
-    json.dumps(schema)  # serializable
-    assert "import" in schema["properties"]  # the public alias, not "import_"
-    assert "import" in schema["required"]
-    assert "transformed" in schema["properties"]
-    assert "transformed" in schema["required"]
+def test_published_schemas_document_the_public_spellings() -> None:
+    prov = transform_provenance_json_schema()
+    json.dumps(prov)
+    assert set(prov["required"]) == {"buildDefinition", "runDetails"}
+    dep = dependency_predicate_json_schema()
+    json.dumps(dep)
+    assert set(dep["required"]) == {
+        "ingestor",
+        "ingestionPlatform",
+        "upstream",
+        "ingestion",
+        "knock",
+    }
 
 
 def test_signing_config_empty_is_air_gapped() -> None:
@@ -266,33 +316,35 @@ def test_keyed_signers_keep_the_air_gapped_empty_config_and_contact_nothing() ->
     }
 
 
-def test_an_unremediated_predicate_has_no_remediation_key() -> None:
-    # /v1 stays byte-identical for every image no order touched
-    assert "remediation" not in _statement()["predicate"]
+def test_an_unremediated_rebuild_has_no_remediation_key() -> None:
+    params = _statement()["predicate"]["buildDefinition"]["externalParameters"]
+    assert "remediation" not in params
 
 
 def test_a_remediation_is_recorded_apart_from_the_transform_steps() -> None:
-    s = build_transform_statement(
-        subject_name="reg.local/hardened/redis:7.2.5",
-        subject_digest="sha256:out123",
-        policy="redis-hardened",
-        import_name="v7",
-        variant="default",
-        source="docker.io/library/redis",
-        source_digest="sha256:src",
-        builder_id="https://knock.example/builders/main",
-        created="2026-06-11T00:00:00+00:00",
+    s = _statement(
         transform_version="",
         steps=[],
-        transformed=True,
         remediation=([("upgradePackages", {})], "20261016T020000Z"),
     )
-    p = s["predicate"]
+    p = s["predicate"]["buildDefinition"]["externalParameters"]
     assert p["steps"] == []
     assert p["remediation"] == {
         "steps": [{"name": "upgradePackages", "params": {}}],
         "epoch": "20261016T020000Z",
     }
+
+
+def test_a_skipped_remediation_step_is_recorded_with_the_source_user() -> None:
+    s = _statement(
+        steps=[],
+        remediation=([], "e"),
+        remediation_skipped=[("setUser", "source-not-root", "redis")],
+    )
+    p = s["predicate"]["buildDefinition"]["externalParameters"]
+    assert p["remediation"]["skipped"] == [
+        {"name": "setUser", "reason": "source-not-root", "sourceUser": "redis"}
+    ]
 
 
 def test_signing_config_for_a_rekor_v2_log_with_a_timestamp_authority() -> None:

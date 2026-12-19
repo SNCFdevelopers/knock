@@ -1827,7 +1827,9 @@ def test_an_order_on_a_root_source_runs_it_as_the_policy_user() -> None:
     _ref, ann = registry.annotated[0]
     assert ann["io.knock.remediation.steps"] == "upgradePackages,setUser"
     assert "io.knock.remediation.skipped" not in ann
-    remediation = attestor.attested[0][1]["predicate"]["remediation"]
+    remediation = attestor.attested[0][1]["predicate"]["buildDefinition"]["externalParameters"][
+        "remediation"
+    ]
     assert [s["name"] for s in remediation["steps"]] == ["upgradePackages", "setUser"]
     assert "skipped" not in remediation
 
@@ -1847,8 +1849,10 @@ def test_an_order_on_a_non_root_source_keeps_its_user_and_says_so() -> None:
     _ref, ann = registry.annotated[0]
     assert ann["io.knock.remediation.steps"] == "upgradePackages"
     assert ann["io.knock.remediation.skipped"] == "setUser:source-not-root"
-    remediation = attestor.attested[0][1]["predicate"]["remediation"]
+    remediation = attestor.attested[0][1]["predicate"]["buildDefinition"]["externalParameters"][
+        "remediation"
+    ]
     assert [s["name"] for s in remediation["steps"]] == ["upgradePackages"]
     assert remediation["skipped"] == [
-        {"name": "setUser", "reason": "source-not-root", "source_user": "999:999"}
+        {"name": "setUser", "reason": "source-not-root", "sourceUser": "999:999"}
     ]

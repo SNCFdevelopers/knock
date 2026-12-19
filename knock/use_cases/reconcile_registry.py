@@ -26,7 +26,7 @@ from knock.config import (
     resolve_mirror,
     resolve_registry,
 )
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_transform_statement
+from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_lineage_statement
 from knock.domain.collision import AliasTarget
 from knock.domain.declarations import (
     DECLARATIONS_PREDICATE_TYPE,
@@ -656,6 +656,7 @@ def _apply_plan(
         vplan: VariantPlan,
         out_tag: str,
         source_digest: str,
+        source_tag: str,
         sign: bool,
         repo: str = plan.dest_repo,
         order: RemediationOrder | None = None,
@@ -665,7 +666,7 @@ def _apply_plan(
         subject = f"{repo}@{out_digest}"
         attestor.attest(
             subject,
-            build_transform_statement(
+            build_lineage_statement(
                 subject_name=f"{plan.dest_repo}:{out_tag}",
                 subject_digest=out_digest,
                 policy=plan.policy.metadata.name,
@@ -692,6 +693,7 @@ def _apply_plan(
                 ),
                 remediation_skipped=[(k.name, k.reason, k.source_user) for k in skipped or []]
                 or None,
+                source_tag=source_tag,
             ),
         )
         # regis reads the operator's declarations in their own signed statement (regis ADR
@@ -866,6 +868,7 @@ def _apply_plan(
                         vplan=w.vplan,
                         out_tag=w.out_tag,
                         source_digest=source[w.src_tag].digest,
+                        source_tag=w.src_tag,
                         # under the gate, only approved operations reach this point; a held
                         # image is not admitted yet: promote signs it, in the destination
                         sign=not held,
@@ -941,6 +944,7 @@ def _apply_plan(
                     vplan=w.vplan,
                     out_tag=w.out_tag,
                     source_digest=mirror[w.out_tag].base_digest,
+                    source_tag=w.src_tag,
                     # Under the gate a signature means "this digest was approved"; a kept
                     # digest was not judged this round, so it is attested, never signed.
                     sign=gate is None,

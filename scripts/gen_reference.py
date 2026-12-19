@@ -26,6 +26,10 @@ from typer.cli import get_docs_for_click
 from knock.adapters.command_usage import usage_answer_json_schema
 from knock.cli.main import app as cli_app
 from knock.config import Settings, settings_json_schema
+from knock.domain.attestation import (
+    dependency_predicate_json_schema,
+    transform_provenance_json_schema,
+)
 from knock.domain.gate import (
     applied_operations_json_schema,
     reconcile_plan_json_schema,
@@ -44,6 +48,14 @@ SCHEMAS_OUT = OUT / "schemas"
 # and links its TOC to `#x`; GitHub keeps those anchors, so the pages are written as rendered.
 SCHEMAS: dict[str, tuple[Any, str]] = {
     "mirror-policy": (mirror_policy_json_schema, "MirrorPolicy"),
+    "transform-provenance": (
+        transform_provenance_json_schema,
+        "Rebuild provenance (SLSA Provenance v1, build type transform/v1)",
+    ),
+    "dependency-predicate": (
+        dependency_predicate_json_schema,
+        "Copy attestation predicate (SLSA dependency/v1, draft)",
+    ),
     "scan-predicate": (scan_predicate_json_schema, "Scan attestation predicate (/scan/v1)"),
     "reconcile-plan": (reconcile_plan_json_schema, "ReconcilePlan (the gate's plan file)"),
     "staged-rebuilds": (

@@ -4,7 +4,7 @@
 
 ### `knock verify --require repaired-since <epoch>`
 
-**What:** A `verify` requirement that reads `remediation.epoch` in the signed `transform/v1` predicate and fails (exit 1) when the image was not remediated, or was remediated at an earlier epoch than the one asked for.
+**What:** A `verify` requirement that reads `externalParameters.remediation.epoch` in the signed provenance (build type `transform/v1`) and fails (exit 1) when the image was not remediated, or was remediated at an earlier epoch than the one asked for.
 
 **Why:** It turns the repair into a promotion rule any gate can check, alongside `scan-pass`, `--max-severity` and `--max-age`, without depending on a particular evaluator.
 

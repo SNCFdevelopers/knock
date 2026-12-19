@@ -1,10 +1,11 @@
 # Attested rebuild (SLSA / in-toto) — REQUIRES THE ATTESTATION PATH.
 #
 # Same rebuild as ../hardened/redis.yml (inject internal CA + rewrite package
-# sources), but with signing turned on so the output carries TWO attestations:
-#   1. BuildKit's slsa.dev/provenance/v1 (the build facts), and
-#   2. knock's https://knock.dev/predicate/transform/v1 (the hardening lineage),
-# signed by the configured signer and attached as OCI referrers to the digest.
+# sources), but with signing turned on so the output carries TWO provenances:
+#   1. BuildKit's slsa.dev/provenance/v1 (the build facts), in the image index, and
+#   2. knock's slsa.dev/provenance/v1, build type https://knock.dev/buildtypes/transform/v1
+#      (the hardening lineage), signed by the configured signer and attached as an OCI
+#      referrer to the digest.
 #
 # Attestation is off by default; enable it with the signer config (the policy file
 # itself stays portable — signing is org configuration, not policy):

@@ -1,6 +1,6 @@
 # Attested rebuild
 
-The same hardening rebuild as [`hardened/`](hardened.md), but with attestation enabled: the output carries two signed in-toto attestations — BuildKit's `slsa.dev/provenance/v1` and knock's `https://knock.dev/predicate/transform/v1` — attached as OCI referrers to the digest. See [Transforms & signed attestations](../../explanation/attestations.md) for the full walkthrough, and [Rebuild and harden](../../how-to/rebuild-and-harden.md) for step-by-step instructions.
+The same hardening rebuild as [`hardened/`](hardened.md), but with attestation enabled: the output carries two SLSA provenances: BuildKit's, in the image index, and knock's, signed and attached as an OCI referrer to the digest, with build type `https://knock.dev/buildtypes/transform/v1`. See [Transforms & signed attestations](../../explanation/attestations.md) for the full walkthrough, and [Rebuild and harden](../../how-to/rebuild-and-harden.md) for step-by-step instructions.
 
 [`docs/examples/attested/redis.yml`](../../examples/attested/redis.yml)
 

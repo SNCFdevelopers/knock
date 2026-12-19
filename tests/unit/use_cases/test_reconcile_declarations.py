@@ -9,7 +9,7 @@ import pytest
 
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import RegistryConfig
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PREDICATE_TYPE
+from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, DEPENDENCY_PREDICATE_TYPE
 from knock.domain.declarations import BUNDLE_PREDICATE_TYPE_KEY, DECLARATIONS_PREDICATE_TYPE
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.errors import ConfigError
@@ -126,7 +126,7 @@ def test_a_placed_image_carries_the_declarations_and_no_regis_annotation() -> No
     assert subject.startswith(f"{DEST}@sha256:")
     # signed after both attestations: admission is the last act
     assert [s["predicateType"] for _r, s in attestor.attested] == [
-        PREDICATE_TYPE,
+        DEPENDENCY_PREDICATE_TYPE,
         DECLARATIONS_PREDICATE_TYPE,
     ]
     assert attestor.signed == [subject]
@@ -148,7 +148,8 @@ def test_a_backfilled_digest_gets_its_declarations_too() -> None:
 
 def test_unchanged_declarations_attest_nothing() -> None:
     registry = _registry(
-        placed=True, referrers=[_bundle(PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)]
+        placed=True,
+        referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)],
     )
     attestor = FakeAttestor(statements=_earlier(NODE))
     report = _run(_policy(), registry, attestor=attestor)
@@ -158,7 +159,8 @@ def test_unchanged_declarations_attest_nothing() -> None:
 
 def test_changed_declarations_are_attested_again_without_placing() -> None:
     registry = _registry(
-        placed=True, referrers=[_bundle(PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)]
+        placed=True,
+        referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)],
     )
     attestor = FakeAttestor(statements=_earlier({"endoflife": {"product": "node"}}))
     report = _run(_policy(admit=True), registry, attestor=attestor)
@@ -178,7 +180,8 @@ def test_changed_declarations_are_attested_again_without_placing() -> None:
 
 def test_removed_declarations_are_retracted() -> None:
     registry = _registry(
-        placed=True, referrers=[_bundle(PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)]
+        placed=True,
+        referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)],
     )
     attestor = FakeAttestor(statements=_earlier(NODE))
     _run(_policy(None), registry, attestor=attestor)
@@ -187,7 +190,11 @@ def test_removed_declarations_are_retracted() -> None:
 
 def test_new_declarations_skip_the_read_back_when_no_referrer_holds_any() -> None:
     attestor = FakeAttestor()
-    _run(_policy(), _registry(placed=True, referrers=[_bundle(PREDICATE_TYPE)]), attestor=attestor)
+    _run(
+        _policy(),
+        _registry(placed=True, referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE)]),
+        attestor=attestor,
+    )
     assert attestor.predicates_read == []
     assert len(_declared(attestor)) == 1
 
@@ -196,14 +203,14 @@ def test_no_declarations_and_none_attested_read_nothing() -> None:
     attestor = FakeAttestor()
     _run(
         _policy(None),
-        _registry(placed=True, referrers=[_bundle(PREDICATE_TYPE)]),
+        _registry(placed=True, referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE)]),
         attestor=attestor,
     )
     assert attestor.predicates_read == [] and attestor.attested == []
 
 
 def test_a_dry_run_reports_the_change_and_attests_nothing() -> None:
-    registry = _registry(placed=True, referrers=[_bundle(PREDICATE_TYPE)])
+    registry = _registry(placed=True, referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE)])
     attestor = FakeAttestor()
     report = _run(_policy(), registry, attestor=attestor, dry_run_tags=True)
     assert attestor.attested == []
@@ -213,7 +220,8 @@ def test_a_dry_run_reports_the_change_and_attests_nothing() -> None:
 
 def test_a_failed_read_back_fails_the_operation() -> None:
     registry = _registry(
-        placed=True, referrers=[_bundle(PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)]
+        placed=True,
+        referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)],
     )
     report = _run(_policy(), registry, attestor=FakeAttestor(fail=True))
     [op] = _ops(report)

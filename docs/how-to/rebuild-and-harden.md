@@ -84,8 +84,8 @@ export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 
 knock reconcile docs/examples/attested
 # rebuilt … → attested/redis:7.2.x
-#   signed: https://knock.dev/predicate/transform/v1 → sha256:att…
-#   signed: https://slsa.dev/provenance/v1 (buildkit) → sha256:att…
+#   signed: https://slsa.dev/provenance/v1 (knock, build type transform/v1) → sha256:att…
+#   unsigned, in the index: https://slsa.dev/provenance/v1 (buildkit)
 ```
 
 > [!NOTE]

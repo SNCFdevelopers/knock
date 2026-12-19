@@ -1,0 +1,152 @@
+{
+  "$defs": {
+    "Ingestion": {
+      "additionalProperties": false,
+      "description": "`dependency/v1` `ingestion`: when, and where knock placed it.",
+      "properties": {
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "timestamp",
+        "path"
+      ],
+      "title": "Ingestion",
+      "type": "object"
+    },
+    "IngestionPlatform": {
+      "additionalProperties": false,
+      "description": "`dependency/v1` `ingestionPlatform`: the software that admits.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "IngestionPlatform",
+      "type": "object"
+    },
+    "Ingestor": {
+      "additionalProperties": false,
+      "description": "`dependency/v1` `ingestor`: the knock instance that admitted the artifact.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Ingestor",
+      "type": "object"
+    },
+    "KnockIngestion": {
+      "additionalProperties": false,
+      "description": "knock's own facts on a copy. Consumers of the draft ignore unknown fields.",
+      "properties": {
+        "policy": {
+          "title": "Policy",
+          "type": "string"
+        },
+        "import": {
+          "title": "Import",
+          "type": "string"
+        },
+        "variant": {
+          "title": "Variant",
+          "type": "string"
+        }
+      },
+      "required": [
+        "policy",
+        "import",
+        "variant"
+      ],
+      "title": "KnockIngestion",
+      "type": "object"
+    },
+    "UpstreamArtifact": {
+      "additionalProperties": false,
+      "description": "`dependency/v1` `upstream`: the artifact as its upstream registry publishes it.",
+      "properties": {
+        "registry": {
+          "title": "Registry",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "digest": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Digest",
+          "type": "object"
+        }
+      },
+      "required": [
+        "registry",
+        "name",
+        "version",
+        "digest"
+      ],
+      "title": "UpstreamArtifact",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "SLSA `dependency/v1` (draft), level-1 fields, plus knock's identity of the copy.",
+  "properties": {
+    "ingestor": {
+      "$ref": "#/$defs/Ingestor"
+    },
+    "ingestionPlatform": {
+      "$ref": "#/$defs/IngestionPlatform"
+    },
+    "upstream": {
+      "$ref": "#/$defs/UpstreamArtifact"
+    },
+    "ingestion": {
+      "$ref": "#/$defs/Ingestion"
+    },
+    "knock": {
+      "$ref": "#/$defs/KnockIngestion"
+    }
+  },
+  "required": [
+    "ingestor",
+    "ingestionPlatform",
+    "upstream",
+    "ingestion",
+    "knock"
+  ],
+  "title": "Copy attestation predicate (SLSA dependency/v1, draft)",
+  "type": "object"
+}
