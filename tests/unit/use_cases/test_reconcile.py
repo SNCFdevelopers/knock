@@ -12,6 +12,7 @@ from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.domain.transforms.base import ResolvedResource, ResolvedStep
 from knock.domain.transforms.render import transform_version
 from knock.errors import ConfigError, PolicyValidationError, RegctlError
+from knock.ports.image_builder import BuildRequest
 from knock.ports.registry import ImageInfo
 from knock.use_cases.reconcile import reconcile_policies
 from knock.use_cases.reconcile_git import REVISION_TAG_PREFIX
@@ -701,11 +702,46 @@ def test_transformed_variant_builds_then_stamps_lineage() -> None:
     assert report.totals.imported == 1
     assert len(builder.requests) == 1
     req = builder.requests[0]
-    assert req.image_ref == "reg.local/hardened/redis:7.2.5"
+    # #378: BuildKit pushes by digest, without a tag; only the stamp publishes the tag
+    assert req.image_ref == "reg.local/hardened/redis" and req.by_digest is True
+    [pushed] = builder.pushed
+    assert [ref for ref, _ann in registry.annotated] == [pushed]
+    assert registry.published == ["reg.local/hardened/redis:7.2.5"]
     assert req.platforms == ("linux/amd64",)
     df = builder.dockerfiles[0]
     assert "update-ca-certificates" in df and "/etc/apt/sources.list" in df
     assert builder.contexts[0]["corp.crt"] == "PEMDATA"
+
+
+def test_a_failed_stamp_after_a_rebuild_leaves_the_destination_tag_untouched() -> None:
+    # #378, rebuild path: BuildKit used to push to the tag, then knock stamped in place. A
+    # failed stamp left the tag on the unstamped build. The build now lands by digest.
+    src_repo = "docker.io/library/redis"
+    fail_annotate = {"unused"}  # filled with the pushed ref once the build is known
+
+    class _Builder(FakeImageBuilder):
+        def build_and_push(self, request: BuildRequest) -> str | None:
+            digest = super().build_and_push(request)
+            if digest is not None:
+                fail_annotate.add(f"{request.image_ref}@{digest}")
+            return digest
+
+    registry = FakeRegistryPort(
+        tags={src_repo: ["7.2.5"], "reg.local/hardened/redis": []},
+        infos={
+            f"{src_repo}:7.2.5": ImageInfo(
+                digest="sha256:src", created=HARDENED_NOW, annotations={}
+            )
+        },
+        fail_annotate=fail_annotate,
+    )
+    builder = _Builder()
+    report = _run_hardened(registry, builder)
+
+    assert report.totals.failed == 1 and report.totals.imported == 0
+    assert len(builder.pushed) == 1
+    assert registry.annotated == [] and registry.published == []
+    assert registry.copied == []
 
 
 def test_rebuild_propagates_dest_tls_verify_to_builder() -> None:
@@ -1661,12 +1697,12 @@ def test_a_passing_probe_stages_the_altering_rebuild_and_places_the_copy() -> No
 
     assert report.totals.staged == 1 and report.totals.imported == 1 and report.totals.failed == 0
     build, probe = builder.requests
-    assert build.image_ref == f"{RUNTIME_STAGED}:7.2.5" and build.push is True
+    assert build.image_ref == RUNTIME_STAGED and build.push is True and build.by_digest
     assert builder.dockerfiles[0].endswith("USER 999\n")
     assert probe.push is False and probe.platforms == build.platforms == ("linux/amd64",)
-    assert builder.dockerfiles[1] == (
-        f'FROM {RUNTIME_STAGED}@sha256:pushed\nRUN ["redis-server", "--version"]\n'
-    )
+    [pushed] = builder.pushed
+    assert builder.dockerfiles[1] == f'FROM {pushed}\nRUN ["redis-server", "--version"]\n'
+    assert f"{RUNTIME_STAGED}:7.2.5" in registry.published
     [entry] = staging.entries
     assert (entry.import_name, entry.tag, entry.epoch) == ("nonroot", "7.2.5", None)
     assert entry.staged == RUNTIME_STAGED
@@ -1688,10 +1724,13 @@ def test_a_failing_probe_fails_the_operation_stamps_nothing_and_fails_the_run() 
     assert report.totals.failed == 1 and report.totals.imported == 1 and report.totals.staged == 0
     assert staging.entries == []
     assert not any(RUNTIME_STAGED in ref for ref, _ann in registry.annotated)
+    # #378: the build was pushed by digest and the probe failed: no tag names it
+    assert not any(ref.startswith(RUNTIME_STAGED) for ref in registry.published)
     [failed] = [op for op in _ops(report) if op.error is not None]
     assert failed.error is not None
     assert failed.error.type == "ProbeFailedError" and failed.error.exit_code == 1
-    assert "nonroot" in failed.error.message and "sha256:pushed" in failed.error.message
+    [pushed] = builder.pushed
+    assert "nonroot" in failed.error.message and pushed in failed.error.message
     assert report_exit_code(report) == 1
 
 
@@ -1713,9 +1752,11 @@ def test_a_probe_on_a_non_altering_import_runs_and_the_image_is_placed_directly(
 
     assert report.totals.imported == 2 and report.totals.failed == 0
     build, probe = builder.requests
-    assert build.image_ref == f"{RUNTIME_DEST}:7.2.5"
+    assert build.image_ref == RUNTIME_DEST and build.by_digest is True
     assert probe.push is False
-    assert builder.dockerfiles[1].startswith(f"FROM {RUNTIME_DEST}@sha256:pushed-direct\n")
+    [pushed] = builder.pushed
+    assert builder.dockerfiles[1].startswith(f"FROM {pushed}\n")
+    assert f"{RUNTIME_DEST}:7.2.5" in registry.published
 
 
 def test_the_plan_marks_what_will_be_staged_and_carries_the_transform_version() -> None:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from knock.errors import BuildkitError
@@ -31,7 +33,7 @@ class BuildkitAdapter:
         self._bin = resolved
         return self._bin
 
-    def build_and_push(self, request: BuildRequest) -> None:
+    def build_and_push(self, request: BuildRequest) -> str | None:
         # oci-mediatypes=true: push an OCI image manifest, not buildkit's default Docker
         # schema2 — OCI-native registries (e.g. Zot) reject the latter with HTTP 415.
         output = f"--output=type=image,name={request.image_ref},push=true,oci-mediatypes=true"
@@ -40,6 +42,10 @@ class BuildkitAdapter:
             # regctl's `--tls disabled`. Without it the push speaks HTTPS to an
             # HTTP registry and fails ("server gave HTTP response to HTTPS client").
             output += ",registry.insecure=true"
+        if request.by_digest:
+            # Push the manifest under its digest only: no tag is written, so nothing names
+            # the image until knock publishes the tag after the probe and the stamp (#378).
+            output += ",push-by-digest=true"
         args = [
             "build",
             "--frontend=dockerfile.v0",
@@ -61,6 +67,15 @@ class BuildkitAdapter:
             args.append("--opt=attest:provenance=mode=max")
         for k, v in sorted(request.build_args.items()):
             args.append(f"--opt=build-arg:{k}={v}")
+        if request.push and request.by_digest:
+            with tempfile.TemporaryDirectory(prefix="knock-buildctl-") as tmp:
+                metadata = Path(tmp) / "metadata.json"
+                self._run([*args, f"--metadata-file={metadata}"])
+                return _pushed_digest(metadata)
+        self._run(args)
+        return None
+
+    def _run(self, args: list[str]) -> None:
         try:
             r = subprocess.run(  # noqa: S603
                 [self._resolve(), *args],
@@ -73,3 +88,14 @@ class BuildkitAdapter:
             raise BuildkitError(str(e)) from e
         if r.returncode != 0:
             raise BuildkitError(f"buildctl {' '.join(args)} failed: {r.stderr.strip()}")
+
+
+def _pushed_digest(metadata: Path) -> str:
+    """Read the pushed manifest digest from buildctl's --metadata-file."""
+    try:
+        digest = json.loads(metadata.read_text()).get("containerimage.digest")
+    except (OSError, ValueError, AttributeError) as e:
+        raise BuildkitError(f"buildctl metadata unreadable: {e}") from e
+    if not isinstance(digest, str) or not digest.startswith("sha256:"):
+        raise BuildkitError(f"buildctl metadata has no pushed digest: {digest!r}")
+    return digest

@@ -52,6 +52,7 @@ class FakeRegistryPort:
         self.copied_with_referrers: list[tuple[str, str]] = []
         self._lose_referrers = lose_referrers
         self.annotated: list[tuple[str, dict[str, str]]] = []
+        self.published: list[str] = []  # the ref each successful stamp wrote to
         self.deleted: list[str] = []
         self.logins: list[tuple[str, str]] = []
         self.configured: list[tuple[str, bool, str | None]] = []
@@ -109,6 +110,7 @@ class FakeRegistryPort:
         if image_ref in self._fail_annotate:
             raise RegctlError(f"fake annotate failure for {image_ref}")
         self.annotated.append((image_ref, annotations))
+        self.published.append(publish_as or image_ref)
         # deterministic synthetic post-annotate digest (distinct per ref); keyed on the
         # published ref because that is what the adapter reads the digest back from.
         return f"sha256:{hashlib.sha256((publish_as or image_ref).encode()).hexdigest()}"

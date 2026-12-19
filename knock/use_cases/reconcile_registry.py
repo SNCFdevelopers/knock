@@ -240,14 +240,18 @@ def _build_variant(
     *,
     builder: ImageBuilderPort,
     source_ref: str,
-    dest_ref: str,
+    dest_repo: str,
     resolved: _ResolvedTransform,
     platforms: tuple[str, ...],
     source_user: str = "",
     work_dir: Path | None = None,
     provenance: bool = False,
     tls_verify: bool = True,
-) -> None:
+) -> str:
+    """Build the variant and push it to dest_repo by digest only; return that digest.
+
+    No tag is written: the stamp publishes it, after the probe (#378).
+    """
     # Render before touching the filesystem: an unsafe source user is refused here, with
     # nothing written and nothing built.
     rendered = render(resolved.resolved_steps, source_ref=source_ref, source_user=source_user)
@@ -259,16 +263,20 @@ def _build_variant(
             (ctx / cf.path).write_text(cf.content)
         df_path = ctx / "Dockerfile"
         df_path.write_text(rendered.dockerfile)
-        builder.build_and_push(
+        pushed = builder.build_and_push(
             BuildRequest(
                 dockerfile_path=df_path,
                 context_dir=ctx,
-                image_ref=dest_ref,
+                image_ref=dest_repo,
                 platforms=platforms,
                 provenance=provenance,
                 tls_verify=tls_verify,
+                by_digest=True,
             )
         )
+    if pushed is None:
+        raise BuildkitError(f"builder returned no digest for the push to {dest_repo}")
+    return pushed
 
 
 def _probe_variant(
@@ -754,8 +762,8 @@ def _apply_plan(
         repo, cfg = (stage_repo, staging.config) if held and staging else (dest_repo, plan.config)
         kind: OperationKind = "staged" if held else w.kind
         # Whether the destination tag moved: a failure after that point leaves an image
-        # placed, which an admitted import withdraws. The rebuild moves it when BuildKit
-        # pushes; the copy, only when the stamp publishes to it.
+        # placed, which an admitted import withdraws. On both paths only the stamp
+        # publishes to the tag: the rebuild and the copy land by digest first (#378).
         placed = False
         try:
             out_digest: str | None = None
@@ -763,10 +771,10 @@ def _apply_plan(
             if not dry_run_tags:
                 if w.vplan.transform or remediation:
                     transform = plan.transforms.get(w.vplan.name)
-                    _build_variant(
+                    pushed = _build_variant(
                         builder=builder,
                         source_ref=f"{src_repo}@{source[w.src_tag].digest}",
-                        dest_ref=dest_ref,
+                        dest_repo=repo,
                         # the remediation renders after the transform; the version stays the
                         # transform's, so the next pass does not undo the repair
                         resolved=_ResolvedTransform(
@@ -782,16 +790,18 @@ def _apply_plan(
                         provenance=attestor is not None,
                         tls_verify=cfg.tls_verify,
                     )
-                    placed = True
+                    # BuildKit pushed by digest, without a tag: like the copy below, only
+                    # the stamp publishes to the tag, so a failed probe or stamp leaves the
+                    # tag where it was, never on an unprobed or unstamped build (#378).
+                    stamp_ref, publish_as = f"{repo}@{pushed}", dest_ref
                     if plan.expanded.probe is not None:
                         # The run guard: the pushed digest must run the probe, as its final
                         # user, on every platform built, before anything names it. The
                         # stamp below re-digests the manifest (annotations only): same
                         # layers, same config.
-                        pushed = registry.inspect(dest_ref).digest
                         _probe_variant(
                             builder=builder,
-                            image_ref=f"{repo}@{pushed}",
+                            image_ref=stamp_ref,
                             command=plan.expanded.probe.command,
                             platforms=variant_platforms.get(
                                 w.vplan.name, tuple(plan.expanded.platforms or [build_platform])
@@ -800,9 +810,6 @@ def _apply_plan(
                             import_name=plan.expanded.name,
                             variant=w.variant,
                         )
-                    # buildkit's output digest is not known until the tag is resolved, so
-                    # the rebuild path stamps in place.
-                    stamp_ref, publish_as = dest_ref, None
                 else:
                     # Digest-pinned like the rebuild path above: copying by tag would let an
                     # upstream retag between plan and apply place bytes the stamp below does
@@ -838,7 +845,7 @@ def _apply_plan(
                     ),
                     publish_as=publish_as,
                 )
-                # The copy lands by digest: only the stamp's publish moves the tag (#378).
+                # Both paths land by digest: only the stamp's publish moves the tag (#378).
                 placed = True
                 # SBOM (both paths): scan the placed digest, attach one referrer per
                 # configured format. Inside the try => a generation/attach failure fails

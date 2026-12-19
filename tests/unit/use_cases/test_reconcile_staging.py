@@ -115,7 +115,7 @@ def test_a_remediated_import_is_staged_and_the_destination_untouched() -> None:
         policy, registry, builder=builder, gate=_approved(policy, registry), staging=staging
     )
 
-    assert [r.image_ref for r in builder.requests] == [f"{STAGED}:1.36.0", f"{STAGED}:1.37.0"]
+    assert [r.image_ref for r in builder.requests] == [STAGED, STAGED]
     # the staging registry's own TLS setting reaches the push, not the destination's
     assert {r.tls_verify for r in builder.requests} == {False}
     assert all(ref.startswith(STAGED) for ref, _ in registry.annotated)
@@ -160,7 +160,7 @@ def test_a_rebuild_of_a_placed_tag_leaves_it_in_service() -> None:
     builder = FakeImageBuilder()
     _run(policy, registry, builder=builder, gate=_approved(policy, registry), staging=staging)
 
-    assert f"{STAGED}:1.37.0" in [r.image_ref for r in builder.requests]
+    assert STAGED in [r.image_ref for r in builder.requests]
     assert not any(ref.startswith(DEST) for ref, _ in registry.annotated)
     kinds = {e.tag: e.kind for e in staging.entries}
     assert kinds == {"1.36.0": "import", "1.37.0": "rebuild"}
@@ -233,7 +233,7 @@ def test_a_dry_run_stages_nothing() -> None:
 
 def test_a_failed_build_has_no_entry_and_the_other_is_staged() -> None:
     policy, registry, staging = _policy(), _registry(), _staging()
-    builder = FakeImageBuilder(fail_refs={f"{STAGED}:1.36.0"})
+    builder = FakeImageBuilder(fail_sources={f"{SRC}@sha256:s36"})
     report = _run(
         policy, registry, builder=builder, gate=_approved(policy, registry), staging=staging
     )
@@ -276,7 +276,7 @@ def test_a_transform_only_rebuild_is_placed_directly_under_staging() -> None:
         gate=_approved(policy, registry, order=False),
         staging=staging,
     )
-    assert [r.image_ref for r in builder.requests] == [f"{DEST}:1.36.0", f"{DEST}:1.37.0"]
+    assert [r.image_ref for r in builder.requests] == [DEST, DEST]
     assert staging.entries == [] and report.totals.staged == 0
 
 
@@ -304,7 +304,7 @@ def test_a_copy_only_import_is_built_on_order_and_carries_the_epoch() -> None:
         _staging(),
     )
     _run(policy, registry, builder=builder, gate=_approved(policy, registry), staging=staging)
-    assert [r.image_ref for r in builder.requests] == [f"{STAGED}:1.36.0", f"{STAGED}:1.37.0"]
+    assert [r.image_ref for r in builder.requests] == [STAGED, STAGED]
     dockerfile = builder.requests[0].dockerfile_path
     assert {e.epoch for e in staging.entries} == {"e1"}
     stamps = [a for ref, a in registry.annotated if ref.startswith(STAGED)]
