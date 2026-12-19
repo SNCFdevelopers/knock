@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.21.0](https://github.com/SNCFdevelopers/knock/compare/v0.20.0...v0.21.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **domain:** refuse keyless signing without an explicit Sigstore ([#382](https://github.com/SNCFdevelopers/knock/issues/382))
+* **domain:** sign the operator's declarations for regis ([#383](https://github.com/SNCFdevelopers/knock/issues/383))
+* **domain:** let a policy annotate the images it places ([#377](https://github.com/SNCFdevelopers/knock/issues/377))
+
+### Features
+
+* **config:** let a package mirror drop the path it does not serve ([#384](https://github.com/SNCFdevelopers/knock/issues/384)) ([9ad7be8](https://github.com/SNCFdevelopers/knock/commit/9ad7be89d7d5855f09a81f37374b0d4fe9feacda))
+* **domain:** let a policy annotate the images it places ([#377](https://github.com/SNCFdevelopers/knock/issues/377)) ([7ce451c](https://github.com/SNCFdevelopers/knock/commit/7ce451c1c1d5419b0bcd9d42a943d56ed536cab9))
+* **domain:** refuse keyless signing without an explicit Sigstore ([#382](https://github.com/SNCFdevelopers/knock/issues/382)) ([cf750b3](https://github.com/SNCFdevelopers/knock/commit/cf750b3acb7cc52d332a92fa71f31a566af4a377))
+* **domain:** sign the operator's declarations for regis ([#383](https://github.com/SNCFdevelopers/knock/issues/383)) ([431326e](https://github.com/SNCFdevelopers/knock/commit/431326e96a107ab0c0dac79a3ae9efccfa09a56c))
+
+
+### Bug Fixes
+
+* **domain:** withdraw an admitted tag that could not be signed ([#385](https://github.com/SNCFdevelopers/knock/issues/385)) ([8ae4e06](https://github.com/SNCFdevelopers/knock/commit/8ae4e067dfa17ab56f2235a992334ccc9ed7c7e7))
+* **image:** uninstall pip from the runtime image ([#387](https://github.com/SNCFdevelopers/knock/issues/387)) ([5ae376f](https://github.com/SNCFdevelopers/knock/commit/5ae376fc4365853cfb15c0163749b2d87e55b260))
+* **reconcile:** copy by digest so a failed stamp leaves the tag untouched ([#386](https://github.com/SNCFdevelopers/knock/issues/386)) ([aa9d498](https://github.com/SNCFdevelopers/knock/commit/aa9d4982b785d2eda37e4ed5113f3486ba4071ae))
+* **reconcile:** push a rebuild by digest so a failed probe or stamp leaves the tag untouched ([#388](https://github.com/SNCFdevelopers/knock/issues/388)) ([9db6ebd](https://github.com/SNCFdevelopers/knock/commit/9db6ebd9e8a35a4924488395d0d7a5dee1ef0224))
+
 ## [0.20.0](https://github.com/SNCFdevelopers/knock/compare/v0.19.0...v0.20.0) (2026-12-16)
 
 
