@@ -1,9 +1,15 @@
-"""Build the in-toto Statement for knock's transform/hardening predicate (roadmap ①).
+"""Build the in-toto Statement that signs knock's lineage of a placed image (#390).
 
 The annotation stamp (`stamp.py`) is the cheap index card; this is the heavy,
 signable record it points at. Pure — no httpx / subprocess / os.environ, like
-stamp.py. The predicate shape is a Pydantic model so its JSON Schema is derived,
-never hand-written, and frozen as public API at /v1.
+stamp.py. The shapes are Pydantic models so their JSON Schema is derived, never
+hand-written.
+
+A rebuild is a build: knock signs it as **SLSA Provenance v1**, with its own build
+type, so a verifier that reads SLSA (Kyverno, slsa-verifier, regis) reads the lineage
+without a knock-specific schema. A copy is not a build: a provenance with an empty
+build would tell such a verifier that the image was built. knock signs a copy in a
+small predicate of its own, `copy/v1`, that says what was copied from where.
 """
 
 from __future__ import annotations
@@ -12,15 +18,34 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Frozen public API (spec Q1). A project-branded vanity URI (the convention SLSA
-# itself follows with slsa.dev): it needn't resolve, stays stable across repo moves,
-# and names no deploying org. Versioned at /v1.
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
-PREDICATE_TYPE = "https://knock.dev/predicate/transform/v1"
+# SLSA Provenance v1: the predicate a rebuild is signed in.
+PROVENANCE_PREDICATE_TYPE = "https://slsa.dev/provenance/v1"
+# knock's build type: what `externalParameters` and `internalParameters` hold. A
+# project-branded vanity URI (the convention SLSA itself follows with slsa.dev): it
+# needn't resolve, stays stable across repo moves, and names no deploying org.
+TRANSFORM_BUILD_TYPE = "https://knock.dev/buildtypes/transform/v1"
+# The predicate a copy is signed in: no build, only where it comes from.
+COPY_PREDICATE_TYPE = "https://knock.dev/predicate/copy/v1"
+# The builder id a provenance carries when `KNOCK_ATTEST_BUILDER_ID` is blank: SLSA
+# requires one. An operator names its own instance so a verifier can tell them apart.
+DEFAULT_BUILDER_ID = "https://knock.dev/builders/unnamed"
+# `resolvedDependencies[].name` of the image a rebuild derived from.
+SOURCE_DEPENDENCY_NAME = "source"
+
+
+def lineage_predicate_type(*, transformed: bool) -> str:
+    """The predicate type knock signs a placed image's lineage in."""
+    return PROVENANCE_PREDICATE_TYPE if transformed else COPY_PREDICATE_TYPE
+
+
+def source_uri(source: str) -> str:
+    """`docker.io/library/redis` -> `oci://docker.io/library/redis` (a ResourceDescriptor uri)."""
+    return source if "://" in source else f"oci://{source}"
 
 
 class TransformStepFact(BaseModel):
-    """One resolved hardening step as recorded in the predicate (name + params)."""
+    """One resolved hardening step as recorded in the provenance (name + params)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -31,11 +56,11 @@ class TransformStepFact(BaseModel):
 class SkippedStepFact(BaseModel):
     """A declared remediation step the build left out, and why."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     name: str
     reason: str  # `source-not-root`: `setUser` repairs a root source only
-    source_user: str
+    source_user: str = Field(alias="sourceUser")
 
 
 class RemediationFact(BaseModel):
@@ -45,15 +70,14 @@ class RemediationFact(BaseModel):
 
     steps: list[TransformStepFact]
     epoch: str
-    # Absent unless a declared step was left out: an older remediation stays byte-identical.
+    # Absent unless a declared step was left out.
     skipped: list[SkippedStepFact] | None = None
 
 
-class TransformPredicate(BaseModel):
-    """knock's transform/hardening lineage — the novel fact BuildKit cannot know.
+class TransformParameters(BaseModel):
+    """`externalParameters` of the `transform/v1` build type: what the operator asked for.
 
-    Mirrors the `io.knock.*` annotation lineage, but signed and verifiable. `import`
-    uses its public spelling (the same key as `io.knock.import`) via an alias.
+    `import` uses its public spelling (the same key as `io.knock.import`) via an alias.
     """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -61,16 +85,91 @@ class TransformPredicate(BaseModel):
     policy: str
     import_: str = Field(alias="import")
     variant: str
-    transformed: bool  # True = rebuilt through a transform; False = copied/passed through as-is
-    source: str  # source repo, e.g. "docker.io/library/redis" — never a destination
-    source_digest: str  # the immutable digest the rebuild derived from
-    builder_id: str
-    created: str  # ISO-8601 build time
-    transform_version: str  # content hash of the resolved transform (== io.knock.transform.version)
     steps: list[TransformStepFact] = Field(default_factory=list)
     # Absent unless the plan ordered this operation remediated. Kept apart from `steps`, so
-    # `steps` is what `transform_version` hashes and a remediation never moves it.
+    # `steps` is what `transformVersion` hashes and a remediation never moves it.
     remediation: RemediationFact | None = None
+
+
+class TransformInternalParameters(BaseModel):
+    """`internalParameters` of the `transform/v1` build type: what knock derived."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    # content hash of the resolved transform (== io.knock.transform.version)
+    transform_version: str = Field(alias="transformVersion")
+
+
+class ResourceDescriptor(BaseModel):
+    """An in-toto ResourceDescriptor, as far as knock fills it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    uri: str
+    digest: dict[str, str]
+    name: str | None = None
+
+
+class TransformBuildDefinition(BaseModel):
+    """SLSA `buildDefinition` of a knock rebuild."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    build_type: str = Field(alias="buildType")
+    external_parameters: TransformParameters = Field(alias="externalParameters")
+    internal_parameters: TransformInternalParameters = Field(alias="internalParameters")
+    resolved_dependencies: list[ResourceDescriptor] = Field(alias="resolvedDependencies")
+
+
+class Builder(BaseModel):
+    """SLSA `runDetails.builder`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+
+
+class BuildMetadata(BaseModel):
+    """SLSA `runDetails.metadata`, as far as knock fills it."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    started_on: str = Field(alias="startedOn")  # RFC 3339: when knock ran the operation
+
+
+class RunDetails(BaseModel):
+    """SLSA `runDetails` of a knock rebuild."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    builder: Builder
+    metadata: BuildMetadata
+
+
+class TransformProvenance(BaseModel):
+    """A SLSA Provenance v1 predicate whose build type is knock's `transform/v1`.
+
+    BuildKit's own provenance stays: it says how the layers were built; this one says
+    why, and from which source.
+    """
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    build_definition: TransformBuildDefinition = Field(alias="buildDefinition")
+    run_details: RunDetails = Field(alias="runDetails")
+
+
+class CopyPredicate(BaseModel):
+    """knock's lineage of a copy: the image placed as it is, from which source."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    policy: str
+    import_: str = Field(alias="import")
+    variant: str
+    source: str  # source repo, e.g. "docker.io/library/redis" — never a destination
+    source_digest: str  # the upstream digest copied (the stamp gives the placed one its own)
+    created: str  # ISO-8601 time of the copy
 
 
 def in_toto_digest(digest: str) -> dict[str, str]:
@@ -81,7 +180,7 @@ def in_toto_digest(digest: str) -> dict[str, str]:
     return {algo: value}
 
 
-def build_transform_statement(
+def build_lineage_statement(
     *,
     subject_name: str,
     subject_digest: str,
@@ -98,54 +197,81 @@ def build_transform_statement(
     remediation: tuple[list[tuple[str, dict[str, Any]]], str] | None = None,
     remediation_skipped: list[tuple[str, str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the in-toto Statement whose subject is the rebuilt output digest.
+    """Assemble the in-toto Statement of a placed image's lineage.
 
-    Pure: callers pass already-resolved facts (digests, the ISO timestamp, the
-    resolved steps). Returns a plain dict so an adapter can serialize it to JSON.
+    A rebuild (`transformed`) gets a SLSA Provenance v1; a copy gets `copy/v1`, which
+    has no build, so `builder_id`, `transform_version` and the steps are not recorded.
+    Pure: callers pass already-resolved facts. Returns a plain dict.
     """
-    predicate = TransformPredicate.model_validate(
-        {
-            "import": import_name,
-            "policy": policy,
-            "variant": variant,
-            "transformed": transformed,
-            "source": source,
-            "source_digest": source_digest,
-            "builder_id": builder_id,
-            "created": created,
-            "transform_version": transform_version,
-            "steps": [TransformStepFact(name=n, params=p) for n, p in steps],
-            "remediation": (
-                None
-                if remediation is None
-                else RemediationFact(
-                    steps=[TransformStepFact(name=n, params=p) for n, p in remediation[0]],
-                    epoch=remediation[1],
-                    skipped=[
-                        SkippedStepFact(name=n, reason=r, source_user=u)
-                        for n, r, u in remediation_skipped
-                    ]
-                    if remediation_skipped
-                    else None,
-                )
-            ),
-        }
-    )
+    predicate: BaseModel
+    if transformed:
+        predicate = TransformProvenance.model_validate(
+            {
+                "buildDefinition": {
+                    "buildType": TRANSFORM_BUILD_TYPE,
+                    "externalParameters": {
+                        "policy": policy,
+                        "import": import_name,
+                        "variant": variant,
+                        "steps": [{"name": n, "params": p} for n, p in steps],
+                        "remediation": (
+                            None
+                            if remediation is None
+                            else {
+                                "steps": [{"name": n, "params": p} for n, p in remediation[0]],
+                                "epoch": remediation[1],
+                                "skipped": [
+                                    {"name": n, "reason": r, "sourceUser": u}
+                                    for n, r, u in remediation_skipped
+                                ]
+                                if remediation_skipped
+                                else None,
+                            }
+                        ),
+                    },
+                    "internalParameters": {"transformVersion": transform_version},
+                    "resolvedDependencies": [
+                        {
+                            "uri": source_uri(source),
+                            "digest": in_toto_digest(source_digest),
+                            "name": SOURCE_DEPENDENCY_NAME,
+                        }
+                    ],
+                },
+                "runDetails": {
+                    "builder": {"id": builder_id or DEFAULT_BUILDER_ID},
+                    "metadata": {"startedOn": created},
+                },
+            }
+        )
+    else:
+        predicate = CopyPredicate.model_validate(
+            {
+                "policy": policy,
+                "import": import_name,
+                "variant": variant,
+                "source": source,
+                "source_digest": source_digest,
+                "created": created,
+            }
+        )
     return {
         "_type": STATEMENT_TYPE,
         "subject": [{"name": subject_name, "digest": in_toto_digest(subject_digest)}],
-        "predicateType": PREDICATE_TYPE,
-        # exclude_none: an unremediated predicate stays byte-identical to what /v1 always was
+        "predicateType": lineage_predicate_type(transformed=transformed),
+        # exclude_none: an unremediated rebuild carries no `remediation` key
         "predicate": predicate.model_dump(by_alias=True, exclude_none=True),
     }
 
 
-def transform_predicate_json_schema() -> dict[str, Any]:
-    """Published JSON Schema for the transform predicate (frozen public API /v1).
+def transform_provenance_json_schema() -> dict[str, Any]:
+    """Published JSON Schema of a knock rebuild's provenance (build type `transform/v1`)."""
+    return TransformProvenance.model_json_schema(by_alias=True)
 
-    Derived from the Pydantic model — never hand-written (AGENTS.md).
-    """
-    return TransformPredicate.model_json_schema(by_alias=True)
+
+def copy_predicate_json_schema() -> dict[str, Any]:
+    """Published JSON Schema of the `copy/v1` predicate."""
+    return CopyPredicate.model_json_schema(by_alias=True)
 
 
 # The OCI referrer artifactType cosign v3 attaches an attestation under. The use case

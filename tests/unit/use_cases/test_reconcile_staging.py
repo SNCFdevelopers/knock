@@ -194,7 +194,7 @@ def test_a_staged_image_is_attested_and_not_signed() -> None:
     _run(policy, registry, gate=gate, attestor=attestor, staging=_staging())
 
     assert attestor.attested and all(s.startswith(f"{STAGED}@") for s, _ in attestor.attested)
-    predicate = attestor.attested[0][1]["predicate"]
+    predicate = attestor.attested[0][1]["predicate"]["buildDefinition"]["externalParameters"]
     assert predicate["remediation"]["epoch"] == "e1"
     assert [s["name"] for s in predicate["steps"]] == ["setTimezone"]
     # admission is promote's last act, on the destination

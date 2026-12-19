@@ -26,7 +26,7 @@ from knock.config import (
     resolve_mirror,
     resolve_registry,
 )
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_transform_statement
+from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_lineage_statement
 from knock.domain.collision import AliasTarget
 from knock.domain.declarations import (
     DECLARATIONS_PREDICATE_TYPE,
@@ -665,7 +665,7 @@ def _apply_plan(
         subject = f"{repo}@{out_digest}"
         attestor.attest(
             subject,
-            build_transform_statement(
+            build_lineage_statement(
                 subject_name=f"{plan.dest_repo}:{out_tag}",
                 subject_digest=out_digest,
                 policy=plan.policy.metadata.name,

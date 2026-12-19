@@ -57,7 +57,7 @@ turns *"which images ship the vulnerable package?"* into one query at CVE time. 
 
 ```bash
 cosign verify-attestation \
-  --type https://knock.dev/predicate/transform/v1 \
+  --type https://slsa.dev/provenance/v1 \
   --certificate-identity-regexp '^https://github.com/trivoallan/knock-examples/\.github/workflows/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   ghcr.io/trivoallan/demo/debian:bookworm-slim-eu

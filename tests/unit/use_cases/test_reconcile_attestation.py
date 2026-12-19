@@ -7,7 +7,12 @@ import pytest
 
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import CACertSource, PackageMirror, RegistryConfig
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PREDICATE_TYPE
+from knock.domain.attestation import (
+    COPY_PREDICATE_TYPE,
+    COSIGN_ATTESTATION_ARTIFACT_TYPE,
+    PROVENANCE_PREDICATE_TYPE,
+    TRANSFORM_BUILD_TYPE,
+)
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.errors import ConfigError, CosignError
 from knock.ports.attestor import AttestationRef
@@ -74,7 +79,7 @@ def _hardened_registry() -> FakeRegistryPort:
     )
 
 
-def test_rebuild_attests_with_transform_predicate() -> None:
+def test_rebuild_attests_as_slsa_provenance() -> None:
     registry = _hardened_registry()
     builder = FakeImageBuilder()
     attestor = FakeAttestor()
@@ -88,20 +93,23 @@ def test_rebuild_attests_with_transform_predicate() -> None:
         "reg.local/hardened/redis:7.2.5", {}
     )  # deterministic fake digest
     assert subject_ref == f"reg.local/hardened/redis@{out_digest}"
-    assert statement["predicateType"] == PREDICATE_TYPE
-    pred = statement["predicate"]
-    assert pred["policy"] == "redis-hardened"
-    assert pred["import"] == "v7"
-    assert pred["source"] == "docker.io/library/redis"
-    assert pred["source_digest"] == "sha256:src"
-    assert pred["builder_id"] == "https://knock.example/builders/main"
-    assert [s["name"] for s in pred["steps"]] == ["injectCA", "rewritePackageSources"]
-    assert pred["transformed"] is True
+    assert statement["predicateType"] == PROVENANCE_PREDICATE_TYPE
+    bd = statement["predicate"]["buildDefinition"]
+    assert bd["buildType"] == TRANSFORM_BUILD_TYPE
+    params = bd["externalParameters"]
+    assert params["policy"] == "redis-hardened"
+    assert params["import"] == "v7"
+    assert [s["name"] for s in params["steps"]] == ["injectCA", "rewritePackageSources"]
+    assert bd["resolvedDependencies"] == [
+        {"uri": "oci://docker.io/library/redis", "digest": {"sha256": "src"}, "name": "source"}
+    ]
+    builder_id = statement["predicate"]["runDetails"]["builder"]["id"]
+    assert builder_id == "https://knock.example/builders/main"
 
 
-def test_copy_path_signs_with_transformed_false() -> None:
-    # A copy variant (no transform) importing a NEW tag must produce ONE attest call
-    # whose predicate carries transformed=False and empty steps.
+def test_copy_path_signs_the_copy_predicate() -> None:
+    # A copy variant (no transform) importing a NEW tag must produce ONE attest call,
+    # in knock's copy/v1 predicate: a copy is not a build.
     src = "docker.io/library/busybox"
     registry = FakeRegistryPort(
         tags={src: ["1.36.0"], "reg.local/demo/busybox": []},
@@ -113,8 +121,9 @@ def test_copy_path_signs_with_transformed_false() -> None:
     assert builder.requests == []  # copy path does not rebuild
     assert len(attestor.attested) == 1
     _subject, statement = attestor.attested[-1]
-    assert statement["predicate"]["transformed"] is False
-    assert statement["predicate"]["steps"] == []
+    assert statement["predicateType"] == COPY_PREDICATE_TYPE
+    assert statement["predicate"]["source"] == "docker.io/library/busybox"
+    assert statement["predicate"]["source_digest"] == "sha256:s"
 
 
 def test_skipped_unattested_tag_is_backfilled_once() -> None:

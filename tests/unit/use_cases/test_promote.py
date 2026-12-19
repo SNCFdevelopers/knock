@@ -185,9 +185,7 @@ def test_an_entry_is_copied_by_digest_verified_then_tagged_then_aliased() -> Non
 
     assert registry.copied == [BY_DIGEST, TAG_WRITE, ALIAS_WRITE]
     assert registry.copied_with_referrers == [BY_DIGEST]  # only the first carries evidence
-    assert attestor.attested_checks == [
-        (f"{DEST}@{D37}", "https://knock.dev/predicate/transform/v1")
-    ]
+    assert attestor.attested_checks == [(f"{DEST}@{D37}", "https://slsa.dev/provenance/v1")]
     assert [op.kind for op in _ops(report)] == ["imported", "aliased"]
     assert _ops(report)[0].out_digest == D37
     assert report.status == "ok" and report_exit_code(report) == 0
