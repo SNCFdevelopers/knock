@@ -59,3 +59,16 @@ canonical predicate type (`https://spdx.dev/Document` / `https://cyclonedx.org/b
 gate can `cosign verify-attestation --type spdxjson` and require a trustworthy SBOM, not merely read
 the raw referrer. Presence is unconditional; this signed twin is the trust tier. See
 [Package-level SBOM](sbom.md#presence-then-trust).
+
+## The report an admission was judged on
+
+Under a gate (`reconcile --apply-plan`, `promote`), the orchestrator hands knock the regis report
+each approved image was judged on (`evidence.report`). With `admit: true`, knock signs it on the
+placed digest as `https://regis.dev/predicate/report/v1`, last before the image signature. The
+predicate is the report as regis wrote it: regis owns its schema.
+
+The report is kept apart from the verdict. It depends on the image, the tool versions and the
+vulnerability database, not on the playbook. When a playbook is published, a re-judge reads the
+signed report and runs `regis evaluate` on it: no new scan, and the same findings the admission
+saw. See the [gate example](../reference/examples/gate.md) and
+[ADR 0070](../architecture/decisions/0070-attest-the-admission-report.md).

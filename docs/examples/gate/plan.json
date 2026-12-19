@@ -10,7 +10,10 @@
       "source": "docker.io/library/redis",
       "sourceTag": "7.2.5",
       "sourceDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "transformed": false
+      "transformed": false,
+      "evidence": {
+        "report": "report-7.2.5.json"
+      }
     }
   ]
 }

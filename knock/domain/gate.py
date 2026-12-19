@@ -45,6 +45,20 @@ class RemediationOrder(_CamelModel):
     epoch: str = Field(pattern=EPOCH_PATTERN)
 
 
+class Evidence(_CamelModel):
+    """What the orchestrator judged an operation on, handed to knock to attest (#376)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    report: str = Field(
+        description=(
+            "Path of the regis report (JSON) the verdict was reached on, relative to this "
+            "document. knock checks that it judged the approved digest, and signs it on the "
+            "placed digest as https://regis.dev/predicate/report/v1."
+        )
+    )
+
+
 class PlannedOperation(_CamelModel):
     model_config = ConfigDict(frozen=True)
 
@@ -62,6 +76,14 @@ class PlannedOperation(_CamelModel):
     # Written by the orchestrator, never by `--plan-out`: apply this import's `remediate:`
     # steps to this operation, with this epoch. Outside the key, like `transformed`.
     remediate: RemediationOrder | None = None
+    evidence: Evidence | None = Field(
+        default=None,
+        description=(
+            "Written by the orchestrator on an approved operation: what it was judged on. Not "
+            "part of the key. Required when the policy admits: without it, or when the report "
+            "judged another digest, the operation is withheld."
+        ),
+    )
     # Informative: the destination tag this operation replaces carries a remediation, so an
     # orchestrator can renew the order instead of letting a rebuild undo the repair.
     remediated: bool = False
@@ -93,16 +115,24 @@ class Gate:
     approved: frozenset[GateKey] | None = None
     planned: list[PlannedOperation] = field(default_factory=list)
     orders: dict[GateKey, RemediationOrder] = field(default_factory=dict)
+    # the reports the orchestrator handed for each approved key, already read (the caller
+    # reads the files: the domain does no I/O)
+    reports: dict[GateKey, Any] = field(default_factory=dict)
     # the approved plan's operations, as read (`--apply-plan`); empty for a recording gate
     operations: tuple[PlannedOperation, ...] = ()
 
     @classmethod
-    def from_plan(cls, plan: ReconcilePlan) -> Gate:
+    def from_plan(cls, plan: ReconcilePlan, reports: dict[GateKey, Any] | None = None) -> Gate:
         return cls(
             approved=frozenset(op.key() for op in plan.operations),
             orders={op.key(): op.remediate for op in plan.operations if op.remediate},
+            reports=dict(reports or {}),
             operations=tuple(plan.operations),
         )
+
+    def report(self, op: PlannedOperation) -> Any:
+        """The report the approved plan hands for `op`, or None."""
+        return self.reports.get(op.key())
 
     def order(self, op: PlannedOperation) -> RemediationOrder | None:
         """The remediation the approved plan orders for `op`, if any."""
@@ -141,6 +171,13 @@ class StagedEntry(_CamelModel):
     epoch: str | None = None
     # The transform version annotated on the staged image.
     transform_version: str | None = None
+    evidence: Evidence | None = Field(
+        default=None,
+        description=(
+            "Written by the orchestrator once it judged the staged digest: what it was judged "
+            "on. Required to promote an image whose policy admits."
+        ),
+    )
 
 
 class StagedRebuilds(_CamelModel):

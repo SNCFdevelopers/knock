@@ -13,11 +13,13 @@ is written only once the evidence is found at the destination.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Any
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
+from knock.domain.admission_report import build_report_statement, report_mismatch
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, PROVENANCE_PREDICATE_TYPE
 from knock.domain.expand import expand_import
 from knock.domain.gate import StagedEntry, StagedRebuilds, staged_repository
@@ -118,7 +120,12 @@ def promote_staged(
     attestor: AttestorPort | None,
     reporter: Reporter,
     max_concurrency: int = 1,
+    reports: Mapping[tuple[str, str], Any] | None = None,
 ) -> RunReport:
+    """Place each staged entry. `reports` holds, by (destination, tag), the regis report the
+    orchestrator judged the staged digest on (`evidence.report`, already read): an image
+    whose policy admits is promoted only with it, and it is attested before the signature."""
+    judged = dict(reports or {})
     by_name = {p.metadata.name: p for p in policies}
     for entry in staged.entries:
         named = by_name.get(entry.policy)
@@ -155,6 +162,14 @@ def promote_staged(
         ops: list[Operation] = []
         try:
             trusted = _trust(entry, by_name, roster)
+            report = judged.get((entry.destination, entry.tag))
+            if trusted.policy.spec.admit:
+                # Fail closed, before anything is copied: admission signs what it judged.
+                if report is None:
+                    raise _refuse(entry, "no report was handed for the staged digest")
+                why = report_mismatch(report, digest)
+                if why is not None:
+                    raise _refuse(entry, why)
             ensure_registry_session(registry, trusted.stage_cfg, logged_in)
             ensure_registry_session(registry, trusted.dest_cfg, logged_in)
 
@@ -219,6 +234,13 @@ def promote_staged(
                 and attestor is not None
                 and not attestor.verify_signature(dest_by_digest)
             ):
+                assert report is not None  # an admitting entry without one was refused
+                attestor.attest(
+                    dest_by_digest,
+                    build_report_statement(
+                        subject_name=dest_tag, subject_digest=digest, report=report
+                    ),
+                )
                 attestor.sign(dest_by_digest)
             ops.append(
                 Operation(

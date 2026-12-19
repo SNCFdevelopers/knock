@@ -6,13 +6,22 @@ would perform, each with the source digest to evaluate. The orchestrator evaluat
 `{source}@{sourceDigest}` with the playbook of the policy's regime, **removes the refused
 entries**, and runs `reconcile --apply-plan` on what remains. Absence is refusal.
 
+On each entry it keeps, the orchestrator writes `evidence.report`: the path of the regis report
+the verdict was reached on, relative to the plan. With `admit: true`, knock checks that the
+report judged the entry's source digest, and signs it on the placed digest as
+`https://regis.dev/predicate/report/v1`, before it signs the image. A new playbook then re-judges
+the placed image with `regis evaluate` on that report, without a new scan. An entry without a
+report, or with one that judged another digest, is `withheld` (`report-missing`,
+`report-mismatch`).
+
 Each entry also says whether applying it **builds** an image (`transformed: true`, the policy
 resolves a transform onto it) or copies the source. An orchestrator reads it to know which
 operations a staging registry will hold; it is not part of what binds an approval.
 
 [`docs/examples/gate/redis.yml`](../../examples/gate/redis.yml)
 
-[`docs/examples/gate/plan.json`](../../examples/gate/plan.json)
+[`docs/examples/gate/plan.json`](../../examples/gate/plan.json) ·
+[`report-7.2.5.json`](../../examples/gate/report-7.2.5.json) (abridged)
 
 What `--apply-plan` guarantees:
 
@@ -43,7 +52,12 @@ knock promote policies/ --staged staged.json
 `staging` is a name from `KNOCK_REGISTRIES`. The run writes a
 [`StagedRebuilds`](../schemas/staged-rebuilds.md) file: one entry per held image.
 
-[`docs/examples/gate/staged.json`](../../examples/gate/staged.json)
+[`docs/examples/gate/staged.json`](../../examples/gate/staged.json) ·
+[`report-7.2.5-staged.json`](../../examples/gate/report-7.2.5-staged.json) (abridged)
+
+The orchestrator hands the report of the second verdict the same way, in `evidence.report` of each
+staged entry it keeps. With `admit: true`, `promote` refuses an entry without one, or with one that
+judged another digest than `stagedDigest`, before it copies anything.
 
 What the two commands guarantee:
 
@@ -59,8 +73,8 @@ What the two commands guarantee:
   registry of the roster, that the staged tag still resolves to the evaluated digest, and that the
   image's stamp names the entry's policy, import, variant and source digest;
 - the image is copied **by digest with its referrers**, the SBOM and the signed attestation are
-  looked for at the destination, and only then is the tag written. With `admit: true` the image is
-  signed, and the aliases recorded in the entry follow;
+  looked for at the destination, and only then is the tag written. With `admit: true` the report
+  is attested and the image signed, and the aliases recorded in the entry follow;
 - an entry that fails does not stop the others, and the command exits non-zero. Promoting the same
   file twice changes nothing. An image that is never promoted is planned again on the next pass.
 

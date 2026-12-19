@@ -205,6 +205,24 @@ def test_the_documented_staged_example_is_a_valid_document() -> None:
     )
 
 
+def test_the_documented_reports_judged_the_digests_their_entries_name() -> None:
+    import json
+    from pathlib import Path
+
+    from knock.domain.admission_report import report_mismatch
+
+    gate_dir = Path("docs/examples/gate")
+    plan = ReconcilePlan.model_validate_json((gate_dir / "plan.json").read_text())
+    staged = StagedRebuilds.model_validate_json((gate_dir / "staged.json").read_text())
+    for evidence, digest in [
+        (plan.operations[0].evidence, plan.operations[0].source_digest),
+        (staged.entries[0].evidence, staged.entries[0].staged_digest),
+    ]:
+        assert evidence is not None
+        report = json.loads((gate_dir / evidence.report).read_text())
+        assert report_mismatch(report, digest) is None
+
+
 # --- behavior-altering rebuilds (hardening-steps change) ---
 
 

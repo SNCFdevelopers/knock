@@ -14,6 +14,7 @@ from knock.cli.render import render_report
 from knock.domain.gate import StagedRebuilds
 from knock.errors import ConfigError
 from knock.logging import configure
+from knock.use_cases.evidence import read_report
 from knock.use_cases.loader import load_policy_dir
 from knock.use_cases.promote import promote_staged
 from knock.use_cases.report import report_exit_code
@@ -66,6 +67,11 @@ def promote(
         max_concurrency=(
             concurrency if concurrency is not None else container.settings.max_concurrency
         ),
+        reports={
+            (e.destination, e.tag): read_report(e.evidence.report, base=staged.parent)
+            for e in doc.entries
+            if e.evidence is not None
+        },
     )
     fmt = "json" if report_json else container.settings.log_format
     render_report(report, fmt=fmt, verbose=verbose, stream=sys.stdout, verb="promote")
