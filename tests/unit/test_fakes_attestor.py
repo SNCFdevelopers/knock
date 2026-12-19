@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 
 from knock.errors import CosignError
-from knock.ports.attestor import VerifiedPredicate
 from tests.fakes.attestor import FakeAttestor
 
 
@@ -27,12 +26,14 @@ def test_fake_fail_raises_cosign_error() -> None:
         FakeAttestor(fail=True).attest("reg/x@sha256:out", _statement())
 
 
-def test_fake_attestor_verify_returns_seeded_and_journals():
-    pred = VerifiedPredicate(summary={"vuln.high": "0"}, attested_at="2026-06-24T00:00:00+00:00")
-    fake = FakeAttestor(predicates=[pred])
-    out = fake.verify("reg/app@sha256:abc", "https://knock.dev/predicate/scan/v1")
-    assert out == [pred]
-    assert fake.verified == [("reg/app@sha256:abc", "https://knock.dev/predicate/scan/v1")]
+def test_fake_attestor_predicates_returns_seeded_and_journals():
+    seeded = {"predicateType": "https://slsa.dev/verification_summary/v1", "predicate": {"a": 1}}
+    fake = FakeAttestor(statements={"reg/app@sha256:abc": [seeded]})
+    out = fake.predicates("reg/app@sha256:abc", "https://slsa.dev/verification_summary/v1")
+    assert out == [{"a": 1}]
+    assert fake.predicates_read == [
+        ("reg/app@sha256:abc", "https://slsa.dev/verification_summary/v1")
+    ]
 
 
 def test_fake_sign_journals_subject() -> None:

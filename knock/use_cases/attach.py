@@ -2,7 +2,9 @@
 
 knock does not run a scanner: the report is produced upstream (CI / registry-native
 scanner / scan service) and handed in. This use case resolves the subject digest,
-normalizes the report to a summary, and attaches the raw report as a referrer.
+normalizes the report to a summary, and attaches the raw report as a referrer. With a
+severity threshold and a signer, it also signs the verdict on that threshold as a SLSA
+VSA (#389): the threshold is the policy, the attached report the input.
 """
 
 from __future__ import annotations
@@ -11,12 +13,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
-from knock.domain.scan.attestation import build_scan_statement
+from knock.domain.attestation import DEFAULT_BUILDER_ID
 from knock.domain.scan.constants import SCAN_RESULT_ARTIFACT_TYPE
 from knock.domain.scan.detect import resolve_format
 from knock.domain.scan.formats.registry import DEFAULT_REGISTRY, Registry
 from knock.domain.scan.refs import pin_to_digest
 from knock.domain.scan.summary import Severity, build_scan_annotations, gate_breached
+from knock.domain.verdict import build_verdict_statement, scan_verdict
 from knock.ports.attestor import AttestationRef, AttestorPort
 from knock.ports.clock import ClockPort
 from knock.ports.registry import RegistryPort
@@ -55,6 +58,7 @@ def attach_scan(
     formats: Registry = DEFAULT_REGISTRY,
     attestor: AttestorPort | None = None,
     builder_id: str = "",
+    fail_on: Severity | None = None,
 ) -> ScanOutcome:
     roster = roster or {}
     if registry_override is not None:
@@ -81,19 +85,25 @@ def attach_scan(
         media_type=mapper.report_media_type,
     )
     attestation: AttestationRef | None = None
-    if attestor is not None:
-        statement = build_scan_statement(
-            subject_name=image_ref,
-            subject_digest=info.digest,
+    # A verdict needs a policy: without a threshold, nothing was judged, nothing is signed.
+    if attestor is not None and fail_on is not None:
+        verdict = scan_verdict(
+            repository=subject.split("@", 1)[0],
+            digest=info.digest,
+            verifier_id=builder_id or DEFAULT_BUILDER_ID,
             scanner_name=summary.tool,
             scanner_version=summary.tool_version,
-            fmt=fmt,
-            summary=summary.facts,
-            report_digest=referrer,
-            attested_at=now.isoformat(),
-            builder_id=builder_id,
+            fail_on=fail_on.value,
+            passed=not gate_breached(summary.facts, fail_on),
+            scan_referrer=referrer,
+            now=now,
         )
-        attestation = attestor.attest(subject, statement)
+        attestation = attestor.attest(
+            subject,
+            build_verdict_statement(
+                subject_name=image_ref, subject_digest=info.digest, verdict=verdict
+            ),
+        )
     return ScanOutcome(
         subject_digest=info.digest,
         referrer_digest=referrer,

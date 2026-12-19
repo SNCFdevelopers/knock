@@ -47,11 +47,12 @@ With `keyless`, knock refuses to start unless `KNOCK_ATTEST_FULCIO_URL` and
 `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`: each signature then publishes the image digest, the signer
 identity and the OIDC issuer in a log that anyone can read and nobody can delete.
 
-The **same signer** also covers the **`knock attach` path**: with `KNOCK_ATTEST_SIGNER` set, each
-ingested scan result is attached *both* as the raw SARIF referrer *and* as a signed in-toto
-attestation (`https://knock.dev/predicate/scan/v1`) over the image digest — so a downstream
-admission controller can *require* a signed scan, not merely read an annotation. A copy with no
-scan carries its signed `dependency/v1` lineage and its SBOM, no scan attestation.
+The **same signer** also covers the **`knock attach` path**: with `KNOCK_ATTEST_SIGNER` set and a
+threshold (`--fail-on`), each ingested scan is attached as the raw SARIF referrer *and* judged.
+The verdict is signed over the image digest as a [verdict](#the-admission-verdict) whose policy
+is the threshold. A downstream admission controller can then *require* a passed verdict, not
+merely read an annotation. A copy with no scan carries its signed `dependency/v1` lineage and its
+SBOM, no verdict.
 
 The **same signer** also covers the **SBOM** on every placed image: with `KNOCK_ATTEST_SIGNER` set,
 each attached SBOM is *also* emitted as a signed in-toto attestation over the image digest, with the
@@ -72,3 +73,28 @@ vulnerability database, not on the playbook. When a playbook is published, a re-
 signed report and runs `regis evaluate` on it: no new scan, and the same findings the admission
 saw. See the [gate example](../reference/examples/gate.md) and
 [ADR 0070](../architecture/decisions/0070-attest-the-admission-report.md).
+
+## The admission verdict
+
+Right after the report, knock signs the verdict reached on it, as a SLSA Verification Summary
+Attestation (`https://slsa.dev/verification_summary/v1`). A reader such as Kyverno requires a
+standard predicate, not a knock schema.
+
+| VSA field | What knock writes at admission |
+| --- | --- |
+| `verifier.id` | `KNOCK_ATTEST_BUILDER_ID` |
+| `verifier.version` | regis and each analyzer tool, from the report's `producers` |
+| `timeVerified` | the report's `request.timestamp`: a verdict is never younger than its findings |
+| `resourceUri` | `oci://<destination>@<digest>` |
+| `policy` | the playbook's `source` URI and digest, else its `ruleset_hash` |
+| `inputAttestations` | the signed report: its predicate type and the digest of its canonical JSON |
+| `verificationResult` | `PASSED`: knock only places what the orchestrator approved |
+| `verifiedLevels` | `REGIS_TIER_<tier>` when the report earned a tier |
+
+A report that names no playbook cannot back a verdict, so the operation is withheld
+(`report-mismatch`). The verdict has no expiry field: the reader refuses one older than it
+tolerates (`knock verify --require verdict --max-age`). A re-judgment writes a new verdict with
+its own `policy.digest`; the reader takes the newest. See the
+[schema](../reference/schemas/verification-summary.md),
+[the Kyverno example](../reference/examples/admission.md) and
+[ADR 0071](../architecture/decisions/0071-the-verdict-is-a-slsa-vsa.md).

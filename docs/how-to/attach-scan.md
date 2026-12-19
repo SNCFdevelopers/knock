@@ -31,19 +31,22 @@ SARIF as its blob. Re-running `attach` after a fresh scan adds a new referrer (h
 
 ## 3. Sign it (verifiable scan provenance)
 
-With a signer configured, `knock attach` also emits a **signed** in-toto attestation
-(`https://knock.dev/predicate/scan/v1`) over the image digest — additive to the raw report
-referrer above. This is what lets an admission controller *require* a signed scan.
+With a signer configured and a threshold (`--fail-on`), `knock attach` also signs its verdict
+over the image digest. The verdict is a SLSA Verification Summary Attestation
+(`https://slsa.dev/verification_summary/v1`): the threshold is its policy, the raw report referrer
+its input, `PASSED` or `FAILED` its result. This is what lets an admission controller *require* a
+passed verdict. Without `--fail-on` nothing was judged, so nothing is signed.
 
 ```bash
 export KNOCK_ATTEST_SIGNER=keyless          # or kms | key
 export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
 export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 export KNOCK_ATTEST_BUILDER_ID=knock://ci   # identifies this knock attester
-knock attach harbor.corp/lib/redis:7.2.0 --report scan.sarif.json
+knock attach harbor.corp/lib/redis:7.2.0 --report scan.sarif.json --fail-on critical
 # attached sarif scan (trivy 0.50.1) → harbor.corp/lib/redis@sha256:ref…
 #   subject=sha256:abc…  vuln.critical=1 …
-#   signed: https://knock.dev/predicate/scan/v1 → sha256:att…
+#   signed: https://slsa.dev/verification_summary/v1 → sha256:att…
+# gating: scan has a finding at or above critical (--fail-on)
 ```
 
 Off by default: with no `KNOCK_ATTEST_SIGNER`, only the unsigned referrer is attached.
@@ -64,7 +67,8 @@ knock attach registry.example.com/lib/redis:7.2.0 --report scan.sarif.json --fai
 # exit 1
 ```
 
-The raw referrer is always attached first; the gate only controls the exit code. With no
+The raw referrer is always attached first. The gate controls the exit code and, with a signer,
+the result of the signed verdict: a breached threshold is signed `FAILED`. With no
 findings at or above the threshold the command exits 0 (gate passes). Use `--fail-on low` or
 `--fail-on unknown` to catch every finding including unknowns.
 

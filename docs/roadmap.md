@@ -49,9 +49,9 @@ no further than a design and an ADR. The rest are *Deferred* below or already ou
   same convergent `reconcile`: an unchanged revision transfers nothing (ADRs 0048, 0049). An SBOM and
   a scan gate for skills are not built yet.
 - **Trust.** Signed attestations on every path when a signer is configured (ADR 0019); an SBOM on
-  every placed image, signed under the same identity (ADRs 0029, 0034); `attach` turns upstream scans
-  into signed `scan/v1` referrers that record the ruleset a verdict was reached under
-  (`ruleset_hash`, ADR 0047), and `gc` collects the superseded ones.
+  every placed image, signed under the same identity (ADRs 0029, 0034); `attach --fail-on` turns upstream scans
+  into signed verdicts (SLSA VSA, ADR 0071), and admission signs the regis report and the verdict
+  reached on it (ADRs 0070, 0071).
 - **Enforcement, after placement.** `attach --fail-on` (ADR 0021); `audit` coverage tiers
   `uncovered < stamped < signed < has-SBOM` with `--fail-on-unsigned` (ADRs 0026, 0036); and
   `knock verify`, the decision verb a promotion gate asks (ADR 0041).
@@ -88,9 +88,9 @@ CLI verbs: `reconcile · promote · purge · attach · audit · gc · verify · 
 - **Birth verdict — a signed `admission/v1` predicate.** Written once, at placement, and never
   rewritten: the regime the digest was admitted under, the digest evaluated, the rules that failed,
   the `ruleset_hash`, the evaluator and analyzer versions, the vulnerability-database date, and any
-  exception granted. It sits beside `scan/v1`, which is re-attested over time and of which `verify`
-  keeps the freshest: `scan/v1` says how a digest looks now, `admission/v1` says on what terms it got
-  in. Until the gate below exists, the regime says so — never a pass that knock did not evaluate
+  exception granted. It sits beside the verdict (SLSA VSA), which a re-judgment writes again and of
+  which `verify` keeps the newest: the verdict says how a digest is judged now, `admission/v1` says
+  on what terms it got in. Until the gate below exists, the regime says so — never a pass that knock did not evaluate
   (ADR 0020's rule).
 - **Required signer.** `KNOCK_ATTEST_SIGNER` defaults to empty, and knock then places without signing
   anything. Add a mode in which knock refuses to place or attest when no signer is configured, so an
@@ -133,7 +133,7 @@ These are not refused on principle — they are waiting for a concrete trigger t
 - **`audit --fail-on-no-sbom`.** SBOMs are generated on both paths and reconcile backfills kept
   digests (#167), so the gate would guard only pre-unification images and regressions. Add it when a
   fleet-scale audit finds `without_sbom > 0` on a real registry.
-- **Readable generated schema reference.** The generated `MirrorPolicy`, `KNOCK_*` and `scan/v1`
+- **Readable generated schema reference.** The generated `MirrorPolicy`, `KNOCK_*` and predicate
   references still render as deep `anyOf > item N` trees. A renderer swap is real tooling work, and it
   serves self-serve onboarding rather than admission. Revisit when a policy author outside the project
   cannot find their way through it.

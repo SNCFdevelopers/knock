@@ -116,8 +116,8 @@ SARIF facts (counts, string-encoded):
   `scan.policy.unknown`
 - `scan.policy.passed`
 
-The same facts populate the signed `https://knock.dev/predicate/scan/v1` attestation summary (see the
-[scan-predicate schema](schemas/scan-predicate.md)).
+With `--fail-on` and a signer, the threshold is judged on the same facts and the result is signed
+as a verdict (see the [verification-summary schema](schemas/verification-summary.md)).
 
 ## The `--fail-on` gate
 
@@ -173,7 +173,7 @@ depends on a pinned advisory database or an ignore-file, not on the tool version
 ## See also
 
 - [Attach a scan result](../how-to/attach-scan.md) — the task this profile feeds.
-- [scan-predicate schema](schemas/scan-predicate.md) — the signed `scan/v1` attestation.
+- [verification-summary schema](schemas/verification-summary.md) — the signed verdict.
 - ADR [0039 — SARIF `kind` discriminates a policy verdict from a vulnerability finding](../architecture/decisions/0039-sarif-kind-discriminates-policy-from-vuln.md),
   which supersedes ADR [0027](../architecture/decisions/0027-sarif-finding-type.md).
 - ADR [0047 — A signed scan verdict records the ruleset it was reached under](../architecture/decisions/0047-scan-ruleset-fingerprint.md).

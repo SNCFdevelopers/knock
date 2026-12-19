@@ -27,8 +27,12 @@ from knock.config import (
     resolve_mirror,
     resolve_registry,
 )
-from knock.domain.admission_report import build_report_statement, report_mismatch
-from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_lineage_statement
+from knock.domain.admission_report import build_report_statement
+from knock.domain.attestation import (
+    COSIGN_ATTESTATION_ARTIFACT_TYPE,
+    DEFAULT_BUILDER_ID,
+    build_lineage_statement,
+)
 from knock.domain.collision import AliasTarget
 from knock.domain.declarations import (
     DECLARATIONS_PREDICATE_TYPE,
@@ -80,6 +84,7 @@ from knock.domain.transforms.render import (
     validate_transform_steps,
     without_set_user_on_non_root,
 )
+from knock.domain.verdict import admission_mismatch, admission_verdict, build_verdict_statement
 from knock.errors import (
     BuildkitError,
     ConfigError,
@@ -707,13 +712,28 @@ def _apply_plan(
         # placed, and only when the policy asserts admission. Never unsigned afterwards.
         if sign and plan.policy.spec.admit:
             # what the admission was judged on, when a gate handed it (#376)
+            # and the verdict reached on it, as a SLSA VSA (#389)
             if report is not None:
-                attestor.attest(
+                subject_name = f"{plan.dest_repo}:{out_tag}"
+                ref = attestor.attest(
                     subject,
                     build_report_statement(
-                        subject_name=f"{plan.dest_repo}:{out_tag}",
+                        subject_name=subject_name, subject_digest=out_digest, report=report
+                    ),
+                )
+                attestor.attest(
+                    subject,
+                    build_verdict_statement(
+                        subject_name=subject_name,
                         subject_digest=out_digest,
-                        report=report,
+                        verdict=admission_verdict(
+                            report=report,
+                            repository=repo,
+                            digest=out_digest,
+                            verifier_id=attest_builder_id or DEFAULT_BUILDER_ID,
+                            now=now,
+                            report_attestation=ref.referrer_digest,
+                        ),
                     ),
                 )
             attestor.sign(subject)
@@ -1243,7 +1263,7 @@ def _apply_plan(
                 report = gate.report(planned)
                 if report is None:
                     withheld_reason = "report-missing"
-                elif report_mismatch(report, planned.source_digest) is not None:
+                elif admission_mismatch(report, planned.source_digest) is not None:
                     withheld_reason = "report-mismatch"
                 else:
                     reports[(w.variant, w.out_tag)] = report

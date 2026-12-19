@@ -10,6 +10,7 @@ from knock.config import CACertSource, PackageMirror, RegistryConfig
 from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.gate import Gate, PlannedOperation, ReconcilePlan
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
+from knock.domain.verdict import VSA_PREDICATE_TYPE
 from knock.ports.registry import ImageInfo
 from knock.use_cases.report import Operation, RunReport
 from tests.fakes.attestor import FakeAttestor
@@ -97,7 +98,12 @@ def _entry(tag: str, digest: str, kind: str = "import") -> PlannedOperation:
 
 def _report(digest: str) -> dict:
     """A regis report that judged `digest` (only what knock reads)."""
-    return {"schemaVersion": 7, "request": {"tag": digest, "digest": digest}, "results": {}}
+    return {
+        "schemaVersion": 7,
+        "request": {"tag": digest, "digest": digest},
+        "playbook": {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64},
+        "results": {},
+    }
 
 
 def _approve(*entries: PlannedOperation, judged: bool = True) -> Gate:
@@ -199,11 +205,15 @@ def test_admitted_policy_signs_only_approved_placements() -> None:
     )
     assert len(attestor.signed) == 1
     assert attestor.signed[0] == attestor.attested[0][0]
-    # the report the admission was judged on, attested last before the signature
-    subject, statement = attestor.attested[-1]
-    assert subject == attestor.signed[0]
+    # the report the admission was judged on, then its verdict, last before the signature
+    (subject, statement), (vsa_subject, vsa) = attestor.attested[-2:]
+    assert subject == vsa_subject == attestor.signed[0]
     assert statement["predicateType"] == REPORT_PREDICATE_TYPE
     assert statement["predicate"] == _report("sha256:s36")
+    assert vsa["predicateType"] == VSA_PREDICATE_TYPE
+    assert vsa["predicate"]["resourceUri"] == f"oci://{subject}"
+    assert vsa["predicate"]["policy"]["digest"] == {"sha256": "f" * 64}
+    assert vsa["predicate"]["inputAttestations"][0]["name"] == REPORT_PREDICATE_TYPE
 
 
 def test_an_admission_without_its_report_is_withheld() -> None:

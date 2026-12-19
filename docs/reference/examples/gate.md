@@ -9,10 +9,11 @@ entries**, and runs `reconcile --apply-plan` on what remains. Absence is refusal
 On each entry it keeps, the orchestrator writes `evidence.report`: the path of the regis report
 the verdict was reached on, relative to the plan. With `admit: true`, knock checks that the
 report judged the entry's source digest, and signs it on the placed digest as
-`https://regis.dev/predicate/report/v1`, before it signs the image. A new playbook then re-judges
+`https://regis.dev/predicate/report/v1`. It then signs the verdict reached on it, a SLSA VSA
+that names the playbook the report applied, and signs the image last. A new playbook then re-judges
 the placed image with `regis evaluate` on that report, without a new scan. An entry without a
-report, or with one that judged another digest, is `withheld` (`report-missing`,
-`report-mismatch`).
+report, or with one that judged another digest or names no playbook, is `withheld`
+(`report-missing`, `report-mismatch`).
 
 Each entry also says whether applying it **builds** an image (`transformed: true`, the policy
 resolves a transform onto it) or copies the source. An orchestrator reads it to know which

@@ -2,10 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from knock.domain.scan.summary import Severity
+from knock.domain.verdict import read_verdicts
 from knock.domain.verify import Requirement, evaluate, parse_duration, parse_requirements
 from knock.errors import ConfigError
-from knock.ports.attestor import VerifiedPredicate
 
 
 @pytest.mark.parametrize(
@@ -28,9 +27,9 @@ def test_parse_duration_rejects_garbage(bad):
 
 
 def test_parse_requirements_default_and_subset():
-    assert parse_requirements("scan-pass") == {Requirement.scan_pass}
-    assert parse_requirements("scan-pass,stamp,sbom") == {
-        Requirement.scan_pass,
+    assert parse_requirements("verdict") == {Requirement.verdict}
+    assert parse_requirements("verdict,stamp,sbom") == {
+        Requirement.verdict,
         Requirement.stamp,
         Requirement.sbom,
     }
@@ -38,7 +37,7 @@ def test_parse_requirements_default_and_subset():
 
 def test_parse_requirements_rejects_unknown():
     with pytest.raises(ConfigError):
-        parse_requirements("scan-pass,bogus")
+        parse_requirements("verdict,bogus")
 
 
 NOW = datetime(2026, 6, 24, 12, 0, 0, tzinfo=UTC)
@@ -48,8 +47,7 @@ def _eval(reqs, **kw):
     base = dict(
         stamp_present=False,
         sbom_present=False,
-        scan_predicates=[],
-        max_severity=Severity.high,
+        verdicts=[],
         max_age=timedelta(days=7),
         now=NOW,
     )
@@ -81,41 +79,53 @@ def test_evaluate_combines_requirements():
     assert {o.requirement for o in report.outcomes} == {Requirement.stamp, Requirement.sbom}
 
 
-def _pred(at, **vuln):
-    return VerifiedPredicate(summary={f"vuln.{k}": str(v) for k, v in vuln.items()}, attested_at=at)
+def _vsa(at, result="PASSED", levels=None):
+    (verdict,) = read_verdicts(
+        [
+            {
+                "timeVerified": at,
+                "verificationResult": result,
+                "verifiedLevels": levels or [],
+                "policy": {"uri": "oci://reg/playbooks/std"},
+            }
+        ]
+    )
+    return verdict
 
 
-def test_scan_pass_fresh_and_clean():
-    p = _pred("2026-06-24T11:00:00+00:00", critical=0, high=0)
-    assert _eval({Requirement.scan_pass}, scan_predicates=[p]).passed is True
+def test_verdict_fresh_and_passed():
+    out = _eval({Requirement.verdict}, verdicts=[_vsa("2026-06-24T11:00:00+00:00")]).outcomes[0]
+    assert out.passed is True and "PASSED" in out.detail
 
 
-def test_scan_pass_fails_on_severity():
-    p = _pred("2026-06-24T11:00:00+00:00", critical=1)
-    out = _eval({Requirement.scan_pass}, scan_predicates=[p]).outcomes[0]
-    assert out.passed is False and "critical" in out.detail
+def test_verdict_names_the_tier_it_reached():
+    v = _vsa("2026-06-24T11:00:00+00:00", levels=["REGIS_TIER_GOLD"])
+    assert "REGIS_TIER_GOLD" in _eval({Requirement.verdict}, verdicts=[v]).outcomes[0].detail
 
 
-def test_scan_pass_fails_closed_when_no_predicate():
-    out = _eval({Requirement.scan_pass}, scan_predicates=[]).outcomes[0]
-    assert out.passed is False and "no verifiable scan attestation" in out.detail
+def test_verdict_failed_fails():
+    v = _vsa("2026-06-24T11:00:00+00:00", result="FAILED")
+    out = _eval({Requirement.verdict}, verdicts=[v]).outcomes[0]
+    assert out.passed is False and "FAILED" in out.detail
 
 
-def test_scan_pass_fails_on_stale():
-    p = _pred("2026-06-01T00:00:00+00:00", high=0)  # > 7d before NOW
-    out = _eval({Requirement.scan_pass}, scan_predicates=[p]).outcomes[0]
-    assert out.passed is False and "SLA" in out.detail
+def test_verdict_fails_closed_when_none():
+    out = _eval({Requirement.verdict}, verdicts=[]).outcomes[0]
+    assert out.passed is False and "no verifiable verdict" in out.detail
 
 
-def test_scan_pass_picks_freshest_predicate():
-    old_bad = _pred("2026-06-01T00:00:00+00:00", critical=1)
-    new_good = _pred("2026-06-24T11:30:00+00:00", critical=0, high=0)
-    assert _eval({Requirement.scan_pass}, scan_predicates=[old_bad, new_good]).passed is True
+def test_verdict_fails_when_older_than_max_age():
+    out = _eval({Requirement.verdict}, verdicts=[_vsa("2026-06-01T00:00:00+00:00")]).outcomes[0]
+    assert out.passed is False and "allowed" in out.detail
 
 
-def test_scan_pass_fails_closed_on_unparseable_attested_at():
-    out = _eval({Requirement.scan_pass}, scan_predicates=[_pred("not-a-date", high=0)]).outcomes[0]
-    assert out.passed is False and "unparseable" in out.detail
+def test_verdict_newest_wins_both_ways():
+    old_failed = _vsa("2026-06-20T00:00:00+00:00", result="FAILED")
+    new_passed = _vsa("2026-06-24T11:30:00+00:00")
+    assert _eval({Requirement.verdict}, verdicts=[old_failed, new_passed]).passed is True
+    old_passed = _vsa("2026-06-20T00:00:00+00:00")
+    new_failed = _vsa("2026-06-24T11:30:00+00:00", result="FAILED")
+    assert _eval({Requirement.verdict}, verdicts=[old_passed, new_failed]).passed is False
 
 
 def test_parse_requirements_accepts_image_signature():

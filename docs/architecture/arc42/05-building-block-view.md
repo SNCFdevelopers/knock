@@ -356,13 +356,13 @@ superseded ones [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcVerify -. "`Configures TLS/CA + login
 per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
   KnockKnockCli.UcVerify -. "`Evaluates stamp / sbom /
-scan-pass outcomes [Python]`" .-> KnockKnockCli.DomVerify
+verdict outcomes [Python]`" .-> KnockKnockCli.DomVerify
   KnockKnockCli.UcVerify -. "`Reads annotations + lists
 SBOM referrers [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcVerify -. "`Reads now() for
 freshness [Protocol]`" .-> KnockKnockCli.PortClock
-  KnockKnockCli.UcVerify -. "`verify-attestation: returns
-list[VerifiedPredicate] [Protocol]`" .-> KnockKnockCli.PortAttestor
+  KnockKnockCli.UcVerify -. "`verify-attestation: returns the
+verified VSA predicates [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcScanWorker -. "`Pure scan decision logic [Python]`" .-> KnockKnockCli.DomScanQueue
   KnockKnockCli.UcScanWorker -. "`Claims and ACKs/NACKs
 reservations [Protocol]`" .-> KnockKnockCli.PortQueue

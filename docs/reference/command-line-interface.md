@@ -111,7 +111,7 @@ $ knock attach [OPTIONS] {image_ref}
 * `--format <str>`: Override report-format auto-detection (e.g. 'sarif').
 * `--registry <str>`: Roster entry to authenticate against (overrides ref host-matching).
 * `--output <str>`: Output format: 'text' (default) or 'json'.  [default: text]
-* `--fail-on <critical|high|medium|low|unknown>`: Exit non-zero if the scan has a finding at or above this severity (CI gate).
+* `--fail-on <critical|high|medium|low|unknown>`: Exit non-zero if the scan has a finding at or above this severity (CI gate). With KNOCK_ATTEST_SIGNER, also sign the verdict as a SLSA VSA.
 * `--help`: Show this message and exit.
 
 ## `knock audit`
@@ -184,9 +184,8 @@ $ knock verify [OPTIONS] {image_ref}
 
 **Options**:
 
-* `--require <str>`: Comma-separated: scan-pass,stamp,sbom,image-signature.  [default: scan-pass]
-* `--max-severity <critical|high|medium|low|unknown>`: Fail at or above this scan severity.  [default: high]
-* `--max-age <str>`: Scan freshness SLA (e.g. 7d, 12h, 30m).  [default: 7d]
+* `--require <str>`: Comma-separated: verdict,stamp,sbom,image-signature.  [default: verdict]
+* `--max-age <str>`: Oldest verdict accepted, by its timeVerified (e.g. 7d, 12h, 30m).  [default: 7d]
 * `--registry <str>`: Roster entry to authenticate against.
 * `--output <str>`: Output format: 'text' (default) or 'json'.  [default: text]
 * `--help`: Show this message and exit.

@@ -38,7 +38,7 @@
 #      nobody resolving through the alias ever lands on an unsigned digest. A signed
 #      skill then passes `knock verify --require image-signature`. Signature only: a
 #      git-placed artifact carries no attestation and no SBOM (ADR 0053), so
-#      `--require sbom` / `--require scan-pass` do not apply to it. `admit: true`
+#      `--require sbom` / `--require verdict` do not apply to it. `admit: true`
 #      without a configured signer is refused at plan time (exit 3) — which is why it
 #      lives in `docs/examples/admission/admitted-skill.yml` rather than here.
 #

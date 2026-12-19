@@ -12,6 +12,7 @@ from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE
 from knock.domain.gate import StagedEntry, StagedRebuilds
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.domain.sbom import media_type_for
+from knock.domain.verdict import VSA_PREDICATE_TYPE
 from knock.errors import ConfigError
 from knock.ports.registry import ImageInfo, Referrer
 from knock.use_cases.promote import promote_staged
@@ -199,19 +200,34 @@ def test_an_update_or_a_rebuild_is_reported_as_updated(kind: str) -> None:
     assert _ops(report)[0].kind == "updated"
 
 
-JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}}}
+PLAYBOOK = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
+JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}, "playbook": PLAYBOOK}}
 
 
 def test_an_admitting_policy_is_signed_after_the_tag_is_written() -> None:
     registry, attestor = _registry(), _attestor()
-    _promote(registry, _entry(), policy=_policy(admit=True), attestor=attestor, reports=JUDGED)
+    _promote(
+        registry,
+        _entry(),
+        policy=_policy(admit=True),
+        attestor=attestor,
+        reports=JUDGED,
+        builder_id="knock://admission",
+        now=NOW,
+    )
     assert attestor.signed == [f"{DEST}@{D37}"]
-    # the report the staged digest was judged on, attested on the destination before it
-    subject, statement = attestor.attested[-1]
-    assert subject == f"{DEST}@{D37}"
+    # the report the staged digest was judged on, then the verdict reached on it, both
+    # attested on the destination before the signature
+    (subject, statement), (vsa_subject, vsa) = attestor.attested[-2:]
+    assert subject == vsa_subject == f"{DEST}@{D37}"
     assert statement["predicateType"] == REPORT_PREDICATE_TYPE
     assert statement["subject"][0]["name"] == f"{DEST}:1.37.0"
-    assert statement["predicate"] == {"request": {"digest": D37}}
+    assert statement["predicate"] == JUDGED[(DEST, "1.37.0")]
+    assert vsa["predicateType"] == VSA_PREDICATE_TYPE
+    assert vsa["predicate"]["resourceUri"] == f"oci://{DEST}@{D37}"
+    assert vsa["predicate"]["verificationResult"] == "PASSED"
+    assert vsa["predicate"]["verifier"]["id"] == "knock://admission"
+    assert vsa["predicate"]["timeVerified"] == NOW.isoformat()
 
 
 def test_an_admitting_entry_without_its_report_is_refused_before_anything_is_copied() -> None:

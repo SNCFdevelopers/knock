@@ -1,0 +1,305 @@
+"""The admission verdict as a SLSA Verification Summary Attestation (VSA v1, #389).
+
+A VSA says "this verifier checked this artifact against this policy, at this time, with
+this result". It is the one verdict a reader (Kyverno at the cluster, a deployment tool,
+`knock verify --require verdict`) has to know: no knock schema.
+
+Two writers in knock:
+
+- admission (`reconcile --apply-plan`, `promote`): the orchestrator approved the digest
+  on a regis report (`evidence.report`, #376); knock writes a `PASSED` VSA whose policy is
+  the playbook the report names, and whose input is the attested report;
+- `knock attach --fail-on`: the severity threshold is the policy, the attached scan
+  report is the input, the result is `PASSED` or `FAILED`.
+
+No expiry field: a reader refuses a VSA whose `timeVerified` is older than it tolerates
+(decided on #389). A re-judgment writes a new VSA; the reader takes the newest.
+
+Pure: no I/O, no clock. The caller passes the time and the facts.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
+from typing import Any, Final, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE, report_mismatch
+from knock.domain.attestation import STATEMENT_TYPE, in_toto_digest, source_uri
+
+VSA_PREDICATE_TYPE = "https://slsa.dev/verification_summary/v1"
+
+# The policy of `knock attach --fail-on <severity>`: no finding at or above it.
+FAIL_ON_POLICY_URI = "https://knock.dev/policies/fail-on/v1"
+
+# Custom `verifiedLevels` values must not start with `SLSA_` (VSA v1).
+TIER_LEVEL_PREFIX = "REGIS_TIER_"
+
+PASSED: Final = "PASSED"
+FAILED: Final = "FAILED"
+
+
+class VerdictDescriptor(BaseModel):
+    """An in-toto ResourceDescriptor: at least one of `uri` and `digest`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    uri: str | None = None
+    digest: dict[str, str] | None = None
+    name: str | None = None
+
+    @model_validator(mode="after")
+    def _names_something(self) -> VerdictDescriptor:
+        if not self.uri and not self.digest:
+            raise ValueError("a resource descriptor needs a uri or a digest")
+        return self
+
+
+class Verifier(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(description="Who verified: the admission identity (KNOCK_ATTEST_BUILDER_ID).")
+    version: dict[str, str] = Field(
+        default_factory=dict,
+        description="Tool -> version of what the verdict rests on (regis and its analyzers).",
+    )
+
+
+class VerificationSummary(BaseModel):
+    """SLSA VSA v1, as knock writes it."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    verifier: Verifier
+    time_verified: str = Field(
+        alias="timeVerified",
+        description=(
+            "When the artifact was judged. The verdict has no expiry field: a reader "
+            "refuses one older than it tolerates (knock verify --max-age)."
+        ),
+    )
+    resource_uri: str = Field(alias="resourceUri")
+    policy: VerdictDescriptor
+    input_attestations: list[VerdictDescriptor] = Field(
+        default_factory=list, alias="inputAttestations"
+    )
+    verification_result: Literal["PASSED", "FAILED"] = Field(alias="verificationResult")
+    verified_levels: list[str] = Field(default_factory=list, alias="verifiedLevels")
+
+
+class ReadVerdict(BaseModel):
+    """The fields a reader needs from any VSA, whoever wrote it: unknown fields ignored."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    time_verified: datetime = Field(alias="timeVerified")
+    verification_result: Literal["PASSED", "FAILED"] = Field(alias="verificationResult")
+    resource_uri: str = Field(default="", alias="resourceUri")
+    verified_levels: list[str] = Field(default_factory=list, alias="verifiedLevels")
+
+
+def resource_uri(repository: str, digest: str) -> str:
+    """`harbor.example/team/app`, `sha256:…` -> `oci://harbor.example/team/app@sha256:…`."""
+    return f"{source_uri(repository)}@{digest}"
+
+
+def tier_level(tier: str) -> str:
+    """`Gold` -> `REGIS_TIER_GOLD`; anything but letters and digits becomes `_`."""
+    return TIER_LEVEL_PREFIX + re.sub(r"[^A-Z0-9]+", "_", tier.upper()).strip("_")
+
+
+def canonical_digest(document: Any) -> str:
+    """sha256 hex of `document` as canonical JSON (sorted keys, no whitespace, UTF-8)."""
+    raw = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _playbook(report: Mapping[str, Any]) -> Mapping[str, Any]:
+    playbook = report.get("playbook")
+    return playbook if isinstance(playbook, Mapping) else {}
+
+
+def report_policy(report: Mapping[str, Any]) -> VerdictDescriptor | None:
+    """The playbook a regis report was judged on, as the VSA's policy.
+
+    The playbook pulled from a registry (regis `playbook.source`) is named by its URI and
+    manifest digest. A local playbook has no URI: its `ruleset_hash` (what it enforces) is
+    the digest. None when the report names neither: no verdict can say what it applied.
+    """
+    playbook = _playbook(report)
+    name = playbook.get("playbook_name")
+    name = name if isinstance(name, str) and name else None
+    source = playbook.get("source")
+    if isinstance(source, Mapping):
+        uri, digest = source.get("uri"), source.get("digest")
+        if isinstance(uri, str) and isinstance(digest, str) and digest.startswith("sha256:"):
+            return VerdictDescriptor(uri=uri, digest=in_toto_digest(digest), name=name)
+    ruleset = playbook.get("ruleset_hash")
+    if isinstance(ruleset, str) and ruleset.startswith("sha256:") and len(ruleset) > 7:
+        return VerdictDescriptor(digest=in_toto_digest(ruleset), name=name)
+    return None
+
+
+def admission_mismatch(report: Any, expected_digest: str) -> str | None:
+    """Why `report` cannot back an admission of `expected_digest`, or None when it can.
+
+    The report must have judged that digest (#376) and name the playbook it applied:
+    the verdict written on it says which policy was checked (#389).
+    """
+    why = report_mismatch(report, expected_digest)
+    if why is None and report_policy(report) is None:
+        why = "the report does not name the playbook it was judged on (playbook.ruleset_hash)"
+    return why
+
+
+def report_versions(report: Mapping[str, Any]) -> dict[str, str]:
+    """regis and each analyzer tool that ran, with its version (regis `producers`)."""
+    versions: dict[str, str] = {}
+    regis = report.get("version")
+    if isinstance(regis, str) and regis:
+        versions["regis"] = regis
+    producers = report.get("producers")
+    if isinstance(producers, Mapping):
+        for producer in producers.values():
+            if not isinstance(producer, Mapping):
+                continue
+            tool, version = producer.get("tool"), producer.get("tool_version")
+            if isinstance(tool, str) and tool and isinstance(version, str) and version:
+                versions.setdefault(tool, version)
+    return versions
+
+
+def report_tier(report: Mapping[str, Any]) -> str | None:
+    """The tier the report earned: its stable `tier_id`, else its `tier` label."""
+    for source in (_playbook(report), report):
+        for key in ("tier_id", "tier"):
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return None
+
+
+def _report_time(report: Mapping[str, Any], fallback: datetime) -> str:
+    """When the report was produced (`request.timestamp`): the age a reader measures.
+
+    The analysis time, not the admission time: a verdict is never younger than the
+    findings it rests on. A missing or unreadable timestamp falls back to `fallback`.
+    """
+    request = report.get("request")
+    stamp = request.get("timestamp") if isinstance(request, Mapping) else None
+    if isinstance(stamp, str):
+        try:
+            parsed = datetime.fromisoformat(stamp)
+        except ValueError:
+            pass
+        else:
+            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).isoformat()
+    return fallback.isoformat()
+
+
+def admission_verdict(
+    *,
+    report: Mapping[str, Any],
+    repository: str,
+    digest: str,
+    verifier_id: str,
+    now: datetime,
+    report_attestation: str = "",
+) -> VerificationSummary:
+    """The `PASSED` VSA of an admission: the orchestrator approved `digest` on `report`.
+
+    knock only places what was approved, so it never writes a `FAILED` admission
+    verdict: a refusal leaves no subject in the destination. `report_attestation` is the
+    digest of the report's attestation manifest, when the signer reported it.
+    """
+    policy = report_policy(report)
+    if policy is None:
+        raise ValueError("the report does not name the playbook it was judged on")
+    tier = report_tier(report)
+    report_input = VerdictDescriptor(
+        name=REPORT_PREDICATE_TYPE,
+        digest={"sha256": canonical_digest(dict(report))},
+        uri=resource_uri(repository, report_attestation) if report_attestation else None,
+    )
+    return VerificationSummary(
+        verifier=Verifier(id=verifier_id, version=report_versions(report)),
+        timeVerified=_report_time(report, now),
+        resourceUri=resource_uri(repository, digest),
+        policy=policy,
+        inputAttestations=[report_input],
+        verificationResult=PASSED,
+        verifiedLevels=[tier_level(tier)] if tier else [],
+    )
+
+
+def scan_verdict(
+    *,
+    repository: str,
+    digest: str,
+    verifier_id: str,
+    scanner_name: str,
+    scanner_version: str,
+    fail_on: str,
+    passed: bool,
+    scan_referrer: str,
+    now: datetime,
+) -> VerificationSummary:
+    """The VSA of `knock attach --fail-on`: the scan report judged against a threshold."""
+    return VerificationSummary(
+        verifier=Verifier(
+            id=verifier_id,
+            version={scanner_name: scanner_version} if scanner_name and scanner_version else {},
+        ),
+        timeVerified=now.isoformat(),
+        resourceUri=resource_uri(repository, digest),
+        policy=VerdictDescriptor(uri=f"{FAIL_ON_POLICY_URI}#{fail_on}", name=f"fail-on {fail_on}"),
+        inputAttestations=[
+            VerdictDescriptor(
+                uri=resource_uri(repository, scan_referrer),
+                digest=in_toto_digest(scan_referrer),
+                name=scanner_name or None,
+            )
+        ],
+        verificationResult=PASSED if passed else FAILED,
+    )
+
+
+def build_verdict_statement(
+    *, subject_name: str, subject_digest: str, verdict: VerificationSummary
+) -> dict[str, Any]:
+    """The in-toto Statement of a verdict, on the judged digest."""
+    return {
+        "_type": STATEMENT_TYPE,
+        "subject": [{"name": subject_name, "digest": in_toto_digest(subject_digest)}],
+        "predicateType": VSA_PREDICATE_TYPE,
+        "predicate": verdict.model_dump(by_alias=True, exclude_none=True),
+    }
+
+
+def read_verdicts(predicates: Iterable[Any]) -> list[ReadVerdict]:
+    """The verified VSA predicates a reader can use; anything unreadable is dropped.
+
+    Fail-closed: a dropped predicate is a verdict the reader never saw, never a pass.
+    """
+    out: list[ReadVerdict] = []
+    for predicate in predicates:
+        try:
+            verdict = ReadVerdict.model_validate(predicate)
+        except ValidationError:
+            continue
+        if verdict.time_verified.tzinfo is None:
+            verdict = verdict.model_copy(
+                update={"time_verified": verdict.time_verified.replace(tzinfo=UTC)}
+            )
+        out.append(verdict)
+    return out
+
+
+def verdict_json_schema() -> dict[str, Any]:
+    """Published JSON Schema of the VSA as knock writes it. Derived from the model."""
+    return VerificationSummary.model_json_schema(by_alias=True)
