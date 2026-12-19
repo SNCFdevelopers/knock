@@ -27,7 +27,7 @@ from knock.adapters.command_usage import usage_answer_json_schema
 from knock.cli.main import app as cli_app
 from knock.config import Settings, settings_json_schema
 from knock.domain.attestation import (
-    copy_predicate_json_schema,
+    dependency_predicate_json_schema,
     transform_provenance_json_schema,
 )
 from knock.domain.gate import (
@@ -52,7 +52,10 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
         transform_provenance_json_schema,
         "Rebuild provenance (SLSA Provenance v1, build type transform/v1)",
     ),
-    "copy-predicate": (copy_predicate_json_schema, "Copy attestation predicate (/copy/v1)"),
+    "dependency-predicate": (
+        dependency_predicate_json_schema,
+        "Copy attestation predicate (SLSA dependency/v1, draft)",
+    ),
     "scan-predicate": (scan_predicate_json_schema, "Scan attestation predicate (/scan/v1)"),
     "reconcile-plan": (reconcile_plan_json_schema, "ReconcilePlan (the gate's plan file)"),
     "staged-rebuilds": (

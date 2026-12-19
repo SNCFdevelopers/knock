@@ -1,4 +1,4 @@
-# 69. A rebuild's lineage is a SLSA provenance, a copy's a copy/v1 statement
+# 69. A rebuild's lineage is a SLSA provenance, a copy's a SLSA dependency statement
 
 Date: 2026-12-19
 
@@ -22,16 +22,22 @@ without a migration.
   `https://knock.dev/buildtypes/transform/v1`. Policy, import, variant, steps and remediation go
   in `externalParameters`; the transform version in `internalParameters`; the source in
   `resolvedDependencies`, named `source`; the builder id in `runDetails.builder.id`.
-- **A copy** is signed in a small knock predicate, `https://knock.dev/predicate/copy/v1`: source,
-  source digest, policy, import, variant, time. A copy is not a build: a provenance with an empty
-  build would let a verifier that requires a provenance take a copy for a rebuild.
+- **A copy** is signed as SLSA Dependency Ingestion Provenance, `https://slsa.dev/dependency/v1`,
+  level-1 fields: `ingestor` (the builder id), `ingestionPlatform` (`https://knock.dev`),
+  `upstream` (`oci://<host>`, repository, tag, digest), `ingestion` (time, destination). knock's
+  policy, import and variant go under `knock`; the draft tells consumers to ignore unknown fields.
+  A copy is not a build: a provenance with an empty build would let a verifier that requires a
+  provenance take a copy for a rebuild. A small knock predicate was the alternative; the draft
+  names knock's role exactly, and nothing is deployed, so following it costs nothing.
 - **BuildKit's provenance stays**, unsigned in the image index: how the layers were built. knock's
   says why and from which source. Two documents, not one.
 
 ## Consequences
 
 - A reader that only wants the upstream reads `resolvedDependencies[name=source]` on a rebuild
-  and `source` on a copy. regis does both, from the same release.
+  and `upstream` on a copy. regis does both, from the same release.
+- The draft may change or be dropped: knock then follows it, or falls back on a predicate of its
+  own. Scans and policy results stay out of it: the verdict is a VSA (#389).
 - `KNOCK_ATTEST_BUILDER_ID` left blank gives `https://knock.dev/builders/unnamed`: SLSA requires a
   builder id.
 - A digest's provenance and a SLSA tool agree on the predicate type; the build type tells knock's

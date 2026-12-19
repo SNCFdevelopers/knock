@@ -1,7 +1,7 @@
 ## 1. Domain
 
 - [x] 1.1 SLSA Provenance v1 models and the `transform/v1` build type in `domain/attestation.py`
-- [x] 1.2 The `copy/v1` predicate; `build_lineage_statement` picks one on `transformed`
+- [x] 1.2 The SLSA `dependency/v1` predicate for a copy; `build_lineage_statement` picks one on `transformed`
 - [x] 1.3 Published JSON Schemas for both
 
 ## 2. Use cases

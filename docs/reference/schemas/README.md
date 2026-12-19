@@ -5,7 +5,7 @@ The machine-readable contracts knock publishes, rendered for humans. Each page h
 
 - [MirrorPolicy](mirror-policy.md) ([`mirror-policy.schema.json`](mirror-policy.schema.json))
 - [Rebuild provenance (SLSA Provenance v1, build type transform/v1)](transform-provenance.md) ([`transform-provenance.schema.json`](transform-provenance.schema.json))
-- [Copy attestation predicate (/copy/v1)](copy-predicate.md) ([`copy-predicate.schema.json`](copy-predicate.schema.json))
+- [Copy attestation predicate (SLSA dependency/v1, draft)](dependency-predicate.md) ([`dependency-predicate.schema.json`](dependency-predicate.schema.json))
 - [Scan attestation predicate (/scan/v1)](scan-predicate.md) ([`scan-predicate.schema.json`](scan-predicate.schema.json))
 - [ReconcilePlan (the gate's plan file)](reconcile-plan.md) ([`reconcile-plan.schema.json`](reconcile-plan.schema.json))
 - [StagedRebuilds (the remediated images held in staging)](staged-rebuilds.md) ([`staged-rebuilds.schema.json`](staged-rebuilds.schema.json))

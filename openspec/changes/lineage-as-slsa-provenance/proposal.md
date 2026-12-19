@@ -1,7 +1,7 @@
 ---
 summary: >-
   knock signs a rebuild's lineage as SLSA Provenance v1 with its own build type, and a copy's
-  in a small copy/v1 predicate. transform/v1 is gone. regis reads the source from both in the
+  as SLSA dependency/v1 (draft). transform/v1 is gone. regis reads the source from both in the
   same release.
 ---
 
@@ -31,8 +31,11 @@ Issue served: SNCFdevelopers/knock#390.
     source digest;
   - `runDetails.builder.id`: `KNOCK_ATTEST_BUILDER_ID`, or `https://knock.dev/builders/unnamed`
     when blank, since SLSA requires one; `runDetails.metadata.startedOn`: the run time.
-- A copy is signed as `https://knock.dev/predicate/copy/v1`: `policy`, `import`, `variant`,
-  `source`, `source_digest`, `created`.
+- A copy is signed as SLSA Dependency Ingestion Provenance, `https://slsa.dev/dependency/v1`
+  (working draft), level-1 fields: `ingestor.id` (builder id), `ingestionPlatform.id`
+  (`https://knock.dev`), `upstream` (`registry` `oci://<host>`, `name`, `version` = source tag,
+  `digest`), `ingestion` (`timestamp`, `path` `oci://<destination>:<tag>`), plus `knock`
+  (`policy`, `import`, `variant`).
 - `promote` checks for the provenance on a staged rebuild.
 - Both shapes are published as JSON Schemas under `docs/reference/schemas/`.
 
@@ -41,7 +44,7 @@ Issue served: SNCFdevelopers/knock#390.
 - Merging BuildKit's provenance with knock's. BuildKit's stays in the image index, unsigned: it
   says how the layers were built. knock's says why and from which source. A reader tells them
   apart by the signature and the build type.
-- regis: it reads the source from the provenance and from `copy/v1` in its own pull request,
+- regis: it reads the source from the provenance and from `dependency/v1` in its own pull request,
   shipped in the same release.
 
 ## Impact

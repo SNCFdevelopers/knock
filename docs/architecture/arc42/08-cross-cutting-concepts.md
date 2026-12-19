@@ -124,8 +124,8 @@ mutable org facts stay out. The three-level identity is `policy → import → v
 Heavy, signed provenance (**SLSA / in-toto attestations**) is **implemented across every path**
 via `AttestorPort` → `CosignAdapter` (the pure builder is `domain/attestation.py`): cosign attaches
 a signed DSSE attestation as an OCI referrer to the produced digest. A rebuild is signed as SLSA
-Provenance v1 with knock's build type `https://knock.dev/buildtypes/transform/v1`, a copy as
-`https://knock.dev/predicate/copy/v1` (ADR 0069). Coverage is complete — **copy,
+Provenance v1 with knock's build type `https://knock.dev/buildtypes/transform/v1`, a copy as SLSA
+Dependency Ingestion Provenance `https://slsa.dev/dependency/v1`, a draft (ADR 0069). Coverage is complete — **copy,
 rebuild, and already-mirrored (backfill)**: every placed image is signed, not just the rebuilt ones,
 and a tag that was mirrored before signing was turned on is back-filled on the next reconcile (the
 `attested` flag on recorded mirror state drives that stage, so it costs one referrer probe only when

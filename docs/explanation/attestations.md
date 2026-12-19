@@ -25,10 +25,13 @@ provenances, a copy one lineage statement:
   `resolvedDependencies` the source (`oci://<repository>` and its digest, named `source`);
   `runDetails.builder.id` the builder id (`KNOCK_ATTEST_BUILDER_ID`). See the
   [schema](../reference/schemas/transform-provenance.md).
-- **knock's `https://knock.dev/predicate/copy/v1`**, on a copy, signed the same way: the policy,
-  import and variant, the source repository and digest, the time. A copy is not a build, so it
-  gets no provenance: a verifier that requires a SLSA provenance must not take a copy for a
-  rebuild. See the [schema](../reference/schemas/copy-predicate.md).
+- **SLSA `https://slsa.dev/dependency/v1`**, on a copy, signed the same way. It is SLSA's
+  Dependency Ingestion Provenance, a working draft that knock follows: `ingestor` (the builder
+  id), `ingestionPlatform` (`https://knock.dev`), `upstream` (`oci://<host>`, repository, tag,
+  digest), `ingestion` (time, `oci://<destination>:<tag>`), and knock's `policy`, `import`,
+  `variant` under `knock`. A copy is not a build, so it gets no provenance: a verifier that
+  requires a SLSA provenance must not take a copy for a rebuild. See the
+  [schema](../reference/schemas/dependency-predicate.md).
 
 A verifier that reads SLSA (Kyverno, `slsa-verifier`, regis) reads a rebuild's lineage without a
 knock-specific schema. It tells knock's provenance from BuildKit's by the signature and the
@@ -48,7 +51,7 @@ The **same signer** also covers the **`knock attach` path**: with `KNOCK_ATTEST_
 ingested scan result is attached *both* as the raw SARIF referrer *and* as a signed in-toto
 attestation (`https://knock.dev/predicate/scan/v1`) over the image digest — so a downstream
 admission controller can *require* a signed scan, not merely read an annotation. A copy with no
-scan carries its signed `copy/v1` lineage and its SBOM, no scan attestation.
+scan carries its signed `dependency/v1` lineage and its SBOM, no scan attestation.
 
 The **same signer** also covers the **SBOM** on every placed image: with `KNOCK_ATTEST_SIGNER` set,
 each attached SBOM is *also* emitted as a signed in-toto attestation over the image digest, with the

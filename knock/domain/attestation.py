@@ -8,8 +8,9 @@ hand-written.
 A rebuild is a build: knock signs it as **SLSA Provenance v1**, with its own build
 type, so a verifier that reads SLSA (Kyverno, slsa-verifier, regis) reads the lineage
 without a knock-specific schema. A copy is not a build: a provenance with an empty
-build would tell such a verifier that the image was built. knock signs a copy in a
-small predicate of its own, `copy/v1`, that says what was copied from where.
+build would tell such a verifier that the image was built. knock signs a copy as SLSA
+Dependency Ingestion Provenance (`dependency/v1`, a SLSA working draft): the platform
+that admitted a third-party artifact, from which upstream, when, and where it put it.
 """
 
 from __future__ import annotations
@@ -25,8 +26,12 @@ PROVENANCE_PREDICATE_TYPE = "https://slsa.dev/provenance/v1"
 # project-branded vanity URI (the convention SLSA itself follows with slsa.dev): it
 # needn't resolve, stays stable across repo moves, and names no deploying org.
 TRANSFORM_BUILD_TYPE = "https://knock.dev/buildtypes/transform/v1"
-# The predicate a copy is signed in: no build, only where it comes from.
-COPY_PREDICATE_TYPE = "https://knock.dev/predicate/copy/v1"
+# The predicate a copy is signed in: SLSA Dependency Ingestion Provenance (working
+# draft, https://slsa.dev/spec/draft/dependency-provenance). Only its level-1 fields;
+# the verdict is a separate VSA. Nothing is deployed: knock follows the draft.
+DEPENDENCY_PREDICATE_TYPE = "https://slsa.dev/dependency/v1"
+# `ingestionPlatform.id`: the software that admits; `ingestor.id` is the instance.
+INGESTION_PLATFORM_ID = "https://knock.dev"
 # The builder id a provenance carries when `KNOCK_ATTEST_BUILDER_ID` is blank: SLSA
 # requires one. An operator names its own instance so a verifier can tell them apart.
 DEFAULT_BUILDER_ID = "https://knock.dev/builders/unnamed"
@@ -36,12 +41,18 @@ SOURCE_DEPENDENCY_NAME = "source"
 
 def lineage_predicate_type(*, transformed: bool) -> str:
     """The predicate type knock signs a placed image's lineage in."""
-    return PROVENANCE_PREDICATE_TYPE if transformed else COPY_PREDICATE_TYPE
+    return PROVENANCE_PREDICATE_TYPE if transformed else DEPENDENCY_PREDICATE_TYPE
 
 
 def source_uri(source: str) -> str:
     """`docker.io/library/redis` -> `oci://docker.io/library/redis` (a ResourceDescriptor uri)."""
     return source if "://" in source else f"oci://{source}"
+
+
+def split_repository(source: str) -> tuple[str, str]:
+    """`docker.io/library/redis` -> (`docker.io`, `library/redis`); knock always names the host."""
+    host, _, name = source.partition("/")
+    return host, name
 
 
 class TransformStepFact(BaseModel):
@@ -159,17 +170,63 @@ class TransformProvenance(BaseModel):
     run_details: RunDetails = Field(alias="runDetails")
 
 
-class CopyPredicate(BaseModel):
-    """knock's lineage of a copy: the image placed as it is, from which source."""
+class Ingestor(BaseModel):
+    """`dependency/v1` `ingestor`: the knock instance that admitted the artifact."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str | None = None
+
+
+class IngestionPlatform(BaseModel):
+    """`dependency/v1` `ingestionPlatform`: the software that admits."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+
+
+class UpstreamArtifact(BaseModel):
+    """`dependency/v1` `upstream`: the artifact as its upstream registry publishes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    registry: str  # `oci://<host>`
+    name: str  # the repository path on that host, e.g. `library/redis`
+    version: str  # the source tag
+    digest: dict[str, str]  # the source digest, in-toto shape
+
+
+class Ingestion(BaseModel):
+    """`dependency/v1` `ingestion`: when, and where knock placed it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timestamp: str  # RFC 3339
+    path: str  # `oci://<destination repository>:<tag>`
+
+
+class KnockIngestion(BaseModel):
+    """knock's own facts on a copy. Consumers of the draft ignore unknown fields."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     policy: str
     import_: str = Field(alias="import")
     variant: str
-    source: str  # source repo, e.g. "docker.io/library/redis" — never a destination
-    source_digest: str  # the upstream digest copied (the stamp gives the placed one its own)
-    created: str  # ISO-8601 time of the copy
+
+
+class DependencyPredicate(BaseModel):
+    """SLSA `dependency/v1` (draft), level-1 fields, plus knock's identity of the copy."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    ingestor: Ingestor
+    ingestion_platform: IngestionPlatform = Field(alias="ingestionPlatform")
+    upstream: UpstreamArtifact
+    ingestion: Ingestion
+    knock: KnockIngestion
 
 
 def in_toto_digest(digest: str) -> dict[str, str]:
@@ -196,11 +253,12 @@ def build_lineage_statement(
     transformed: bool,
     remediation: tuple[list[tuple[str, dict[str, Any]]], str] | None = None,
     remediation_skipped: list[tuple[str, str, str]] | None = None,
+    source_tag: str = "",
 ) -> dict[str, Any]:
     """Assemble the in-toto Statement of a placed image's lineage.
 
-    A rebuild (`transformed`) gets a SLSA Provenance v1; a copy gets `copy/v1`, which
-    has no build, so `builder_id`, `transform_version` and the steps are not recorded.
+    A rebuild (`transformed`) gets a SLSA Provenance v1; a copy gets `dependency/v1`,
+    which has no build, so `transform_version` and the steps are not recorded.
     Pure: callers pass already-resolved facts. Returns a plain dict.
     """
     predicate: BaseModel
@@ -245,14 +303,19 @@ def build_lineage_statement(
             }
         )
     else:
-        predicate = CopyPredicate.model_validate(
+        host, name = split_repository(source)
+        predicate = DependencyPredicate.model_validate(
             {
-                "policy": policy,
-                "import": import_name,
-                "variant": variant,
-                "source": source,
-                "source_digest": source_digest,
-                "created": created,
+                "ingestor": {"id": builder_id or DEFAULT_BUILDER_ID, "name": "knock"},
+                "ingestionPlatform": {"id": INGESTION_PLATFORM_ID},
+                "upstream": {
+                    "registry": f"oci://{host}",
+                    "name": name,
+                    "version": source_tag,
+                    "digest": in_toto_digest(source_digest),
+                },
+                "ingestion": {"timestamp": created, "path": source_uri(subject_name)},
+                "knock": {"policy": policy, "import": import_name, "variant": variant},
             }
         )
     return {
@@ -269,9 +332,9 @@ def transform_provenance_json_schema() -> dict[str, Any]:
     return TransformProvenance.model_json_schema(by_alias=True)
 
 
-def copy_predicate_json_schema() -> dict[str, Any]:
-    """Published JSON Schema of the `copy/v1` predicate."""
-    return CopyPredicate.model_json_schema(by_alias=True)
+def dependency_predicate_json_schema() -> dict[str, Any]:
+    """Published JSON Schema of a copy's `dependency/v1` predicate, as knock fills it."""
+    return DependencyPredicate.model_json_schema(by_alias=True)
 
 
 # The OCI referrer artifactType cosign v3 attaches an attestation under. The use case

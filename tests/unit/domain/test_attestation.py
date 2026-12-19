@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 
 from knock.domain.attestation import (
-    COPY_PREDICATE_TYPE,
     DEFAULT_BUILDER_ID,
+    DEPENDENCY_PREDICATE_TYPE,
     PROVENANCE_PREDICATE_TYPE,
     PUBLIC_FULCIO_URL,
     PUBLIC_REKOR_URL,
@@ -13,7 +13,7 @@ from knock.domain.attestation import (
     TRANSFORM_BUILD_TYPE,
     build_lineage_statement,
     build_signing_config,
-    copy_predicate_json_schema,
+    dependency_predicate_json_schema,
     lineage_predicate_type,
     source_uri,
     transform_provenance_json_schema,
@@ -47,6 +47,7 @@ def _copy() -> dict:
         transform_version="",
         steps=[],
         transformed=False,
+        source_tag="7.2.5",
     )
 
 
@@ -58,22 +59,48 @@ def test_a_rebuild_is_signed_as_slsa_provenance_v1() -> None:
     assert bd["buildType"] == TRANSFORM_BUILD_TYPE == "https://knock.dev/buildtypes/transform/v1"
 
 
-def test_a_copy_is_signed_in_knock_copy_predicate() -> None:
+def test_a_copy_is_signed_as_slsa_dependency_ingestion() -> None:
     s = _copy()
-    assert s["predicateType"] == COPY_PREDICATE_TYPE == "https://knock.dev/predicate/copy/v1"
+    assert s["predicateType"] == DEPENDENCY_PREDICATE_TYPE == "https://slsa.dev/dependency/v1"
     assert s["predicate"] == {
-        "policy": "redis-mirror",
-        "import": "v7",
-        "variant": "default",
-        "source": "docker.io/library/redis",
-        "source_digest": "sha256:src",
-        "created": "2026-06-11T00:00:00+00:00",
+        "ingestor": {"id": "https://knock.example/builders/main", "name": "knock"},
+        "ingestionPlatform": {"id": "https://knock.dev"},
+        "upstream": {
+            "registry": "oci://docker.io",
+            "name": "library/redis",
+            "version": "7.2.5",
+            "digest": {"sha256": "src"},
+        },
+        "ingestion": {
+            "timestamp": "2026-06-11T00:00:00+00:00",
+            "path": "oci://reg.local/mirror/redis:7.2.5",
+        },
+        "knock": {"policy": "redis-mirror", "import": "v7", "variant": "default"},
     }
+
+
+def test_a_copy_without_builder_id_names_the_default_ingestor() -> None:
+    s = build_lineage_statement(
+        subject_name="r/x:1",
+        subject_digest="sha256:o",
+        policy="p",
+        import_name="i",
+        variant="default",
+        source="ghcr.io/o/x",
+        source_digest="sha256:s",
+        builder_id="",
+        created="t",
+        transform_version="",
+        steps=[],
+        transformed=False,
+    )
+    assert s["predicate"]["ingestor"]["id"] == DEFAULT_BUILDER_ID
+    assert s["predicate"]["upstream"]["registry"] == "oci://ghcr.io"
 
 
 def test_lineage_predicate_type_follows_transformed() -> None:
     assert lineage_predicate_type(transformed=True) == PROVENANCE_PREDICATE_TYPE
-    assert lineage_predicate_type(transformed=False) == COPY_PREDICATE_TYPE
+    assert lineage_predicate_type(transformed=False) == DEPENDENCY_PREDICATE_TYPE
 
 
 def test_subject_is_output_digest_in_intoto_shape() -> None:
@@ -145,16 +172,14 @@ def test_published_schemas_document_the_public_spellings() -> None:
     prov = transform_provenance_json_schema()
     json.dumps(prov)
     assert set(prov["required"]) == {"buildDefinition", "runDetails"}
-    copy = copy_predicate_json_schema()
-    json.dumps(copy)
-    assert "import" in copy["properties"]  # the public alias, not "import_"
-    assert set(copy["required"]) == {
-        "policy",
-        "import",
-        "variant",
-        "source",
-        "source_digest",
-        "created",
+    dep = dependency_predicate_json_schema()
+    json.dumps(dep)
+    assert set(dep["required"]) == {
+        "ingestor",
+        "ingestionPlatform",
+        "upstream",
+        "ingestion",
+        "knock",
     }
 
 

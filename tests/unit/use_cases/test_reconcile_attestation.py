@@ -8,8 +8,8 @@ import pytest
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import CACertSource, PackageMirror, RegistryConfig
 from knock.domain.attestation import (
-    COPY_PREDICATE_TYPE,
     COSIGN_ATTESTATION_ARTIFACT_TYPE,
+    DEPENDENCY_PREDICATE_TYPE,
     PROVENANCE_PREDICATE_TYPE,
     TRANSFORM_BUILD_TYPE,
 )
@@ -107,9 +107,9 @@ def test_rebuild_attests_as_slsa_provenance() -> None:
     assert builder_id == "https://knock.example/builders/main"
 
 
-def test_copy_path_signs_the_copy_predicate() -> None:
+def test_copy_path_signs_a_dependency_ingestion_statement() -> None:
     # A copy variant (no transform) importing a NEW tag must produce ONE attest call,
-    # in knock's copy/v1 predicate: a copy is not a build.
+    # in SLSA dependency/v1: a copy is not a build.
     src = "docker.io/library/busybox"
     registry = FakeRegistryPort(
         tags={src: ["1.36.0"], "reg.local/demo/busybox": []},
@@ -121,9 +121,13 @@ def test_copy_path_signs_the_copy_predicate() -> None:
     assert builder.requests == []  # copy path does not rebuild
     assert len(attestor.attested) == 1
     _subject, statement = attestor.attested[-1]
-    assert statement["predicateType"] == COPY_PREDICATE_TYPE
-    assert statement["predicate"]["source"] == "docker.io/library/busybox"
-    assert statement["predicate"]["source_digest"] == "sha256:s"
+    assert statement["predicateType"] == DEPENDENCY_PREDICATE_TYPE
+    assert statement["predicate"]["upstream"] == {
+        "registry": "oci://docker.io",
+        "name": "library/busybox",
+        "version": "1.36.0",
+        "digest": {"sha256": "s"},
+    }
 
 
 def test_skipped_unattested_tag_is_backfilled_once() -> None:
@@ -242,9 +246,7 @@ def test_backfill_records_mirror_base_digest_not_current_source() -> None:
     assert len(attestor.attested) == 1
     _subject, statement = attestor.attested[0]
     # Must record the OLD digest (what the mirror was derived from), not "sha256:new"
-    assert statement["predicate"]["source_digest"] == "sha256:old", (
-        f"expected sha256:old but got {statement['predicate']['source_digest']!r}"
-    )
+    assert statement["predicate"]["upstream"]["digest"] == {"sha256": "old"}
 
 
 def test_backfill_attestation_failure_is_visible() -> None:

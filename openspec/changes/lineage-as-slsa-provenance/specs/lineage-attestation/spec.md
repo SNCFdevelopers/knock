@@ -23,17 +23,19 @@ the configured builder id, or `https://knock.dev/builders/unnamed` when none is 
 - **THEN** `externalParameters.remediation` holds its steps and epoch, and
   `externalParameters.steps` holds the transform steps only
 
-### Requirement: knock signs a copy's lineage in copy/v1
+### Requirement: knock signs a copy's lineage as SLSA dependency/v1
 
 When a signer is configured, knock SHALL sign the lineage of each image it copies without a
-transform as an in-toto statement of predicate type `https://knock.dev/predicate/copy/v1`,
-holding the policy, import, variant, source repository, source digest and time. knock SHALL NOT
+transform as an in-toto statement of predicate type `https://slsa.dev/dependency/v1`, holding
+the level-1 fields of the draft: `ingestor`, `ingestionPlatform`, `upstream` (registry,
+repository, tag, digest) and `ingestion` (time, destination), plus knock's policy, import and
+variant under `knock`. knock SHALL NOT
 sign a SLSA provenance for a copy.
 
 #### Scenario: A copy carries no provenance
 
 - **WHEN** knock copies an image with no transform and a signer configured
-- **THEN** the image carries a signed `copy/v1` statement and no knock-signed provenance
+- **THEN** the image carries a signed `dependency/v1` statement and no knock-signed provenance
 
 ### Requirement: promote requires the provenance of a staged rebuild
 
