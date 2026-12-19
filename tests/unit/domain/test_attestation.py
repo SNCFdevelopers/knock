@@ -293,3 +293,25 @@ def test_a_remediation_is_recorded_apart_from_the_transform_steps() -> None:
         "steps": [{"name": "upgradePackages", "params": {}}],
         "epoch": "20261016T020000Z",
     }
+
+
+def test_signing_config_for_a_rekor_v2_log_with_a_timestamp_authority() -> None:
+    cfg = build_signing_config(
+        fulcio_url="https://fulcio.corp",
+        rekor_url="https://rekor.corp",
+        operator="knock",
+        keyless=True,
+        rekor_api_version=2,
+        tsa_url="https://tsa.corp/api/v1/timestamp",
+    )
+    assert cfg["rekorTlogUrls"][0]["majorApiVersion"] == 2
+    assert cfg["caUrls"][0]["majorApiVersion"] == 1
+    assert cfg["tsaUrls"] == [
+        {
+            "url": "https://tsa.corp/api/v1/timestamp",
+            "majorApiVersion": 1,
+            "validFor": {"start": "1970-01-01T00:00:00Z"},
+            "operator": "knock",
+        }
+    ]
+    assert cfg["tsaConfig"] == {"selector": "ANY"}

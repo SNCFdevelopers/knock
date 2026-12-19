@@ -169,11 +169,11 @@ PUBLIC_FULCIO_URL = "https://fulcio.sigstore.dev"
 PUBLIC_REKOR_URL = "https://rekor.sigstore.dev"
 
 
-def _signing_service(url: str, operator: str) -> dict[str, Any]:
+def _signing_service(url: str, operator: str, api_version: int = 1) -> dict[str, Any]:
     return {
         "url": url,
-        # majorApiVersion 1 is the only version cosign v3 signing-config v0.2 defines.
-        "majorApiVersion": 1,
+        # Fulcio and the TSA speak v1; Rekor speaks v1 or v2 (tile-backed), as configured.
+        "majorApiVersion": api_version,
         "validFor": {"start": _SIGNING_CONFIG_EPOCH},
         "operator": operator,
     }
@@ -186,6 +186,8 @@ def build_signing_config(
     operator: str,
     keyless: bool = False,
     public_sigstore: bool = False,
+    rekor_api_version: int = 1,
+    tsa_url: str = "",
 ) -> dict[str, Any]:
     """Build a cosign v3 signing-config (schema v0.2) as a plain dict.
 
@@ -216,6 +218,11 @@ def build_signing_config(
     if fulcio_url:
         config["caUrls"] = [_signing_service(fulcio_url, operator)]
     if rekor_url:
-        config["rekorTlogUrls"] = [_signing_service(rekor_url, operator)]
+        config["rekorTlogUrls"] = [_signing_service(rekor_url, operator, rekor_api_version)]
         config["rekorTlogConfig"] = {"selector": "ANY"}
+    if tsa_url:
+        # A Rekor v2 log records no signing time: keyless needs the timestamp to bound
+        # the short-lived certificate (cosign refuses otherwise).
+        config["tsaUrls"] = [_signing_service(tsa_url, operator)]
+        config["tsaConfig"] = {"selector": "ANY"}
     return config

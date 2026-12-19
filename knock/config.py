@@ -210,6 +210,30 @@ class AttestSettings(BaseModel):
             "blank ⇒ no log entry for `kms`/`key` (the air-gapped path)."
         ),
     )
+    rekor_api_version: int = Field(
+        default=1,
+        ge=1,
+        le=2,
+        description=(
+            "Major API version of the Rekor log at `rekor_url`: `1`, or `2` for a Rekor v2 "
+            "(tile-backed) log, which needs `tsa_url` for `keyless`."
+        ),
+    )
+    tsa_url: str = Field(
+        default="",
+        description=(
+            "RFC 3161 timestamp authority URL (e.g. `https://tsa.corp/api/v1/timestamp`); "
+            "blank ⇒ no timestamp."
+        ),
+    )
+    trusted_root: str = Field(
+        default="",
+        description=(
+            "Path to a Sigstore trusted root (JSON) for a private instance without a TUF "
+            "mirror: cosign checks each signature against it, when signing and verifying; "
+            "blank ⇒ cosign's own (TUF) root."
+        ),
+    )
     public_sigstore: bool = Field(
         default=False,
         description=(
@@ -231,6 +255,15 @@ class AttestSettings(BaseModel):
     def _key_required_for_keyed_signers(self) -> AttestSettings:
         if self.signer in ("kms", "key") and not self.key_ref:
             raise ValueError(f"signer {self.signer!r} requires KNOCK_ATTEST_KEY_REF")
+        return self
+
+    @model_validator(mode="after")
+    def _keyless_on_rekor_v2_needs_a_timestamp(self) -> AttestSettings:
+        if self.signer == "keyless" and self.rekor_api_version == 2 and not self.tsa_url:
+            raise ValueError(
+                "signer 'keyless' on a Rekor v2 log (KNOCK_ATTEST_REKOR_API_VERSION=2) requires "
+                "KNOCK_ATTEST_TSA_URL: a v2 log gives no signing time, the timestamp authority does"
+            )
         return self
 
     @model_validator(mode="after")
@@ -335,6 +368,26 @@ class Settings(BaseSettings):
             "`KNOCK_ATTEST_PUBLIC_SIGSTORE=true`; blank ⇒ no log for `kms`/`key`."
         ),
     )
+    attest_rekor_api_version: int = Field(
+        default=1,
+        ge=1,
+        le=2,
+        description=(
+            "Major API version of the Rekor log: `1`, or `2` for a Rekor v2 (tile-backed) log, "
+            "which needs `KNOCK_ATTEST_TSA_URL` for `keyless`."
+        ),
+    )
+    attest_tsa_url: str = Field(
+        default="",
+        description="RFC 3161 timestamp authority URL; blank ⇒ no timestamp.",
+    )
+    attest_trusted_root: str = Field(
+        default="",
+        description=(
+            "Path to a Sigstore trusted root (JSON) for a private instance without a TUF "
+            "mirror, passed to cosign when signing and verifying; blank ⇒ cosign's own root."
+        ),
+    )
     attest_public_sigstore: bool = Field(
         default=False,
         description=(
@@ -357,6 +410,9 @@ class Settings(BaseSettings):
             key_ref=self.attest_key_ref,
             fulcio_url=self.attest_fulcio_url,
             rekor_url=self.attest_rekor_url,
+            rekor_api_version=self.attest_rekor_api_version,
+            tsa_url=self.attest_tsa_url,
+            trusted_root=self.attest_trusted_root,
             public_sigstore=self.attest_public_sigstore,
             builder_id=self.attest_builder_id,
             verify_identity=self.attest_verify_identity,

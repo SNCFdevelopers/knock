@@ -400,6 +400,33 @@ def test_keyless_public_sigstore_opt_in_accepts_blank_urls(
     assert Settings().attest.public_sigstore is True
 
 
+def test_private_sigstore_settings_reach_the_attest_dto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KNOCK_ATTEST_SIGNER", "keyless")
+    monkeypatch.setenv("KNOCK_ATTEST_FULCIO_URL", "https://fulcio.corp")
+    monkeypatch.setenv("KNOCK_ATTEST_REKOR_URL", "https://rekor.corp")
+    monkeypatch.setenv("KNOCK_ATTEST_REKOR_API_VERSION", "2")
+    monkeypatch.setenv("KNOCK_ATTEST_TSA_URL", "https://tsa.corp/api/v1/timestamp")
+    monkeypatch.setenv("KNOCK_ATTEST_TRUSTED_ROOT", "/etc/sigstore/trusted_root.json")
+    attest = Settings().attest
+    assert attest.rekor_api_version == 2
+    assert attest.tsa_url == "https://tsa.corp/api/v1/timestamp"
+    assert attest.trusted_root == "/etc/sigstore/trusted_root.json"
+
+
+def test_keyless_on_rekor_v2_requires_a_timestamp_authority() -> None:
+    with pytest.raises(ValueError, match="KNOCK_ATTEST_TSA_URL"):
+        AttestSettings(
+            signer="keyless",
+            fulcio_url="https://fulcio.corp",
+            rekor_url="https://rekor.corp",
+            rekor_api_version=2,
+        )
+    # A key signature carries its own trust: no timestamp required.
+    assert AttestSettings(signer="key", key_ref="k", rekor_api_version=2).tsa_url == ""
+
+
 def test_keyed_signers_accept_blank_urls_without_the_opt_in() -> None:
     for signer in ("kms", "key"):
         a = AttestSettings(signer=signer, key_ref="k")
@@ -416,6 +443,9 @@ def test_attest_schema_is_serializable_and_lists_fields() -> None:
         "key_ref",
         "fulcio_url",
         "rekor_url",
+        "rekor_api_version",
+        "tsa_url",
+        "trusted_root",
         "public_sigstore",
         "builder_id",
         "verify_identity",

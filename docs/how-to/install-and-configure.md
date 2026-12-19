@@ -65,6 +65,9 @@ list is the generated [config reference](../reference/configuration.md) (and
 | `KNOCK_TRANSFORM_PACKAGE_MIRRORS` | no | `{}` | JSON map of name → package mirror, resolved by `rewritePackageSources`. |
 | `KNOCK_ATTEST_SIGNER` | no | `""` | `""` (off) / `keyless` / `kms` / `key` — enables signed SLSA attestations on the rebuild path. `kms`/`key` also need `KNOCK_ATTEST_KEY_REF`; `keyless` needs both `KNOCK_ATTEST_FULCIO_URL` and `KNOCK_ATTEST_REKOR_URL`, or `KNOCK_ATTEST_PUBLIC_SIGSTORE=true`. |
 | `KNOCK_ATTEST_PUBLIC_SIGSTORE` | no | `false` | Let `keyless` use the public Sigstore instance for each blank URL. Every signature then writes a public, permanent entry: image digest, signer identity, OIDC issuer. |
+| `KNOCK_ATTEST_REKOR_API_VERSION` | no | `1` | `2` for a Rekor v2 (tile-backed) log. `keyless` on a v2 log also needs `KNOCK_ATTEST_TSA_URL`. |
+| `KNOCK_ATTEST_TSA_URL` | no | `""` | RFC 3161 timestamp authority, e.g. `https://tsa.corp/api/v1/timestamp`. |
+| `KNOCK_ATTEST_TRUSTED_ROOT` | no | `""` | Sigstore trusted root (JSON) of a private instance without a TUF mirror. cosign checks every signature against it, when knock signs and when it verifies (`keyless`). |
 | `KNOCK_PURGE_MIN_IDLE_DAYS` | no | _unset_ | Idle window `knock purge` requires before reaping a marked tag (required to run `purge`). |
 | `KNOCK_RETENTION` | no | _unset_ | JSON `Archive` object (`{keep, olderThanDays}`) enabling fleet-wide retention marking during `reconcile`; a policy's `archive:` overrides it per field. Unset ⇒ retention off everywhere. |
 | `KNOCK_LOG_FORMAT` | no | `text` | `text` or `json`. |
@@ -80,7 +83,7 @@ list is the generated [config reference](../reference/configuration.md) (and
 |---|---|---|
 | `host` | yes | Registry host, e.g. `harbor.example.com` or `localhost:5001`. |
 | `username` | no | Registry username (must be set together with `password`). |
-| `password` | no | Registry password (must be set together with `username`). |
+| `password` | no | Registry password (must be set together with `username`). cosign receives the pair too, through a temporary Docker config of its own, to sign and verify. |
 | `tls_verify` | no | Set to `false` for plain-HTTP registries (default `true`); knock runs `regctl registry set … --tls disabled` automatically. |
 | `ca_cert` | no | Path to a CA PEM `regctl` should trust for this registry's TLS (registries behind an internal CA). |
 

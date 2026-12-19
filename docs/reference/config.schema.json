@@ -353,6 +353,26 @@
       "title": "Attest Rekor Url",
       "type": "string"
     },
+    "attest_rekor_api_version": {
+      "default": 1,
+      "description": "Major API version of the Rekor log: `1`, or `2` for a Rekor v2 (tile-backed) log, which needs `KNOCK_ATTEST_TSA_URL` for `keyless`.",
+      "maximum": 2,
+      "minimum": 1,
+      "title": "Attest Rekor Api Version",
+      "type": "integer"
+    },
+    "attest_tsa_url": {
+      "default": "",
+      "description": "RFC 3161 timestamp authority URL; blank \u21d2 no timestamp.",
+      "title": "Attest Tsa Url",
+      "type": "string"
+    },
+    "attest_trusted_root": {
+      "default": "",
+      "description": "Path to a Sigstore trusted root (JSON) for a private instance without a TUF mirror, passed to cosign when signing and verifying; blank \u21d2 cosign's own root.",
+      "title": "Attest Trusted Root",
+      "type": "string"
+    },
     "attest_public_sigstore": {
       "default": false,
       "description": "Let `keyless` use the public Sigstore instance for each blank URL. Every signature then writes a public, permanent Rekor entry. No effect on `kms`/`key`.",
