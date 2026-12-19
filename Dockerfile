@@ -35,7 +35,11 @@ COPY --from=build /src/dist/*.whl /tmp/
 # ponytail: musl test — if pydantic-core (Rust) / pyyaml (C) fall to source build
 # here, add a builder stage with build-base+rust and copy the venv across.
 # [scan] installs redis-py for the scan-pipeline commands (knock scan worker/reaper/enqueue).
-RUN whl=$(ls /tmp/*.whl) && pip install --no-cache-dir "${whl}[scan]" && rm "$whl"
+# pip is only needed for this install: uninstall it in the same layer. Its vendored
+# packages and distlib launchers carry no SPDX license in the image SBOM (#343), and
+# nothing runs pip at runtime.
+RUN whl=$(ls /tmp/*.whl) && pip install --no-cache-dir "${whl}[scan]" && rm "$whl" \
+    && pip uninstall --yes --no-cache-dir pip
 
 # knock's own deployment runs hardened (runAsNonRoot + readOnlyRootFilesystem).
 # Run as a NUMERIC non-root uid: kubelet can only satisfy runAsNonRoot from a
