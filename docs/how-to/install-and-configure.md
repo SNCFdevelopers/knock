@@ -16,8 +16,8 @@ docker pull ghcr.io/<your-org>/knock:<version>   # e.g. 0.13.0
 (The runtime image also bundles `cosign` for the optional signed attestations.)
 
 The published image is multi-arch (`amd64` + `arm64`) and is signed keyless with `cosign`; it also
-carries an SBOM and SLSA provenance attached as buildx attestations. Verify the signature before
-running:
+carries SLSA provenance attached as a buildx attestation and, on a release, an SPDX SBOM per
+platform attested with `cosign`. Verify the signature before running:
 
 ```bash
 cosign verify ghcr.io/sncfdevelopers/knock:<version> \
@@ -28,12 +28,23 @@ cosign verify ghcr.io/sncfdevelopers/knock:<version> \
 The `main` tag is rebuilt and signed by the same workflow on every push to `main`, so pin a
 version (`X.Y.Z`) or a digest.
 
-The SBOM and provenance are buildx attestations (OCI referrers, not cosign-signed) — inspect them
-with `docker buildx imagetools inspect`:
+The provenance is a buildx attestation (an OCI referrer, not cosign-signed); inspect it with
+`docker buildx imagetools inspect`:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/sncfdevelopers/knock:<version> --format '{{ json .SBOM }}'
 docker buildx imagetools inspect ghcr.io/sncfdevelopers/knock:<version> --format '{{ json .Provenance }}'
+```
+
+The SBOM of a release is attached to the GitHub release, one file per platform, and attested on
+each platform's image (the per-platform digest, not the index) with `cosign`. Verify and read it:
+
+```bash
+digest=$(docker buildx imagetools inspect --raw ghcr.io/sncfdevelopers/knock:<version> \
+  | jq -r '.manifests[] | select(.platform.architecture == "amd64") | .digest')
+cosign verify-attestation "ghcr.io/sncfdevelopers/knock@$digest" --type spdxjson \
+  --certificate-identity-regexp '^https://github.com/SNCFdevelopers/knock/\.github/workflows/release\.yml@refs/heads/main$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  | jq -r '.payload | @base64d | fromjson | .predicate.name'
 ```
 
 Or from source with [uv](https://github.com/astral-sh/uv):

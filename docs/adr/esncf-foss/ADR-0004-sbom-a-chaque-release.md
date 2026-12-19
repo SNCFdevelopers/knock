@@ -26,13 +26,19 @@ traits:
 
 Accepted
 
-Adoptée le 2026-12-09. Constaté : `sbom.format: spdx` (`.github/workflows/release.yml`, étape « Extraire les SBOM de l'image » : le SBOM SPDX que BuildKit attache à l'image, joint à la release sans `--clobber`) ; `provenance.build_level: 2` (étapes « Attester la provenance » : `actions/attest-build-provenance`, signée par Sigstore sur les runners hébergés de GitHub).
+Adoptée le 2026-12-09. Constaté : `sbom.format: spdx` (`.github/workflows/release.yml`, étape « Make and attest an SPDX SBOM per platform » : syft analyse l'image de chaque plateforme, lit les licences des modules Go sur le proxy Go, atteste le SBOM sur l'image avec cosign et le joint à la release sans `--clobber`) ; `provenance.build_level: 2` (étapes « Attester la provenance » : `actions/attest-build-provenance`, signée par Sigstore sur les runners hébergés de GitHub).
 
 **Écarts à porter dans la demande de publication.**
 
 - **Provenance seulement une fois public.** Les étapes d'attestation ne tournent que si le dépôt est public : la précondition de la décision le prévoit.
 - **Un SBOM par plateforme.** knock publie une image amd64 et arm64, et joint un SBOM par plateforme, `knock-<version>-linux-<architecture>.sbom.spdx.json`, là où la première consigne nomme un seul fichier. La révision 2 de l'ADR ([gouvernance#124](https://github.com/SNCFdevelopers/gouvernance/issues/124)) prévoit ce cas.
-- **Règle 5 non tenue.** Dans le SBOM de l'image 0.19.0 (amd64), 646 composants sur 708 n'ont pas d'identifiant de licence SPDX, dont 616 modules Go des binaires embarqués ([#343](https://github.com/SNCFdevelopers/knock/issues/343)). La révision 2 de l'ADR limite la règle aux composants dont le projet répond.
+- **Règle 5 presque tenue.** Dans le SBOM de l'image 0.19.0 (amd64), 646 composants sur 708 n'avaient pas d'identifiant de licence SPDX, dont 616 modules Go des binaires embarqués ([#343](https://github.com/SNCFdevelopers/knock/issues/343)). Depuis que syft lit les licences Go sur le proxy et que `pip` est retiré de l'image, il en reste 5, mesurés sur l'image `main` du 2026-12-19 (amd64) et listés dans le résumé du job de chaque release :
+  - `github.com/regclient/regclient` `v0.11.6+dirty` (dans `regctl`) : le proxy Go ne sert pas une version `+dirty` ; le dépôt est sous Apache-2.0 au tag `v0.11.6`.
+  - `github.com/alibabacloud-go/cr-20160607` `v1.0.1` (dans `cosign`) : l'archive du module publiée sur le proxy ne contient aucun fichier de licence ; le dépôt amont déclare Apache-2.0 sur sa branche principale.
+  - `python` : l'interpréteur de l'image de base, sous PSF-2.0, que syft ne rattache à aucune licence.
+  - `.python-rundeps` : un paquet virtuel Alpine de l'image de base, sans contenu propre.
+  - l'image `ghcr.io/sncfdevelopers/knock` elle-même, sous Apache-2.0 comme le dépôt.
+  La révision 2 de l'ADR limite la règle aux composants dont le projet répond.
 
 ## Context
 
