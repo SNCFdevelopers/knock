@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from knock.config import (
     CACertSource,
@@ -26,6 +27,7 @@ from knock.config import (
     resolve_mirror,
     resolve_registry,
 )
+from knock.domain.admission_report import build_report_statement, report_mismatch
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, build_lineage_statement
 from knock.domain.collision import AliasTarget
 from knock.domain.declarations import (
@@ -661,6 +663,7 @@ def _apply_plan(
         repo: str = plan.dest_repo,
         order: RemediationOrder | None = None,
         skipped: list[SkippedStep] | None = None,
+        report: Any = None,
     ) -> None:
         assert attestor is not None  # callers guard on attestor before calling
         subject = f"{repo}@{out_digest}"
@@ -703,6 +706,16 @@ def _apply_plan(
         # Admission is the last act: the image is signed only once its attestations are
         # placed, and only when the policy asserts admission. Never unsigned afterwards.
         if sign and plan.policy.spec.admit:
+            # what the admission was judged on, when a gate handed it (#376)
+            if report is not None:
+                attestor.attest(
+                    subject,
+                    build_report_statement(
+                        subject_name=f"{plan.dest_repo}:{out_tag}",
+                        subject_digest=out_digest,
+                        report=report,
+                    ),
+                )
             attestor.sign(subject)
 
     dest_repo = plan.dest_repo
@@ -722,6 +735,8 @@ def _apply_plan(
 
     # (variant, out_tag) → the remediation the approved plan orders for that import
     orders: dict[tuple[str, str], RemediationOrder] = {}
+    # (variant, out_tag) → the regis report the approved plan hands for that import
+    reports: dict[tuple[str, str], Any] = {}
 
     def _held(w: _ImportWork) -> bool:
         return staging is not None and stages(
@@ -869,6 +884,7 @@ def _apply_plan(
                         out_tag=w.out_tag,
                         source_digest=source[w.src_tag].digest,
                         source_tag=w.src_tag,
+                        report=reports.get((w.variant, w.out_tag)),
                         # under the gate, only approved operations reach this point; a held
                         # image is not admitted yet: promote signs it, in the destination
                         sign=not held,
@@ -1219,7 +1235,19 @@ def _apply_plan(
                 else None,
             )
             withheld_reason: str | None = None
-            if gate.admits(planned):
+            admitted_op = gate.admits(planned)
+            # an applying gate (`--apply-plan`), not the recording one of `--plan-out`
+            if admitted_op and gate.approved is not None and plan.policy.spec.admit:
+                # Admission signs what the image was judged on: no report, or one that
+                # judged another digest, and the operation is withheld (fail closed, #376).
+                report = gate.report(planned)
+                if report is None:
+                    withheld_reason = "report-missing"
+                elif report_mismatch(report, planned.source_digest) is not None:
+                    withheld_reason = "report-mismatch"
+                else:
+                    reports[(w.variant, w.out_tag)] = report
+            if withheld_reason is None and admitted_op:
                 order = gate.order(planned)
                 if order is None:
                     admitted.append(w)

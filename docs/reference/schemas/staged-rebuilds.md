@@ -23,6 +23,10 @@
     - [3.1.14. Property `transformVersion`](#entries_items_transformVersion)
       - [3.1.14.1. Property `item 0`](#entries_items_transformVersion_anyOf_i0)
       - [3.1.14.2. Property `item 1`](#entries_items_transformVersion_anyOf_i1)
+    - [3.1.15. Property `evidence`](#entries_items_evidence)
+      - [3.1.15.1. Property `Evidence`](#entries_items_evidence_anyOf_i0)
+        - [3.1.15.1.1. Property `report`](#entries_items_evidence_anyOf_i0_report)
+      - [3.1.15.2. Property `item 1`](#entries_items_evidence_anyOf_i1)
 
 **Title:** StagedRebuilds (the remediated images held in staging)
 
@@ -96,22 +100,23 @@ Specific value: `"StagedRebuilds"`
 
 **Description:** One rebuilt image held in the staging registry, and where it is meant to go.
 
-| Property                                               | Pattern | Type             | Deprecated | Definition | Title/Description |
-| ------------------------------------------------------ | ------- | ---------------- | ---------- | ---------- | ----------------- |
-| + [policy](#entries_items_policy )                     | No      | string           | No         | -          | Policy            |
-| + [import](#entries_items_import )                     | No      | string           | No         | -          | Import            |
-| + [variant](#entries_items_variant )                   | No      | string           | No         | -          | Variant           |
-| + [kind](#entries_items_kind )                         | No      | enum (of string) | No         | -          | Kind              |
-| + [destination](#entries_items_destination )           | No      | string           | No         | -          | Destination       |
-| + [tag](#entries_items_tag )                           | No      | string           | No         | -          | Tag               |
-| + [source](#entries_items_source )                     | No      | string           | No         | -          | Source            |
-| + [sourceTag](#entries_items_sourceTag )               | No      | string           | No         | -          | Sourcetag         |
-| + [sourceDigest](#entries_items_sourceDigest )         | No      | string           | No         | -          | Sourcedigest      |
-| + [staged](#entries_items_staged )                     | No      | string           | No         | -          | Staged            |
-| + [stagedDigest](#entries_items_stagedDigest )         | No      | string           | No         | -          | Stageddigest      |
-| - [aliases](#entries_items_aliases )                   | No      | array of string  | No         | -          | Aliases           |
-| - [epoch](#entries_items_epoch )                       | No      | Combination      | No         | -          | Epoch             |
-| - [transformVersion](#entries_items_transformVersion ) | No      | Combination      | No         | -          | Transformversion  |
+| Property                                               | Pattern | Type             | Deprecated | Definition | Title/Description                                                                                                                      |
+| ------------------------------------------------------ | ------- | ---------------- | ---------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| + [policy](#entries_items_policy )                     | No      | string           | No         | -          | Policy                                                                                                                                 |
+| + [import](#entries_items_import )                     | No      | string           | No         | -          | Import                                                                                                                                 |
+| + [variant](#entries_items_variant )                   | No      | string           | No         | -          | Variant                                                                                                                                |
+| + [kind](#entries_items_kind )                         | No      | enum (of string) | No         | -          | Kind                                                                                                                                   |
+| + [destination](#entries_items_destination )           | No      | string           | No         | -          | Destination                                                                                                                            |
+| + [tag](#entries_items_tag )                           | No      | string           | No         | -          | Tag                                                                                                                                    |
+| + [source](#entries_items_source )                     | No      | string           | No         | -          | Source                                                                                                                                 |
+| + [sourceTag](#entries_items_sourceTag )               | No      | string           | No         | -          | Sourcetag                                                                                                                              |
+| + [sourceDigest](#entries_items_sourceDigest )         | No      | string           | No         | -          | Sourcedigest                                                                                                                           |
+| + [staged](#entries_items_staged )                     | No      | string           | No         | -          | Staged                                                                                                                                 |
+| + [stagedDigest](#entries_items_stagedDigest )         | No      | string           | No         | -          | Stageddigest                                                                                                                           |
+| - [aliases](#entries_items_aliases )                   | No      | array of string  | No         | -          | Aliases                                                                                                                                |
+| - [epoch](#entries_items_epoch )                       | No      | Combination      | No         | -          | Epoch                                                                                                                                  |
+| - [transformVersion](#entries_items_transformVersion ) | No      | Combination      | No         | -          | Transformversion                                                                                                                       |
+| - [evidence](#entries_items_evidence )                 | No      | Combination      | No         | -          | Written by the orchestrator once it judged the staged digest: what it was judged on. Required to promote an image whose policy admits. |
 
 #### <a name="entries_items_policy"></a>3.1.1. Property `policy`
 
@@ -300,6 +305,57 @@ Must be one of:
 | **Required** | No       |
 
 ##### <a name="entries_items_transformVersion_anyOf_i1"></a>3.1.14.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+#### <a name="entries_items_evidence"></a>3.1.15. Property `evidence`
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** Written by the orchestrator once it judged the staged digest: what it was judged on. Required to promote an image whose policy admits.
+
+| Any of(Option)                               |
+| -------------------------------------------- |
+| [Evidence](#entries_items_evidence_anyOf_i0) |
+| [item 1](#entries_items_evidence_anyOf_i1)   |
+
+##### <a name="entries_items_evidence_anyOf_i0"></a>3.1.15.1. Property `Evidence`
+
+**Title:** Evidence
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `object`         |
+| **Required**              | No               |
+| **Additional properties** | Not allowed      |
+| **Defined in**            | #/$defs/Evidence |
+
+**Description:** What the orchestrator judged an operation on, handed to knock to attest (#376).
+
+| Property                                             | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ---------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| + [report](#entries_items_evidence_anyOf_i0_report ) | No      | string | No         | -          | Report            |
+
+###### <a name="entries_items_evidence_anyOf_i0_report"></a>3.1.15.1.1. Property `report`
+
+**Title:** Report
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** Path of the regis report (JSON) the verdict was reached on, relative to this document. knock checks that it judged the approved digest, and signs it on the placed digest as https://regis.dev/predicate/report/v1.
+
+##### <a name="entries_items_evidence_anyOf_i1"></a>3.1.15.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

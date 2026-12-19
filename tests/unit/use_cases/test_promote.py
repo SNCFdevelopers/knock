@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from knock.config import RegistryConfig
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE
 from knock.domain.gate import StagedEntry, StagedRebuilds
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
@@ -198,10 +199,35 @@ def test_an_update_or_a_rebuild_is_reported_as_updated(kind: str) -> None:
     assert _ops(report)[0].kind == "updated"
 
 
+JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}}}
+
+
 def test_an_admitting_policy_is_signed_after_the_tag_is_written() -> None:
     registry, attestor = _registry(), _attestor()
-    _promote(registry, _entry(), policy=_policy(admit=True), attestor=attestor)
+    _promote(registry, _entry(), policy=_policy(admit=True), attestor=attestor, reports=JUDGED)
     assert attestor.signed == [f"{DEST}@{D37}"]
+    # the report the staged digest was judged on, attested on the destination before it
+    subject, statement = attestor.attested[-1]
+    assert subject == f"{DEST}@{D37}"
+    assert statement["predicateType"] == REPORT_PREDICATE_TYPE
+    assert statement["subject"][0]["name"] == f"{DEST}:1.37.0"
+    assert statement["predicate"] == {"request": {"digest": D37}}
+
+
+def test_an_admitting_entry_without_its_report_is_refused_before_anything_is_copied() -> None:
+    registry = _registry()
+    report = _promote(registry, _entry(), policy=_policy(admit=True))
+    assert report.status == "failed"
+    assert "no report" in _ops(report)[0].error.message  # type: ignore[union-attr]
+    assert registry.copied == []
+
+
+def test_an_admitting_entry_judged_on_another_digest_is_refused() -> None:
+    registry = _registry()
+    other = {(DEST, "1.37.0"): {"request": {"digest": "sha256:other"}}}
+    report = _promote(registry, _entry(), policy=_policy(admit=True), reports=other)
+    assert "judged sha256:other" in _ops(report)[0].error.message  # type: ignore[union-attr]
+    assert registry.copied == []
 
 
 def test_a_non_admitting_policy_is_not_signed() -> None:
@@ -230,7 +256,9 @@ def test_without_a_signer_the_sbom_referrers_are_still_required() -> None:
 def test_promoting_twice_changes_nothing() -> None:
     registry = _registry(placed={"1.37.0": D37, "1": D37})
     attestor = _attestor(image_signed=True)
-    report = _promote(registry, _entry(), policy=_policy(admit=True), attestor=attestor)
+    report = _promote(
+        registry, _entry(), policy=_policy(admit=True), attestor=attestor, reports=JUDGED
+    )
 
     assert report.status == "ok" and report_exit_code(report) == 0
     assert registry.copied_with_referrers == [] and TAG_WRITE not in registry.copied

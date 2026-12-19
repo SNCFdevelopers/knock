@@ -7,6 +7,7 @@ from pathlib import Path
 
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import CACertSource, PackageMirror, RegistryConfig
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.gate import Gate, PlannedOperation, ReconcilePlan
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.ports.registry import ImageInfo
@@ -94,8 +95,15 @@ def _entry(tag: str, digest: str, kind: str = "import") -> PlannedOperation:
     )
 
 
-def _approve(*entries: PlannedOperation) -> Gate:
-    return Gate.from_plan(ReconcilePlan(operations=list(entries)))
+def _report(digest: str) -> dict:
+    """A regis report that judged `digest` (only what knock reads)."""
+    return {"schemaVersion": 7, "request": {"tag": digest, "digest": digest}, "results": {}}
+
+
+def _approve(*entries: PlannedOperation, judged: bool = True) -> Gate:
+    """The approved plan, each entry handed the report it was judged on unless not `judged`."""
+    reports = {e.key(): _report(e.source_digest) for e in entries} if judged else {}
+    return Gate.from_plan(ReconcilePlan(operations=list(entries)), reports)
 
 
 def _ops(report: RunReport) -> list[Operation]:
@@ -191,6 +199,46 @@ def test_admitted_policy_signs_only_approved_placements() -> None:
     )
     assert len(attestor.signed) == 1
     assert attestor.signed[0] == attestor.attested[0][0]
+    # the report the admission was judged on, attested last before the signature
+    subject, statement = attestor.attested[-1]
+    assert subject == attestor.signed[0]
+    assert statement["predicateType"] == REPORT_PREDICATE_TYPE
+    assert statement["predicate"] == _report("sha256:s36")
+
+
+def test_an_admission_without_its_report_is_withheld() -> None:
+    attestor, registry = FakeAttestor(), _registry()
+    report = _run(
+        _policy(admit=True),
+        registry,
+        _approve(_entry("1.36.0", "sha256:s36"), judged=False),
+        attestor=attestor,
+    )
+    [op] = [o for o in _ops(report) if o.out_tag == "1.36.0"]
+    assert (op.kind, op.reason) == ("withheld", "report-missing")
+    assert registry.copied == [] and attestor.signed == []
+
+
+def test_an_admission_judged_on_another_digest_is_withheld() -> None:
+    entry = _entry("1.36.0", "sha256:s36")
+    gate = Gate.from_plan(ReconcilePlan(operations=[entry]), {entry.key(): _report("sha256:x")})
+    attestor = FakeAttestor()
+    report = _run(_policy(admit=True), _registry(), gate, attestor=attestor)
+    [op] = [o for o in _ops(report) if o.out_tag == "1.36.0"]
+    assert (op.kind, op.reason) == ("withheld", "report-mismatch")
+    assert attestor.signed == []
+
+
+def test_a_policy_that_does_not_admit_needs_no_report() -> None:
+    attestor = FakeAttestor()
+    _run(
+        _policy(),
+        _registry(),
+        _approve(_entry("1.36.0", "sha256:s36"), judged=False),
+        attestor=attestor,
+    )
+    assert attestor.attested and attestor.signed == []
+    assert all(s["predicateType"] != REPORT_PREDICATE_TYPE for _r, s in attestor.attested)
 
 
 def test_backfill_under_the_gate_attests_without_signing() -> None:

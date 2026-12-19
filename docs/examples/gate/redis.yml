@@ -3,7 +3,8 @@
 # a filtered one. The orchestrator sits between the two runs:
 #
 #   knock reconcile docs/examples/gate --plan-out plan.json      # places nothing
-#   # for each entry: evaluate {source}@{sourceDigest}; drop the refused entries
+#   # for each entry: evaluate {source}@{sourceDigest}; drop the refused entries, and hand
+#   # each kept one the regis report it was judged on (evidence.report)
 #   knock reconcile docs/examples/gate --apply-plan plan.json    # applies what remains
 #
 # Unlike docs/examples/admission/admitted-redis.yml, the selection need not be pinned: an

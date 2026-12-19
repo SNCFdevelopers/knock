@@ -14,6 +14,7 @@ from knock.cli.render import render_report
 from knock.domain.gate import Gate, ReconcilePlan, StagedRebuilds
 from knock.errors import ConfigError
 from knock.logging import configure
+from knock.use_cases.evidence import plan_reports
 from knock.use_cases.loader import load_policy_dir
 from knock.use_cases.reconcile import reconcile_policies
 from knock.use_cases.reconcile_registry import Staging
@@ -114,9 +115,10 @@ def reconcile(
     gate: Gate | None = Gate() if plan_out is not None else None
     if apply_plan is not None:
         try:
-            gate = Gate.from_plan(ReconcilePlan.model_validate_json(apply_plan.read_text()))
+            approved = ReconcilePlan.model_validate_json(apply_plan.read_text())
         except (OSError, ValidationError) as exc:
             raise ConfigError(f"--apply-plan {apply_plan}: {exc}") from exc
+        gate = Gate.from_plan(approved, plan_reports(approved, base=apply_plan.parent))
     dry_run = dry_run or plan_out is not None  # writing the plan places nothing
     if applied_out is not None and apply_plan is None:
         raise ConfigError("--applied-out goes with --apply-plan")
