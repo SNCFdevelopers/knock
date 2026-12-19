@@ -22,7 +22,7 @@ if [ "$1" = "verify-attestation" ]; then
             # Build the predicate JSON using python3 to avoid sh quoting issues
             b64=$(python3 -c "
 import base64, json
-pred = json.loads('${FAKE_COSIGN_PRED:-}') if '${FAKE_COSIGN_PRED:-}' else {'summary': {'vuln.critical': '0'}, 'attested_at': '2026-06-24T00:00:00+00:00'}
+pred = json.loads('${FAKE_COSIGN_PRED:-}') if '${FAKE_COSIGN_PRED:-}' else {'scanner': {'name': 'trivy', 'version': '0.58.0'}, 'format': 'sarif', 'summary': {'vuln.critical': '0'}, 'report_digest': 'sha256:' + 'a' * 64, 'attested_at': '2026-06-24T00:00:00+00:00', 'builder_id': 'knock'}
 stmt = {'predicateType': 'https://knock.dev/predicate/scan/v1', 'predicate': pred}
 print(base64.b64encode(json.dumps(stmt).encode()).decode())
 ")

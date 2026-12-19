@@ -21,6 +21,7 @@ from typing import Any
 
 from knock.config import AttestSettings, RegistryConfig, match_registry_by_host
 from knock.domain.attestation import build_signing_config
+from knock.domain.scan.attestation import ScanPredicate
 from knock.errors import CosignError
 from knock.ports.attestor import AttestationRef, VerifiedPredicate
 
@@ -271,7 +272,8 @@ def _parse_predicates(stdout: str) -> list[dict[str, Any]]:
 
 
 def _parse_verified_predicates(stdout: str) -> list[VerifiedPredicate]:
-    """Decode cosign verify-attestation DSSE lines to predicates; drop anything malformed."""
+    """Decode cosign verify-attestation DSSE lines to scan predicates; drop anything that is
+    not a `ScanPredicate`, the model that wrote it (ADR-0005: no field-by-field check)."""
     out: list[VerifiedPredicate] = []
     for line in stdout.splitlines():
         line = line.strip()
@@ -280,12 +282,9 @@ def _parse_verified_predicates(stdout: str) -> list[VerifiedPredicate]:
         try:
             bundle = json.loads(line)
             statement = json.loads(base64.b64decode(bundle["payload"]))
-            pred = statement["predicate"]
-            out.append(
-                VerifiedPredicate(
-                    summary=dict(pred["summary"]), attested_at=str(pred["attested_at"])
-                )
-            )
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError, binascii.Error):
+            pred = ScanPredicate.model_validate(statement["predicate"])
+        except (KeyError, TypeError, ValueError, binascii.Error):
+            # ValueError covers json.JSONDecodeError and pydantic's ValidationError
             continue
+        out.append(VerifiedPredicate(summary=pred.summary, attested_at=pred.attested_at))
     return out
