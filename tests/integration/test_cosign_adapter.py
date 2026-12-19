@@ -23,6 +23,14 @@ def test_verify_returns_predicate(fake_bin_path, monkeypatch):
     ]
 
 
+def test_verify_drops_a_predicate_that_is_not_a_scan_predicate(fake_bin_path, monkeypatch):
+    # summary and attested_at alone were enough before: now the whole ScanPredicate is checked
+    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verified")
+    pred = '{"summary": {"vuln.critical": "0"}, "attested_at": "2026-06-24T00:00:00+00:00"}'
+    monkeypatch.setenv("FAKE_COSIGN_PRED", pred)
+    assert _adapter().verify(SUBJECT, "https://knock.dev/predicate/scan/v1") == []
+
+
 DECLARATIONS = "https://regis.dev/predicate/declarations/v1"
 
 
