@@ -1,8 +1,8 @@
 # release-artifacts Specification
 
 ## Purpose
-What every knock GitHub release carries beside its image: one SPDX SBOM per platform, taken from
-the SBOM BuildKit attaches to the image, and, once the repository is public, a signed build
+What every knock GitHub release carries beside its image: one SPDX SBOM per platform, made by syft
+with the licenses of the Go modules looked up, attested on that platform's image, and, once the repository is public, a signed build
 provenance attestation. Serves ADR-0004 of the `esncf-foss` governance track; the release workflow
 is a CI baseline file shared with regis and uske (ADR 0056).
 
@@ -11,8 +11,9 @@ is a CI baseline file shared with regis and uske (ADR 0056).
 ### Requirement: A knock release carries one SPDX SBOM per platform
 
 When release-please creates a release, the release workflow SHALL attach to that GitHub release one
-SPDX SBOM per platform of each published image. Each SBOM SHALL be the one BuildKit attached to the
-image's digest for that platform, never one generated separately. Each file SHALL be named
+SPDX SBOM per platform of each published image. Each SBOM SHALL be made by syft from that platform's
+image digest, with the licenses of Go modules looked up on the Go module proxy, and SHALL be attested
+on that digest with cosign, so the release asset and the image carry the same document. Each file SHALL be named
 `<repo><suffix>-<version>-<os>-<arch>.sbom.spdx.json`, where `<suffix>` is the image's suffix from
 `.github/images.json`. The workflow SHALL NOT attach an SBOM to a build of `main` that creates no
 release.
@@ -22,7 +23,7 @@ release.
 - **GIVEN** `.github/images.json` lists one image with an empty suffix, built for `linux/amd64` and `linux/arm64`
 - **WHEN** release-please creates release `v0.20.0`
 - **THEN** the GitHub release `v0.20.0` carries `knock-0.20.0-linux-amd64.sbom.spdx.json` and `knock-0.20.0-linux-arm64.sbom.spdx.json`
-- **AND** each file is the SPDX document BuildKit attached to that platform's image
+- **AND** each file is the SPDX document attested with cosign on that platform's image
 
 #### Scenario: A build of main gets no release asset
 
@@ -31,9 +32,28 @@ release.
 
 #### Scenario: A missing SBOM fails the release
 
-- **GIVEN** the image digest carries no BuildKit SBOM for one of its platforms
-- **WHEN** the release workflow extracts the SBOMs
+- **GIVEN** syft produces no SPDX document for one of the platforms
+- **WHEN** the release workflow makes the SBOMs
 - **THEN** the workflow fails and does not upload a partial set
+
+### Requirement: A knock release names the components left without a license
+
+The release workflow SHALL list, in the summary of the job that publishes the release, by name and
+version, every component of each SBOM that carries no SPDX license identifier. It SHALL NOT fill in a
+license that syft did not find.
+
+#### Scenario: Go modules get their licenses
+
+- **GIVEN** the image embeds Go binaries whose modules are served by the Go module proxy
+- **WHEN** the release workflow makes the SBOMs
+- **THEN** those modules carry the SPDX license identifier the proxy's module archive declares
+
+#### Scenario: The remaining components are listed
+
+- **GIVEN** a component for which syft finds no license, such as a module version the proxy cannot serve
+- **WHEN** the release workflow makes the SBOMs
+- **THEN** the job summary names that component and its version
+- **AND** its SBOM entry stays `NOASSERTION`
 
 ### Requirement: A public knock release carries a signed build provenance attestation
 
