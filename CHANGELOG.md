@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.21.0](https://github.com/SNCFdevelopers/knock/compare/v0.20.0...v0.21.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **domain:** refuse keyless signing without an explicit Sigstore ([#382](https://github.com/SNCFdevelopers/knock/issues/382))
+* **domain:** sign the operator's declarations for regis ([#383](https://github.com/SNCFdevelopers/knock/issues/383))
+* **domain:** let a policy annotate the images it places ([#377](https://github.com/SNCFdevelopers/knock/issues/377))
+
+### Features
+
+* **attest:** attest the regis report an admission was judged on ([#399](https://github.com/SNCFdevelopers/knock/issues/399)) ([aa07357](https://github.com/SNCFdevelopers/knock/commit/aa0735721fef8103fed44e49430e1a10289abce4))
+* **attest:** sign a rebuild as SLSA Provenance v1 and a copy as SLSA dependency/v1 ([#398](https://github.com/SNCFdevelopers/knock/issues/398)) ([eaaf100](https://github.com/SNCFdevelopers/knock/commit/eaaf1009517f9003af7c92b26ef6251eec9d29d6))
+* **attest:** sign keyless on a private Sigstore (Rekor v2, TSA, trusted root) ([#394](https://github.com/SNCFdevelopers/knock/issues/394)) ([12add66](https://github.com/SNCFdevelopers/knock/commit/12add665dc2b421109d4b0ffde9880510e993510))
+* **config:** let a package mirror drop the path it does not serve ([#384](https://github.com/SNCFdevelopers/knock/issues/384)) ([9ad7be8](https://github.com/SNCFdevelopers/knock/commit/9ad7be89d7d5855f09a81f37374b0d4fe9feacda))
+* **domain:** let a policy annotate the images it places ([#377](https://github.com/SNCFdevelopers/knock/issues/377)) ([7ce451c](https://github.com/SNCFdevelopers/knock/commit/7ce451c1c1d5419b0bcd9d42a943d56ed536cab9))
+* **domain:** refuse keyless signing without an explicit Sigstore ([#382](https://github.com/SNCFdevelopers/knock/issues/382)) ([cf750b3](https://github.com/SNCFdevelopers/knock/commit/cf750b3acb7cc52d332a92fa71f31a566af4a377))
+* **domain:** sign the admission verdict as a SLSA VSA ([#400](https://github.com/SNCFdevelopers/knock/issues/400)) ([13731c5](https://github.com/SNCFdevelopers/knock/commit/13731c5dd72d3737ecf15247547cb139494d9bdf))
+* **domain:** sign the operator's declarations for regis ([#383](https://github.com/SNCFdevelopers/knock/issues/383)) ([431326e](https://github.com/SNCFdevelopers/knock/commit/431326e96a107ab0c0dac79a3ae9efccfa09a56c))
+* **usage:** read the usage oracle answer through a published UsageAnswer model ([#396](https://github.com/SNCFdevelopers/knock/issues/396)) ([807c44b](https://github.com/SNCFdevelopers/knock/commit/807c44b510cec35f8a2d01f3a5d67550aee9f95b))
+
+
+### Bug Fixes
+
+* **domain:** withdraw an admitted tag that could not be signed ([#385](https://github.com/SNCFdevelopers/knock/issues/385)) ([8ae4e06](https://github.com/SNCFdevelopers/knock/commit/8ae4e067dfa17ab56f2235a992334ccc9ed7c7e7))
+* **image:** uninstall pip from the runtime image ([#387](https://github.com/SNCFdevelopers/knock/issues/387)) ([5ae376f](https://github.com/SNCFdevelopers/knock/commit/5ae376fc4365853cfb15c0163749b2d87e55b260))
+* **reconcile:** copy by digest so a failed stamp leaves the tag untouched ([#386](https://github.com/SNCFdevelopers/knock/issues/386)) ([aa9d498](https://github.com/SNCFdevelopers/knock/commit/aa9d4982b785d2eda37e4ed5113f3486ba4071ae))
+* **reconcile:** push a rebuild by digest so a failed probe or stamp leaves the tag untouched ([#388](https://github.com/SNCFdevelopers/knock/issues/388)) ([9db6ebd](https://github.com/SNCFdevelopers/knock/commit/9db6ebd9e8a35a4924488395d0d7a5dee1ef0224))
+* **release:** look up Go module licenses in the release SBOM ([#397](https://github.com/SNCFdevelopers/knock/issues/397)) ([ada1dd6](https://github.com/SNCFdevelopers/knock/commit/ada1dd686ebb7ae08ef154ca33e7165158153d86))
+* **verify:** read the scan predicate back through ScanPredicate ([#393](https://github.com/SNCFdevelopers/knock/issues/393)) ([fa88602](https://github.com/SNCFdevelopers/knock/commit/fa88602aa7f76335e2d43c8b1b341aff517e9df1))
+
 ## [0.20.0](https://github.com/SNCFdevelopers/knock/compare/v0.19.0...v0.20.0) (2026-12-16)
 
 
