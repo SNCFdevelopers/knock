@@ -3,52 +3,52 @@
 ### Requirement: knock answers the usage oracle from several sources
 
 `knock usage answer` SHALL read one usage query on stdin and print one usage answer on stdout.
-`last_seen` SHALL be the newest sighting of the queried digest across every source listed in
+`last_seen` SHALL be the newest sighting of the queried image across every source listed in
 `KNOCK_USAGE_SOURCES` since `since`, or null when no source saw it.
 
 #### Scenario: The newest sighting wins
 
-- **WHEN** a file source saw the digest three days ago and a command source answers yesterday
+- **WHEN** an `otlp-file` source saw the image three days ago and a `command` source answers
+  yesterday
 - **THEN** `last_seen` is yesterday's timestamp
+
+### Requirement: A sighting is read from OpenTelemetry conventions
+
+A record in an `otlp-file` source SHALL count as an exact sighting when its resource's
+`container.image.repo_digests`, `oci.manifest.digest` or `container.image.id` names the queried
+index digest, one of its platform manifests or one of their configs. Its timestamp SHALL be the
+sighting's time. Records whose resource fails the source's attribute filter SHALL be ignored.
 
 #### Scenario: A platform manifest stands for its index
 
-- **WHEN** the query names an index digest and a file holds a sighting of one of its platform
-  manifests
-- **THEN** that sighting counts
+- **WHEN** the query names an index digest and a log record's `container.image.repo_digests`
+  holds one of its platform manifests
+- **THEN** that record counts
 
-### Requirement: A sighting known only by tag is approximate
+#### Scenario: A Docker host reports a config digest
 
-A sighting without `digest` SHALL match when its `image_ref` equals the query's. It SHALL count
-as seen, and the answer SHALL carry `"approximate": true` when the newest sighting matched this way.
+- **WHEN** a metric's resource carries `container.image.id` equal to a platform config of the
+  queried index
+- **THEN** that metric counts
+
+### Requirement: A sighting known only by name and tag is approximate
+
+A record with no digest attribute SHALL match when `container.image.name` and
+`container.image.tags` name the queried image. It SHALL count as seen, and the answer SHALL carry
+`"approximate": true` when the newest sighting matched this way.
 
 #### Scenario: A CSV export without digests protects the image
 
-- **WHEN** a file holds `registry.example/team/app:1.2` seen yesterday, with no digest
+- **WHEN** a CSV export, turned into OTLP by the Collector, names `team/app:1.2` yesterday
 - **THEN** `last_seen` is yesterday and `approximate` is true
 
 ### Requirement: A silent source fails the answer
 
-The answer SHALL fail, with a non-zero exit and nothing on stdout, when a file source's newest
-observation is older than its `max_staleness`, when its oldest observation is newer than `since`,
-or when a command source fails.
+The answer SHALL fail, with a non-zero exit and nothing on stdout, when an `otlp-file` source's
+newest sighting is older than its `max_staleness`, when its oldest is newer than `since`, or when
+a `command` source fails.
 
-#### Scenario: A collector stopped
+#### Scenario: A Collector stopped
 
-- **WHEN** a file source's newest observation is ten days old and its `max_staleness` is `2d`
+- **WHEN** a source's newest sighting is ten days old and its `max_staleness` is `2d`
 - **THEN** `knock usage answer` exits non-zero and `knock purge` protects the tag
-
-#### Scenario: The history is too short
-
-- **WHEN** a file source starts after `since`
-- **THEN** `knock usage answer` exits non-zero
-
-### Requirement: The observation format is published
-
-knock SHALL publish the JSON Schema of an observation, derived from its model. A line that does
-not validate SHALL fail the answer and name the file and the line.
-
-#### Scenario: A malformed line
-
-- **WHEN** a JSONL file holds a line without `seen_at`
-- **THEN** the answer fails and names that file and line

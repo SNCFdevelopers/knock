@@ -2,52 +2,53 @@
 
 ## Context
 
-`KNOCK_USAGE_ORACLE_CMD` names one command. Its answer is `{"last_seen", "detail"}`, and any
-failure means "in use" for `purge` and "unknown" for `uske census`. The Prometheus example in
-`docs/examples/oracles/` covers Kubernetes only.
+`KNOCK_USAGE_ORACLE_CMD` names one command, answering `{"last_seen", "detail"}`. Any failure
+means "in use" for `purge` and "unknown" for `uske census`. The Prometheus example covers
+Kubernetes only.
 
 ## Decisions
 
-### D1. An observation is a sighting, not an inventory
+### D1. A sighting is an OpenTelemetry resource, read as the conventions define it
 
-A line says "this image ran there at that time". A collector appends lines, or writes a dated
-file per run. knock never needs a full snapshot, so a partial run loses nothing it already wrote.
+knock reads OTLP JSON: logs, metrics or entity events, whatever the operator's Collector exports.
+A record is a sighting when its resource names an image:
 
-| Field | Required | Meaning |
-|-------|----------|---------|
-| `digest` | one of the two | `sha256:…` the runtime reports, index or platform |
-| `image_ref` | one of the two | `registry/repository:tag`, when the digest is unknown |
-| `where` | yes | free text: host, cluster, namespace |
-| `seen_at` | yes | ISO-8601 with a time zone |
+| Attribute | Stability | Use |
+|-----------|-----------|-----|
+| `container.image.repo_digests` | Stable | exact: `<repository>@sha256:…` |
+| `oci.manifest.digest` | Development | exact |
+| `container.image.id` | Development | exact when it equals a digest knock knows |
+| `container.image.name`, `container.image.tags` | Stable | approximate |
 
-### D2. An approximate sighting counts as seen
+The record's own timestamp is `seen_at`. Production is a filter on resource attributes in the
+source's configuration, for example `deployment.environment.name: production`.
 
-A tag can move. A sighting by `image_ref` alone may name another digest. Counting it as seen can
-only spare an image or over-report a team; ignoring it could purge a running image. The answer
-carries `"approximate": true` when its newest sighting matched by tag only.
+### D2. Digests are expanded to every form a runtime reports
 
-### D3. Silence fails, per source
+knock reads the index once through `RegistryPort`, then matches the index digest, each platform
+manifest and each platform config. The kubelet can report a platform digest (checked on
+containerd 2, 2026-12-20). The Collector's `docker_stats` receiver reports `container.image.id`,
+which is a config digest, or the index digest with Docker's containerd image store.
 
-Each source declares `max_staleness`, for example `2d`. The answer fails when, in any source:
+### D3. An approximate sighting counts as seen
 
-1. the newest observation is older than `max_staleness`;
-2. or the oldest observation is newer than `since`, so the window is not covered.
+A tag can move. Counting it can only spare an image or warn a team too many. Ignoring it could
+purge an image that runs. The answer carries `"approximate": true`.
 
-A `command` source is trusted on its own checks, as the Prometheus oracle makes them.
+### D4. Silence fails, per source
 
-### D4. Digests are expanded once
+Each `otlp-file` source declares `max_staleness`. The answer fails when its newest sighting is
+older than that, or when its oldest is newer than `since`. A `command` source carries its own
+checks.
 
-The answer reads the index from the registry through `RegistryPort` and matches every platform
-manifest. The Prometheus example does the same on its side; a sighting found twice is harmless.
+### D5. A package that can leave knock
 
-### D5. knock hosts the composite, as a verb
-
-The contract stays a command, so uske needs no change. The verb lives in knock because knock owns
-the contract and the runtime image already carries regctl. Files are read from a local path: a
-volume, a synced bucket, a cron's output.
+The verb lives in knock for now: knock owns the contract, and its image carries regctl. The
+`usage` package imports only the registry port. Moving it to a product of its own is a move.
 
 ## Risks
 
-- **Read cost.** Every query reads every file of every source. A large fleet needs files trimmed
-  to the longest idle window. Pruning is left out of this change.
-- **Clock skew** on hosts shifts `seen_at`. `max_staleness` should be days, not minutes.
+- **Read cost.** Every query reads every file. An internal cache, newest sighting per key, is
+  rebuilt when files change. It is not a contract.
+- **Docker hosts without a digest.** Until `docker_stats` reports `repo_digests`, a host on the
+  classic image store gives a config digest: exact, but only after expansion (D2).
