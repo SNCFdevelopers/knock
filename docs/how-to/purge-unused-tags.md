@@ -57,16 +57,26 @@ at all, purge refuses to start — exit 3 — rather than run blind.)
 
 Set `KNOCK_USAGE_ORACLE_CMD` to any executable that speaks the contract: reads a JSON object
 from stdin (`{"digest","image_ref","identity","since"}`) and writes
-`{"last_seen": "<ISO timestamp or null>"}` to stdout. The reference implementation for Datadog
-is at [`oracles/datadog.sh`](../examples/oracles/datadog.sh) — adapt the Datadog API call to your
-setup (endpoint, metric/log query, environment tag).
+`{"last_seen": "<ISO timestamp or null>"}` to stdout. Two examples ship with knock:
+
+| Oracle | Reads | State |
+|--------|-------|-------|
+| [`oracles/prometheus.py`](../examples/oracles/prometheus.py) | `kube_pod_container_info` from kube-state-metrics, through the Prometheus API | Reference, tested |
+| [`oracles/datadog.sh`](../examples/oracles/datadog.sh) | The Datadog API | Sketch: adapt the call to your setup |
+
+The Prometheus oracle matches the digest knock sends *and* every platform manifest of its index.
+The kubelet reports the digest the runtime pulled, which is the platform manifest's when someone
+pulled by that digest. The oracle also fails closed when kube-state-metrics is absent, or when
+the history starts after the idle window does. Set `PROMETHEUS_URL`, and `ORACLE_MATCHERS` to
+say which clusters count as production, for example `cluster=~"prod-.*"`.
 
 ## Required config
 
 ```bash
 export KNOCK_PURGE_MIN_IDLE_DAYS=7          # idle window before a tag is eligible
-export KNOCK_USAGE_ORACLE_CMD=docs/examples/oracles/datadog.sh
-# plus DD_API_KEY, DD_APP_KEY, DD_SITE for the Datadog oracle
+export KNOCK_USAGE_ORACLE_CMD=docs/examples/oracles/prometheus.py
+export PROMETHEUS_URL=http://prometheus.monitoring:9090
+export ORACLE_MATCHERS='cluster=~"prod-.*"'   # what counts as production
 ```
 
 Both variables are required; missing either raises a `ConfigError` (exit code 3) before
