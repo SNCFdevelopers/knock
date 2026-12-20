@@ -36,12 +36,16 @@
     - [5.1.7. Property `policy`](#outcomes_items_policy)
       - [5.1.7.1. Property `item 0`](#outcomes_items_policy_anyOf_i0)
       - [5.1.7.2. Property `item 1`](#outcomes_items_policy_anyOf_i1)
-    - [5.1.8. Property `error`](#outcomes_items_error)
-      - [5.1.8.1. Property `ErrorInfo`](#outcomes_items_error_anyOf_i0)
-        - [5.1.8.1.1. Property `type`](#outcomes_items_error_anyOf_i0_type)
-        - [5.1.8.1.2. Property `message`](#outcomes_items_error_anyOf_i0_message)
-        - [5.1.8.1.3. Property `exit_code`](#outcomes_items_error_anyOf_i0_exit_code)
-      - [5.1.8.2. Property `item 1`](#outcomes_items_error_anyOf_i1)
+    - [5.1.8. Property `owners`](#outcomes_items_owners)
+      - [5.1.8.1. Property `item 0`](#outcomes_items_owners_anyOf_i0)
+        - [5.1.8.1.1. item 0 items](#outcomes_items_owners_anyOf_i0_items)
+      - [5.1.8.2. Property `item 1`](#outcomes_items_owners_anyOf_i1)
+    - [5.1.9. Property `error`](#outcomes_items_error)
+      - [5.1.9.1. Property `ErrorInfo`](#outcomes_items_error_anyOf_i0)
+        - [5.1.9.1.1. Property `type`](#outcomes_items_error_anyOf_i0_type)
+        - [5.1.9.1.2. Property `message`](#outcomes_items_error_anyOf_i0_message)
+        - [5.1.9.1.3. Property `exit_code`](#outcomes_items_error_anyOf_i0_exit_code)
+      - [5.1.9.2. Property `item 1`](#outcomes_items_error_anyOf_i1)
 - [6. Property `repository_errors`](#repository_errors)
   - [6.1. RepositoryError](#repository_errors_items)
     - [6.1.1. Property `repository`](#repository_errors_items_repository)
@@ -316,6 +320,7 @@ Specific value: `"CoverageReport"`
 | - [sbom](#outcomes_items_sbom )                 | No      | Combination | No         | -          | Sbom                                                        |
 | - [sbom_formats](#outcomes_items_sbom_formats ) | No      | Combination | No         | -          | Sbom Formats                                                |
 | - [policy](#outcomes_items_policy )             | No      | Combination | No         | -          | Policy                                                      |
+| - [owners](#outcomes_items_owners )             | No      | Combination | No         | -          | Owners                                                      |
 | - [error](#outcomes_items_error )               | No      | Combination | No         | -          | Set when reading this image failed; the probes did not run. |
 
 #### <a name="outcomes_items_image_ref"></a>5.1.1. Property `image_ref`
@@ -520,7 +525,58 @@ Specific value: `"CoverageReport"`
 | **Type**     | `null` |
 | **Required** | No     |
 
-#### <a name="outcomes_items_error"></a>5.1.8. Property `error`
+#### <a name="outcomes_items_owners"></a>5.1.8. Property `owners`
+
+**Title:** Owners
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** The owners stamped in `{prefix}.owners` (Backstage entity refs): the owners of this image's import, not of the whole policy. Empty when none is stamped. Null unless covered and the label prefix is set.
+
+| Any of(Option)                            |
+| ----------------------------------------- |
+| [item 0](#outcomes_items_owners_anyOf_i0) |
+| [item 1](#outcomes_items_owners_anyOf_i1) |
+
+##### <a name="outcomes_items_owners_anyOf_i0"></a>5.1.8.1. Property `item 0`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | No                |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                       | Description |
+| ----------------------------------------------------- | ----------- |
+| [item 0 items](#outcomes_items_owners_anyOf_i0_items) | -           |
+
+###### <a name="outcomes_items_owners_anyOf_i0_items"></a>5.1.8.1.1. item 0 items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+##### <a name="outcomes_items_owners_anyOf_i1"></a>5.1.8.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+#### <a name="outcomes_items_error"></a>5.1.9. Property `error`
 
 |                           |                  |
 | ------------------------- | ---------------- |
@@ -536,7 +592,7 @@ Specific value: `"CoverageReport"`
 | [ErrorInfo](#outcomes_items_error_anyOf_i0) |
 | [item 1](#outcomes_items_error_anyOf_i1)    |
 
-##### <a name="outcomes_items_error_anyOf_i0"></a>5.1.8.1. Property `ErrorInfo`
+##### <a name="outcomes_items_error_anyOf_i0"></a>5.1.9.1. Property `ErrorInfo`
 
 **Title:** ErrorInfo
 
@@ -553,7 +609,7 @@ Specific value: `"CoverageReport"`
 | + [message](#outcomes_items_error_anyOf_i0_message )     | No      | string  | No         | -          | Message           |
 | + [exit_code](#outcomes_items_error_anyOf_i0_exit_code ) | No      | integer | No         | -          | Exit Code         |
 
-###### <a name="outcomes_items_error_anyOf_i0_type"></a>5.1.8.1.1. Property `type`
+###### <a name="outcomes_items_error_anyOf_i0_type"></a>5.1.9.1.1. Property `type`
 
 **Title:** Type
 
@@ -562,7 +618,7 @@ Specific value: `"CoverageReport"`
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-###### <a name="outcomes_items_error_anyOf_i0_message"></a>5.1.8.1.2. Property `message`
+###### <a name="outcomes_items_error_anyOf_i0_message"></a>5.1.9.1.2. Property `message`
 
 **Title:** Message
 
@@ -571,7 +627,7 @@ Specific value: `"CoverageReport"`
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-###### <a name="outcomes_items_error_anyOf_i0_exit_code"></a>5.1.8.1.3. Property `exit_code`
+###### <a name="outcomes_items_error_anyOf_i0_exit_code"></a>5.1.9.1.3. Property `exit_code`
 
 **Title:** Exit Code
 
@@ -580,7 +636,7 @@ Specific value: `"CoverageReport"`
 | **Type**     | `integer` |
 | **Required** | Yes       |
 
-##### <a name="outcomes_items_error_anyOf_i1"></a>5.1.8.2. Property `item 1`
+##### <a name="outcomes_items_error_anyOf_i1"></a>5.1.9.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

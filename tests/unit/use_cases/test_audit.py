@@ -1013,3 +1013,25 @@ def test_a_gate_refuses_a_prefix_that_matches_nothing() -> None:
         _audit(_two_projects(), repository_prefix="missing", require_repositories=True)
     # Without a gate, an empty perimeter is an empty report, not an error.
     assert _audit(_two_projects(), repository_prefix="missing").counts.scanned == 0
+
+
+def test_reports_the_owners_stamped_on_the_image() -> None:
+    reg = FakeRegistryPort(
+        repositories={_HOST: ["lib/redis"]},
+        tags={_REPO: ["7.1", "7.2", "7.3"]},
+        annotations={
+            f"{_REPO}:7.1": {
+                "io.knock.policy": "redis",
+                "io.knock.owners": "group:default/shop, group:default/ops",
+            },
+            f"{_REPO}:7.2": {"io.knock.policy": "redis"},  # covered, no owners stamped
+            f"{_REPO}:7.3": {"io.knock.owners": "group:default/shop"},  # not covered
+        },
+    )
+    report = audit_coverage(
+        registry=reg, roster=_ROSTER, only_registry=None, label_prefix="io.knock"
+    )
+    by = {o.image_ref: o for o in report.outcomes}
+    assert by[f"{_REPO}:7.1"].owners == ["group:default/shop", "group:default/ops"]
+    assert by[f"{_REPO}:7.2"].owners == []
+    assert by[f"{_REPO}:7.3"].owners is None

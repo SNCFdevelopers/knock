@@ -53,6 +53,14 @@ class CoverageOutcome(BaseModel):
         default=None,
         description="The stamped `{prefix}.policy`, when covered and the label prefix is set.",
     )
+    owners: list[str] | None = Field(
+        default=None,
+        description=(
+            "The owners stamped in `{prefix}.owners` (Backstage entity refs): the owners of this "
+            "image's import, not of the whole policy. Empty when none is stamped. Null unless "
+            "covered and the label prefix is set."
+        ),
+    )
     error: ErrorInfo | None = Field(
         default=None, description="Set when reading this image failed; the probes did not run."
     )
@@ -176,6 +184,15 @@ def _classify(
         subject = pin_to_digest(image_ref, digest)
         covered = is_stamped(annotations, prefix=label_prefix)
         policy = annotations.get(f"{label_prefix}.policy") if (covered and label_prefix) else None
+        owners = (
+            [
+                o.strip()
+                for o in annotations.get(f"{label_prefix}.owners", "").split(",")
+                if o.strip()
+            ]
+            if (covered and label_prefix)
+            else None
+        )
         signed: bool | None = None
         if check_signed and covered:
             signed = bool(registry.list_referrers(subject, COSIGN_ATTESTATION_ARTIFACT_TYPE))
@@ -194,6 +211,7 @@ def _classify(
             sbom=None if sbom_formats is None else bool(sbom_formats),
             sbom_formats=sbom_formats,
             policy=policy,
+            owners=owners,
         )
     except KnockError as exc:
         return CoverageOutcome(image_ref=image_ref, error=_err(exc))
