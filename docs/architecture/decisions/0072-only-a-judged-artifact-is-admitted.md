@@ -11,6 +11,9 @@ is placed despite its verdict, and by
 [77. Sign only what the report concludes](0077-sign-only-what-the-report-concludes.md), which says how
 knock knows that the image was accepted.
 
+Amended by [79. Admit an image where it is](0079-admit-an-image-where-it-is.md): an admitted image is
+judged, accepted and signed, and knock did not always place it.
+
 Amends [50. knock signs the image at admission](0050-knock-signs-the-image-at-admission.md):
 `admit: true` stops being an assertion about everything a policy places. Supersedes
 [53. knock signs a standalone artifact at admission](0053-knock-signs-a-standalone-artifact-at-admission.md):

@@ -162,9 +162,9 @@ graph TB
     KnockKnockCli.CliAttach@{ shape: rectangle, label: "attach (Typer)" }
     KnockKnockCli.CliGc@{ shape: rectangle, label: "gc (Typer)" }
     KnockKnockCli.CliVerify@{ shape: rectangle, label: "verify (Typer)" }
+    KnockKnockCli.CliAdmit@{ shape: rectangle, label: "admit (Typer)" }
     KnockKnockCli.CliSignVerdicts@{ shape: rectangle, label: "sign-verdicts (Typer)" }
     KnockKnockCli.CliScan@{ shape: rectangle, label: "scan (Typer)" }
-    KnockKnockCli.UcPublisher@{ shape: rectangle, label: "publisher (Python)" }
     KnockKnockCli.DomTransform@{ shape: rectangle, label: "transform engine (Pure Python)" }
     KnockKnockCli.DomAttestation@{ shape: rectangle, label: "attestation predicate (Pure Python)" }
     KnockKnockCli.DomSbom@{ shape: rectangle, label: "SBOM facts (Pure Python)" }
@@ -176,6 +176,7 @@ graph TB
     KnockKnockCli.UcAudit@{ shape: rectangle, label: "audit (use case) (Python)" }
     KnockKnockCli.UcGc@{ shape: rectangle, label: "gc (use case) (Python)" }
     KnockKnockCli.UcVerify@{ shape: rectangle, label: "verify (use case) (Python)" }
+    KnockKnockCli.UcAdmit@{ shape: rectangle, label: "admit (use case) (Python)" }
     KnockKnockCli.UcSignVerdicts@{ shape: rectangle, label: "sign_verdicts (Python)" }
     KnockKnockCli.CliDi@{ shape: rectangle, label: "_di (Python)" }
     KnockKnockCli.UcScanWorker@{ shape: rectangle, label: "scan_worker (Python)" }
@@ -187,6 +188,7 @@ graph TB
     KnockKnockCli.DomPlanning@{ shape: rectangle, label: "planning pipeline (Pure Python)" }
     KnockKnockCli.DomCoverage@{ shape: rectangle, label: "coverage (Pure Python)" }
     KnockKnockCli.DomVerify@{ shape: rectangle, label: "verify logic (Pure Python)" }
+    KnockKnockCli.UcPublisher@{ shape: rectangle, label: "publisher (Python)" }
     KnockKnockCli.AdRegctl@{ shape: rectangle, label: "RegctlAdapter (regctl)" }
     KnockKnockCli.AdBuildkit@{ shape: rectangle, label: "BuildkitAdapter (buildctl)" }
     KnockKnockCli.AdReporter@{ shape: rectangle, label: "StructlogReporter (structlog)" }
@@ -231,6 +233,7 @@ graph TB
   KnockKnockCli.CliMain -. "`Registers the command [Typer]`" .-> KnockKnockCli.CliAttach
   KnockKnockCli.CliMain -. "`Registers the command [Typer]`" .-> KnockKnockCli.CliGc
   KnockKnockCli.CliMain -. "`Registers the command [Typer]`" .-> KnockKnockCli.CliVerify
+  KnockKnockCli.CliMain -. "`Registers the command [Typer]`" .-> KnockKnockCli.CliAdmit
   KnockKnockCli.CliMain -. "`Registers the command [Typer]`" .-> KnockKnockCli.CliSignVerdicts
   KnockKnockCli.CliMain -. "`Registers the command group
 (knock-oci[scan]) [Typer]`" .-> KnockKnockCli.CliScan
@@ -258,6 +261,9 @@ root [Python]`" .-> KnockKnockCli.CliDi
 root [Python]`" .-> KnockKnockCli.CliDi
   KnockKnockCli.CliVerify -. "`Runs the gate evaluation [Python]`" .-> KnockKnockCli.UcVerify
   KnockKnockCli.CliVerify -. "`Reads now() [Protocol]`" .-> KnockKnockCli.PortClock
+  KnockKnockCli.CliAdmit -. "`Builds the composition
+root [Python]`" .-> KnockKnockCli.CliDi
+  KnockKnockCli.CliAdmit -. "`Runs the admission [Python]`" .-> KnockKnockCli.UcAdmit
   KnockKnockCli.CliSignVerdicts -. "`Builds the composition
 root [Python]`" .-> KnockKnockCli.CliDi
   KnockKnockCli.CliSignVerdicts -. "`Runs the signing [Python]`" .-> KnockKnockCli.UcSignVerdicts
@@ -344,6 +350,8 @@ per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
   KnockKnockCli.UcAudit -. "`Classifies each image [Python]`" .-> KnockKnockCli.DomCoverage
   KnockKnockCli.UcAudit -. "`Catalog-walks + reads
 annotations [Protocol]`" .-> KnockKnockCli.PortRegistry
+  KnockKnockCli.UcAudit -. "`Verifies an admission
+in place [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcAttach -. "`Configures TLS/CA + login
 per registry (host-match or
 --registry override) [Python]`" .-> KnockKnockCli.UcRegistrySession
@@ -375,12 +383,20 @@ predicates [Protocol]`" .-> KnockKnockCli.PortAttestor
 reservations [Protocol]`" .-> KnockKnockCli.PortQueue
   KnockKnockCli.UcRegistrySession -. "`Calls configure_registry
 + login [Protocol]`" .-> KnockKnockCli.PortRegistry
+  KnockKnockCli.UcAdmit -. "`Configures TLS/CA + login
+per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
   KnockKnockCli.UcSignVerdicts -. "`Configures TLS/CA + login
 per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
   KnockKnockCli.UcPublisher -. "`Writes the tag, last [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcPublisher -. "`Signs the report, the
 verdict and the image, or
 the exception [Protocol]`" .-> KnockKnockCli.PortAttestor
+  KnockKnockCli.UcAdmit -. "`Hands over the judged
+image [Python]`" .-> KnockKnockCli.UcPublisher
+  KnockKnockCli.UcAdmit -. "`Reads the stamp of
+the image [Protocol]`" .-> KnockKnockCli.PortRegistry
+  KnockKnockCli.UcAdmit -. "`Reads the admission signature,
+lineage and verdicts [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcSignVerdicts -. "`Checks that the digest
 is still there [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcSignVerdicts -. "`Dates the signature [Protocol]`" .-> KnockKnockCli.PortClock
@@ -425,13 +441,13 @@ images [docker pull (OCI)]`" .-> DestRegistries
   classDef gray fill:#737373,stroke:#525252,color:#fafafa
   class UpstreamScanner,SourceRegistries,Buildkit,UsageOracle,SigningService,DestRegistries,RedisBroker,SourceRepositories gray
   classDef muted fill:#64748b,stroke:#475569,color:#f8fafc
-  class KnockKnockCli.CliMain,KnockKnockCli.UcReconcileRegistry,KnockKnockCli.UcReconcileGit,KnockKnockCli.CliReconcile,KnockKnockCli.CliPurge,KnockKnockCli.CliAudit,KnockKnockCli.CliAttach,KnockKnockCli.CliGc,KnockKnockCli.CliVerify,KnockKnockCli.CliSignVerdicts,KnockKnockCli.CliScan,KnockKnockCli.UcPublisher,KnockKnockCli.UcIntake,KnockKnockCli.CliRender,KnockKnockCli.UcLoader,KnockKnockCli.UcReconcile,KnockKnockCli.UcPurge,KnockKnockCli.UcAudit,KnockKnockCli.UcGc,KnockKnockCli.UcVerify,KnockKnockCli.UcSignVerdicts,KnockKnockCli.CliDi,KnockKnockCli.UcScanWorker,KnockKnockCli.UcPolicyPlanner,KnockKnockCli.UcReport,KnockKnockCli.Config,KnockKnockCli.UcAttach,KnockKnockCli.UcRegistrySession muted
+  class KnockKnockCli.CliMain,KnockKnockCli.UcReconcileRegistry,KnockKnockCli.UcReconcileGit,KnockKnockCli.CliReconcile,KnockKnockCli.CliPurge,KnockKnockCli.CliAudit,KnockKnockCli.CliAttach,KnockKnockCli.CliGc,KnockKnockCli.CliVerify,KnockKnockCli.CliAdmit,KnockKnockCli.CliSignVerdicts,KnockKnockCli.CliScan,KnockKnockCli.UcIntake,KnockKnockCli.CliRender,KnockKnockCli.UcLoader,KnockKnockCli.UcReconcile,KnockKnockCli.UcPurge,KnockKnockCli.UcAudit,KnockKnockCli.UcGc,KnockKnockCli.UcVerify,KnockKnockCli.UcAdmit,KnockKnockCli.UcSignVerdicts,KnockKnockCli.CliDi,KnockKnockCli.UcScanWorker,KnockKnockCli.UcPolicyPlanner,KnockKnockCli.UcReport,KnockKnockCli.UcPublisher,KnockKnockCli.Config,KnockKnockCli.UcAttach,KnockKnockCli.UcRegistrySession muted
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
   class KnockKnockCli.DomTransform,KnockKnockCli.DomAttestation,KnockKnockCli.DomSbom,KnockKnockCli.DomStamp,KnockKnockCli.DomPackaging,KnockKnockCli.DomSchema,KnockKnockCli.DomPlanning,KnockKnockCli.DomCoverage,KnockKnockCli.DomVerify,KnockKnockCli.DomScanQueue,TransparencyLog,KnockKnockCli.DomScan green
   classDef amber fill:#A35829,stroke:#7E451D,color:#FFE0C2
   class KnockKnockCli.AdRegctl,KnockKnockCli.AdBuildkit,KnockKnockCli.AdReporter,KnockKnockCli.AdClock,KnockKnockCli.AdUsageOracle,KnockKnockCli.AdCosign,KnockKnockCli.AdSyft,KnockKnockCli.AdRedisStreams,KnockKnockCli.AdGit,KnockKnockCli.AdArchiver amber
   classDef indigo fill:#6366f1,stroke:#4f46e5,color:#eef2ff
   class KnockKnockCli.PortBuilder,KnockKnockCli.PortReporter,KnockKnockCli.PortUsageOracle,KnockKnockCli.PortAttestor,KnockKnockCli.PortSbomGenerator,KnockKnockCli.PortQueue,KnockKnockCli.PortSource,KnockKnockCli.PortArchiver,KnockKnockCli.PortClock,KnockKnockCli.PortRegistry indigo
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120 stroke:#8D8D8D,stroke-dasharray:8 4
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:component -->

@@ -12,6 +12,7 @@ import typer
 from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
+from knock.cli.admit import admit as admit_cmd
 from knock.cli.attach import attach as attach_cmd
 from knock.cli.audit import audit as audit_cmd
 from knock.cli.gc import gc as gc_cmd
@@ -29,6 +30,7 @@ app = typer.Typer(name="knock", no_args_is_help=True, add_completion=False)
 
 app.command(name="reconcile")(reconcile_cmd)
 app.command(name="promote")(promote_cmd)
+app.command(name="admit")(admit_cmd)
 app.command(name="sign-verdicts")(sign_verdicts_cmd)
 app.command(name="purge")(purge_cmd)
 app.command(name="attach")(attach_cmd)

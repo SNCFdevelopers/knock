@@ -7,7 +7,11 @@ knock's vocabulary is precise: words like *stamp*, *front door*, and *blast-radi
 
 ### admission
 
-The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in [staging](#staging). An image knock places without an accepted verdict is *placed*, not *admitted*, even when a person decided it by [exception](#exception). So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+The entry of an image that was judged, accepted and signed. knock placed it, or [admitted it in place](#admission-in-place). A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in [staging](#staging). An image knock places without an accepted verdict is *placed*, not *admitted*, even when a person decided it by [exception](#exception). So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+
+### admission in place
+
+The [admission](#admission) of an image where it already is, such as one built in-house, with `knock admit`. Its digest and tags do not change. knock signs that it did not place the image, and claims no [provenance](#provenance) for it. Only the repositories listed in `KNOCK_ADMIT_IN_PLACE` are open to it. See [Admit an image where it is](../how-to/admit-in-place.md).
 
 ### alias
 
@@ -47,7 +51,7 @@ The decision of a person to place one image despite its verdict. An approved pla
 
 ### front door (stamper)
 
-knock's defining role: the single mandatory entry point through which external images enter the org, hardening and stamping them before any workload can pull them. It is a *stamper*, not an image mirror — the stamp is the product. See [Architecture](../explanation/architecture.md).
+knock's defining role: the single mandatory entry point through which external images enter the org, hardening and stamping them before any workload can pull them. An image that is already inside can be [admitted in place](#admission-in-place). It is a *stamper*, not an image mirror — the stamp is the product. See [Architecture](../explanation/architecture.md).
 
 ### gc
 
@@ -63,7 +67,7 @@ The attestation framework whose statement format knock signs (as DSSE envelopes)
 
 ### MirrorPolicy
 
-The declarative YAML artifact that is knock's product policy: an upstream source, a tag selection rule, an optional transform, and one or more destinations. Everything knock does is driven by a MirrorPolicy; nothing happens outside of one. See [MirrorPolicy schema](schemas/mirror-policy.md).
+The declarative YAML artifact that is knock's product policy: an upstream source, a tag selection rule, an optional transform, and one or more destinations. Everything knock places is driven by a MirrorPolicy. See [MirrorPolicy schema](schemas/mirror-policy.md).
 
 ### OCI referrer
 

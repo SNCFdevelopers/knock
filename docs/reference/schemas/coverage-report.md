@@ -8,14 +8,15 @@
   - [4.1. Property `scanned`](#counts_scanned)
   - [4.2. Property `covered`](#counts_covered)
   - [4.3. Property `uncovered`](#counts_uncovered)
-  - [4.4. Property `signed`](#counts_signed)
-  - [4.5. Property `unsigned`](#counts_unsigned)
-  - [4.6. Property `with_sbom`](#counts_with_sbom)
-  - [4.7. Property `without_sbom`](#counts_without_sbom)
-  - [4.8. Property `errored`](#counts_errored)
-  - [4.9. Property `repositories`](#counts_repositories)
-  - [4.10. Property `repositories_without_images`](#counts_repositories_without_images)
-  - [4.11. Property `repositories_errored`](#counts_repositories_errored)
+  - [4.4. Property `admitted_in_place`](#counts_admitted_in_place)
+  - [4.5. Property `signed`](#counts_signed)
+  - [4.6. Property `unsigned`](#counts_unsigned)
+  - [4.7. Property `with_sbom`](#counts_with_sbom)
+  - [4.8. Property `without_sbom`](#counts_without_sbom)
+  - [4.9. Property `errored`](#counts_errored)
+  - [4.10. Property `repositories`](#counts_repositories)
+  - [4.11. Property `repositories_without_images`](#counts_repositories_without_images)
+  - [4.12. Property `repositories_errored`](#counts_repositories_errored)
 - [5. Property `outcomes`](#outcomes)
   - [5.1. CoverageOutcome](#outcomes_items)
     - [5.1.1. Property `image_ref`](#outcomes_items_image_ref)
@@ -36,12 +37,15 @@
     - [5.1.7. Property `policy`](#outcomes_items_policy)
       - [5.1.7.1. Property `item 0`](#outcomes_items_policy_anyOf_i0)
       - [5.1.7.2. Property `item 1`](#outcomes_items_policy_anyOf_i1)
-    - [5.1.8. Property `error`](#outcomes_items_error)
-      - [5.1.8.1. Property `ErrorInfo`](#outcomes_items_error_anyOf_i0)
-        - [5.1.8.1.1. Property `type`](#outcomes_items_error_anyOf_i0_type)
-        - [5.1.8.1.2. Property `message`](#outcomes_items_error_anyOf_i0_message)
-        - [5.1.8.1.3. Property `exit_code`](#outcomes_items_error_anyOf_i0_exit_code)
-      - [5.1.8.2. Property `item 1`](#outcomes_items_error_anyOf_i1)
+    - [5.1.8. Property `admitted_in_place`](#outcomes_items_admitted_in_place)
+      - [5.1.8.1. Property `item 0`](#outcomes_items_admitted_in_place_anyOf_i0)
+      - [5.1.8.2. Property `item 1`](#outcomes_items_admitted_in_place_anyOf_i1)
+    - [5.1.9. Property `error`](#outcomes_items_error)
+      - [5.1.9.1. Property `ErrorInfo`](#outcomes_items_error_anyOf_i0)
+        - [5.1.9.1.1. Property `type`](#outcomes_items_error_anyOf_i0_type)
+        - [5.1.9.1.2. Property `message`](#outcomes_items_error_anyOf_i0_message)
+        - [5.1.9.1.3. Property `exit_code`](#outcomes_items_error_anyOf_i0_exit_code)
+      - [5.1.9.2. Property `item 1`](#outcomes_items_error_anyOf_i1)
 - [6. Property `repository_errors`](#repository_errors)
   - [6.1. RepositoryError](#repository_errors_items)
     - [6.1.1. Property `repository`](#repository_errors_items_repository)
@@ -152,6 +156,7 @@ Specific value: `"CoverageReport"`
 | - [scanned](#counts_scanned )                                         | No      | integer | No         | -          | Scanned                     |
 | - [covered](#counts_covered )                                         | No      | integer | No         | -          | Covered                     |
 | - [uncovered](#counts_uncovered )                                     | No      | integer | No         | -          | Uncovered                   |
+| - [admitted_in_place](#counts_admitted_in_place )                     | No      | integer | No         | -          | Admitted In Place           |
 | - [signed](#counts_signed )                                           | No      | integer | No         | -          | Signed                      |
 | - [unsigned](#counts_unsigned )                                       | No      | integer | No         | -          | Unsigned                    |
 | - [with_sbom](#counts_with_sbom )                                     | No      | integer | No         | -          | With Sbom                   |
@@ -191,7 +196,21 @@ Specific value: `"CoverageReport"`
 | **Required** | No        |
 | **Default**  | `0`       |
 
-### <a name="counts_signed"></a>4.4. Property `signed`
+**Description:** Images without the stamp, those of `admitted_in_place` included.
+
+### <a name="counts_admitted_in_place"></a>4.4. Property `admitted_in_place`
+
+**Title:** Admitted In Place
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `0`       |
+
+**Description:** Uncovered images that knock admitted in place. 0 unless `--in-place`. `--fail-on-uncovered` does not count them as gaps.
+
+### <a name="counts_signed"></a>4.5. Property `signed`
 
 **Title:** Signed
 
@@ -201,7 +220,7 @@ Specific value: `"CoverageReport"`
 | **Required** | No        |
 | **Default**  | `0`       |
 
-### <a name="counts_unsigned"></a>4.5. Property `unsigned`
+### <a name="counts_unsigned"></a>4.6. Property `unsigned`
 
 **Title:** Unsigned
 
@@ -211,7 +230,7 @@ Specific value: `"CoverageReport"`
 | **Required** | No        |
 | **Default**  | `0`       |
 
-### <a name="counts_with_sbom"></a>4.6. Property `with_sbom`
+### <a name="counts_with_sbom"></a>4.7. Property `with_sbom`
 
 **Title:** With Sbom
 
@@ -221,7 +240,7 @@ Specific value: `"CoverageReport"`
 | **Required** | No        |
 | **Default**  | `0`       |
 
-### <a name="counts_without_sbom"></a>4.7. Property `without_sbom`
+### <a name="counts_without_sbom"></a>4.8. Property `without_sbom`
 
 **Title:** Without Sbom
 
@@ -231,7 +250,7 @@ Specific value: `"CoverageReport"`
 | **Required** | No        |
 | **Default**  | `0`       |
 
-### <a name="counts_errored"></a>4.8. Property `errored`
+### <a name="counts_errored"></a>4.9. Property `errored`
 
 **Title:** Errored
 
@@ -241,7 +260,7 @@ Specific value: `"CoverageReport"`
 | **Required** | No        |
 | **Default**  | `0`       |
 
-### <a name="counts_repositories"></a>4.9. Property `repositories`
+### <a name="counts_repositories"></a>4.10. Property `repositories`
 
 **Title:** Repositories
 
@@ -253,7 +272,7 @@ Specific value: `"CoverageReport"`
 
 **Description:** Repositories read by this audit, those whose tags could not be listed included.
 
-### <a name="counts_repositories_without_images"></a>4.10. Property `repositories_without_images`
+### <a name="counts_repositories_without_images"></a>4.11. Property `repositories_without_images`
 
 **Title:** Repositories Without Images
 
@@ -265,7 +284,7 @@ Specific value: `"CoverageReport"`
 
 **Description:** Repositories listed without error that yielded no image: no tags, unknown to the registry, or only referrers fallback tags. Alone it does not affect the exit code: only an unsharded --fail-on gate fails when no repository has an image.
 
-### <a name="counts_repositories_errored"></a>4.11. Property `repositories_errored`
+### <a name="counts_repositories_errored"></a>4.12. Property `repositories_errored`
 
 **Title:** Repositories Errored
 
@@ -307,16 +326,17 @@ Specific value: `"CoverageReport"`
 | **Additional properties** | Any type allowed        |
 | **Defined in**            | #/$defs/CoverageOutcome |
 
-| Property                                        | Pattern | Type        | Deprecated | Definition | Title/Description                                           |
-| ----------------------------------------------- | ------- | ----------- | ---------- | ---------- | ----------------------------------------------------------- |
-| + [image_ref](#outcomes_items_image_ref )       | No      | string      | No         | -          | Image Ref                                                   |
-| - [digest](#outcomes_items_digest )             | No      | Combination | No         | -          | Digest                                                      |
-| - [covered](#outcomes_items_covered )           | No      | boolean     | No         | -          | Covered                                                     |
-| - [signed](#outcomes_items_signed )             | No      | Combination | No         | -          | Signed                                                      |
-| - [sbom](#outcomes_items_sbom )                 | No      | Combination | No         | -          | Sbom                                                        |
-| - [sbom_formats](#outcomes_items_sbom_formats ) | No      | Combination | No         | -          | Sbom Formats                                                |
-| - [policy](#outcomes_items_policy )             | No      | Combination | No         | -          | Policy                                                      |
-| - [error](#outcomes_items_error )               | No      | Combination | No         | -          | Set when reading this image failed; the probes did not run. |
+| Property                                                  | Pattern | Type        | Deprecated | Definition | Title/Description                                           |
+| --------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ----------------------------------------------------------- |
+| + [image_ref](#outcomes_items_image_ref )                 | No      | string      | No         | -          | Image Ref                                                   |
+| - [digest](#outcomes_items_digest )                       | No      | Combination | No         | -          | Digest                                                      |
+| - [covered](#outcomes_items_covered )                     | No      | boolean     | No         | -          | Covered                                                     |
+| - [signed](#outcomes_items_signed )                       | No      | Combination | No         | -          | Signed                                                      |
+| - [sbom](#outcomes_items_sbom )                           | No      | Combination | No         | -          | Sbom                                                        |
+| - [sbom_formats](#outcomes_items_sbom_formats )           | No      | Combination | No         | -          | Sbom Formats                                                |
+| - [policy](#outcomes_items_policy )                       | No      | Combination | No         | -          | Policy                                                      |
+| - [admitted_in_place](#outcomes_items_admitted_in_place ) | No      | Combination | No         | -          | Admitted In Place                                           |
+| - [error](#outcomes_items_error )                         | No      | Combination | No         | -          | Set when reading this image failed; the probes did not run. |
 
 #### <a name="outcomes_items_image_ref"></a>5.1.1. Property `image_ref`
 
@@ -520,7 +540,39 @@ Specific value: `"CoverageReport"`
 | **Type**     | `null` |
 | **Required** | No     |
 
-#### <a name="outcomes_items_error"></a>5.1.8. Property `error`
+#### <a name="outcomes_items_admitted_in_place"></a>5.1.8. Property `admitted_in_place`
+
+**Title:** Admitted In Place
+
+|                           |                  |
+| ------------------------- | ---------------- |
+| **Type**                  | `combining`      |
+| **Required**              | No               |
+| **Additional properties** | Any type allowed |
+| **Default**               | `null`           |
+
+**Description:** knock admitted the image where it was, without placing it (`knock admit`): its signature and the statement that says so both verify. Null unless `--in-place` and not covered.
+
+| Any of(Option)                                       |
+| ---------------------------------------------------- |
+| [item 0](#outcomes_items_admitted_in_place_anyOf_i0) |
+| [item 1](#outcomes_items_admitted_in_place_anyOf_i1) |
+
+##### <a name="outcomes_items_admitted_in_place_anyOf_i0"></a>5.1.8.1. Property `item 0`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `boolean` |
+| **Required** | No        |
+
+##### <a name="outcomes_items_admitted_in_place_anyOf_i1"></a>5.1.8.2. Property `item 1`
+
+|              |        |
+| ------------ | ------ |
+| **Type**     | `null` |
+| **Required** | No     |
+
+#### <a name="outcomes_items_error"></a>5.1.9. Property `error`
 
 |                           |                  |
 | ------------------------- | ---------------- |
@@ -536,7 +588,7 @@ Specific value: `"CoverageReport"`
 | [ErrorInfo](#outcomes_items_error_anyOf_i0) |
 | [item 1](#outcomes_items_error_anyOf_i1)    |
 
-##### <a name="outcomes_items_error_anyOf_i0"></a>5.1.8.1. Property `ErrorInfo`
+##### <a name="outcomes_items_error_anyOf_i0"></a>5.1.9.1. Property `ErrorInfo`
 
 **Title:** ErrorInfo
 
@@ -553,7 +605,7 @@ Specific value: `"CoverageReport"`
 | + [message](#outcomes_items_error_anyOf_i0_message )     | No      | string  | No         | -          | Message           |
 | + [exit_code](#outcomes_items_error_anyOf_i0_exit_code ) | No      | integer | No         | -          | Exit Code         |
 
-###### <a name="outcomes_items_error_anyOf_i0_type"></a>5.1.8.1.1. Property `type`
+###### <a name="outcomes_items_error_anyOf_i0_type"></a>5.1.9.1.1. Property `type`
 
 **Title:** Type
 
@@ -562,7 +614,7 @@ Specific value: `"CoverageReport"`
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-###### <a name="outcomes_items_error_anyOf_i0_message"></a>5.1.8.1.2. Property `message`
+###### <a name="outcomes_items_error_anyOf_i0_message"></a>5.1.9.1.2. Property `message`
 
 **Title:** Message
 
@@ -571,7 +623,7 @@ Specific value: `"CoverageReport"`
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-###### <a name="outcomes_items_error_anyOf_i0_exit_code"></a>5.1.8.1.3. Property `exit_code`
+###### <a name="outcomes_items_error_anyOf_i0_exit_code"></a>5.1.9.1.3. Property `exit_code`
 
 **Title:** Exit Code
 
@@ -580,7 +632,7 @@ Specific value: `"CoverageReport"`
 | **Type**     | `integer` |
 | **Required** | Yes       |
 
-##### <a name="outcomes_items_error_anyOf_i1"></a>5.1.8.2. Property `item 1`
+##### <a name="outcomes_items_error_anyOf_i1"></a>5.1.9.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |

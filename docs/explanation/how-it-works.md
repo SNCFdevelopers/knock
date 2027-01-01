@@ -75,7 +75,7 @@ See [docs/how-to/reference-deployment.md](../how-to/reference-deployment.md).
 knock/
 ├── domain/      pure logic — mirror_policy, selection, aliases, semver, expand, policy_merge,
 │                variants, platforms, reconcile, gate, collision, sharding, stamp, attestation, sbom,
-│                declarations, admission, admission_report, placement_exception, verdict, rejudgment,
+│                declarations, admission, admission_report, placement_exception, in_place, verdict, rejudgment,
 │                coverage, verify, lifecycle, retention,
 │                purge, deletion_mode, packaging, scan/, scan_queue, transforms/
 ├── ports/       typing.Protocol interfaces — registry, image_builder, attestor, sbom, queue,
@@ -86,9 +86,9 @@ knock/
 ├── use_cases/   orchestration — loader, reconcile, policy_planner, reconcile_registry,
 │                reconcile_git, promote, purge, attach, audit, gc, verify, lint,
 │                scan_worker, registry_session, publisher, report, intake, evidence,
-│                sign_verdicts
+│                sign_verdicts, admit
 └── cli/         Typer entry points — reconcile, promote, purge, attach, audit, gc, verify,
-                 sign-verdicts, lint, scan, version
+                 admit, sign-verdicts, lint, scan, version
 ```
 
 **Golden rules**

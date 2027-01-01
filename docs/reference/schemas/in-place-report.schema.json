@@ -1,0 +1,34 @@
+{
+  "$defs": {
+    "InPlaceAttribute": {
+      "additionalProperties": false,
+      "description": "The SCAI attribute assertion knock writes: knock did not place this image.",
+      "properties": {
+        "attribute": {
+          "const": "ADMITTED_IN_PLACE",
+          "default": "ADMITTED_IN_PLACE",
+          "title": "Attribute",
+          "type": "string"
+        }
+      },
+      "title": "InPlaceAttribute",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A SCAI v0.3 attribute report, as knock writes it on an image admitted in place.",
+  "properties": {
+    "attributes": {
+      "items": {
+        "$ref": "#/$defs/InPlaceAttribute"
+      },
+      "title": "Attributes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "attributes"
+  ],
+  "title": "Admission in place attestation predicate (in-toto SCAI v0.3)",
+  "type": "object"
+}

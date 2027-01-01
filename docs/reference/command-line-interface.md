@@ -14,6 +14,7 @@ $ knock [OPTIONS] COMMAND [ARGS]...
 
 * `reconcile`: Reconcile all MirrorPolicy files under...
 * `promote`: Promote staged rebuilds to their...
+* `admit`: Admit an image already in the registry...
 * `sign-verdicts`: Sign the verdict of a re-judgment on...
 * `purge`: Reap pending-deletion marks: purge tags...
 * `attach`: Ingest a scan report produced upstream and...
@@ -74,6 +75,29 @@ $ knock promote [OPTIONS] {directory}
 * `-v, --verbose`: Unfold per-operation detail in text output.
 * `-j, --concurrency <int range>`: Max parallel entries (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
 * `--report-json`: Emit the report as JSON to stdout.
+* `--help`: Show this message and exit.
+
+## `knock admit`
+
+Admit an image already in the registry where it is, without copying it.
+
+The report, the verdict and the image are signed on that same digest. Nothing is copied, tagged
+or stamped, and a signed statement says that knock did not place the image. The repository must
+be declared in KNOCK_ADMIT_IN_PLACE, and the report must conclude `accepted`.
+
+**Usage**:
+
+```console
+$ knock admit [OPTIONS] {image_ref}
+```
+
+**Arguments**:
+
+* `image_ref <str>`: The image, by digest: registry/repository@sha256:…, no tag.  [required]
+
+**Options**:
+
+* `--report <path>`: The regis report that judged this digest.  [required]
 * `--help`: Show this message and exit.
 
 ## `knock sign-verdicts`
@@ -148,8 +172,9 @@ With KNOCK_LOG_FORMAT=json, stdout is one JSON document: `apiVersion` (knock.io/
 the exit code non-zero) and `outcomes` — one per image, with
 `image_ref`, `digest`, `covered`, `policy`, `signed` (with --signed), `sbom` and
 `sbom_formats` (with --sbom: the SBOM formats found, e.g. ["cyclonedx-json", "spdx-json"]),
-and `error`. A probe that did not run is null. Within one apiVersion, fields are only added;
-a removal, rename or change of meaning bumps it. Schema: docs/reference/schemas/coverage-report.
+`admitted_in_place` (with --in-place) and `error`. A probe that did not run is null. Within one
+apiVersion, fields are only added; a removal, rename or change of meaning bumps it. Schema:
+docs/reference/schemas/coverage-report.
 
 **Usage**:
 
@@ -164,6 +189,7 @@ $ knock audit [OPTIONS]
 * `--signed`: Also probe each stamped image for a signed attestation referrer.
 * `--fail-on-unsigned`: Exit non-zero if any stamped image is unsigned, or if there is nothing to audit (implies --signed).
 * `--sbom`: Also probe each stamped image for a package SBOM referrer.
+* `--in-place`: Also check whether each unstamped image was admitted in place (`knock admit`), and do not count it as a gap. Verifies the signature: needs KNOCK_ATTEST_SIGNER.
 * `--limit <int range>`: Stop after N images per shard — bounded smoke-check / walk benchmark over a slice. Not allowed with a --fail-on gate.  [x>=1]
 * `-j, --concurrency <int range>`: Max parallel reads (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
 * `--shard-index <int range>`: This shard's 0-based index, required with --shard-count above 1 (pass $JOB_COMPLETION_INDEX in an Indexed Job).  [x>=0]

@@ -35,6 +35,7 @@ from knock.domain.gate import (
     reconcile_plan_json_schema,
     staged_rebuilds_json_schema,
 )
+from knock.domain.in_place import in_place_report_json_schema
 from knock.domain.mirror_policy import mirror_policy_json_schema
 from knock.domain.placement_exception import exception_report_json_schema
 from knock.domain.rejudgment import rejudgments_json_schema, signed_verdicts_json_schema
@@ -65,6 +66,10 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
     "exception-report": (
         exception_report_json_schema,
         "Exception attestation predicate (in-toto SCAI v0.3)",
+    ),
+    "in-place-report": (
+        in_place_report_json_schema,
+        "Admission in place attestation predicate (in-toto SCAI v0.3)",
     ),
     "reconcile-plan": (reconcile_plan_json_schema, "ReconcilePlan (the gate's plan file)"),
     "staged-rebuilds": (

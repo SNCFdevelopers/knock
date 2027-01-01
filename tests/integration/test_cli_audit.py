@@ -352,3 +352,11 @@ def test_audit_text_summary_names_the_perimeter(
         "perimeter=prefix(lib)"
         in runner.invoke(app, ["audit", "--repository-prefix", "lib"]).stdout
     )
+
+
+def test_audit_in_place_needs_a_signer(
+    monkeypatch: pytest.MonkeyPatch, fake_bin_path: Path
+) -> None:
+    monkeypatch.setenv("KNOCK_REGISTRIES", '{"r": {"host": "harbor.corp"}}')
+    result = runner.invoke(app, ["audit", "--in-place"])
+    assert isinstance(result.exception, ConfigError)

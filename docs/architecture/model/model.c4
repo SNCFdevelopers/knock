@@ -43,6 +43,10 @@ model {
         description "The verify command: reads knock’s facts for a digest (signed scan attestation, stamp, SBOM referrer) and produces a single exit-0/1 gate verdict."
         technology "Typer"
       }
+      cliAdmit = component "admit (Typer)" {
+        description "Thin entrypoint: reads the report and admits an image already in the registry."
+        technology "Typer"
+      }
       cliSignVerdicts = component "sign-verdicts (Typer)" {
         description "Thin entrypoint: reads the Rejudgments document and its reports, writes SignedVerdicts."
         technology "Typer"
@@ -117,6 +121,10 @@ model {
       }
       ucPublisher = component "publisher (Python)" {
         description "The last step of a placement, shared by reconcile and promote: places an image (writes its tag), places it by exception (signs the exception, then writes the tag), or admits it (signs the report, the verdict and the image, then writes the tag)."
+        technology "Python"
+      }
+      ucAdmit = component "admit (use case) (Python)" {
+        description "Admits an image where it is, without a copy (ADR 0079): checks that the repository is declared, that the report accepts this digest and that a stamp is backed by a signed lineage, then hands the image to the publisher."
         technology "Python"
       }
       ucSignVerdicts = component "sign_verdicts (Python)" {
@@ -338,12 +346,14 @@ model {
   knock.knockCli.cliMain -> knock.knockCli.cliAttach "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliGc "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliVerify "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliAdmit "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliSignVerdicts "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliScan "Registers the command group (knock-oci[scan]) [Typer]"
   knock.knockCli.cliAudit -> knock.knockCli.cliDi "Builds the composition root [Python]"
   knock.knockCli.cliAudit -> knock.knockCli.ucAudit "Runs the audit [Python]"
   knock.knockCli.ucAudit -> knock.knockCli.domCoverage "Classifies each image [Python]"
   knock.knockCli.ucAudit -> knock.knockCli.portRegistry "Catalog-walks + reads annotations [Protocol]"
+  knock.knockCli.ucAudit -> knock.knockCli.portAttestor "Verifies an admission in place [Protocol]"
   knock.knockCli.ucAudit -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.cliAttach -> knock.knockCli.cliDi "Builds the composition root [Python]"
   knock.knockCli.cliAttach -> knock.knockCli.ucAttach "Runs the ingest [Python]"
@@ -359,6 +369,8 @@ model {
   knock.knockCli.cliGc -> knock.knockCli.ucGc "Runs the gc [Python]"
   knock.knockCli.cliGc -> knock.knockCli.portClock "Reads now() [Protocol]"
   knock.knockCli.cliVerify -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliAdmit -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliAdmit -> knock.knockCli.ucAdmit "Runs the admission [Python]"
   knock.knockCli.cliSignVerdicts -> knock.knockCli.cliDi "Builds the composition root [Python]"
   knock.knockCli.cliVerify -> knock.knockCli.ucVerify "Runs the gate evaluation [Python]"
   knock.knockCli.cliSignVerdicts -> knock.knockCli.ucSignVerdicts "Runs the signing [Python]"
@@ -414,6 +426,10 @@ model {
   knock.knockCli.ucSignVerdicts -> knock.knockCli.portAttestor "Reads the admission signature, lineage and verdicts, signs the report and the new verdict [Protocol]"
   knock.knockCli.ucSignVerdicts -> knock.knockCli.portClock "Dates the signature [Protocol]"
   knock.knockCli.ucSignVerdicts -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucAdmit -> knock.knockCli.portRegistry "Reads the stamp of the image [Protocol]"
+  knock.knockCli.ucAdmit -> knock.knockCli.portAttestor "Reads the admission signature, lineage and verdicts [Protocol]"
+  knock.knockCli.ucAdmit -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucAdmit -> knock.knockCli.ucPublisher "Hands over the judged image [Python]"
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucPublisher "Hands over each landed image [Python]"
   knock.knockCli.ucPublisher -> knock.knockCli.portRegistry "Writes the tag, last [Protocol]"
   knock.knockCli.ucPublisher -> knock.knockCli.portAttestor "Signs the report, the verdict and the image, or the exception [Protocol]"

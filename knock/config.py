@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +19,9 @@ from knock.domain.mirror_policy import REGIS_NAMESPACE, Archive
 from knock.domain.sbom import FORMAT_MEDIA_TYPES
 from knock.domain.scan.refs import registry_host
 from knock.errors import ConfigError
+
+# A host, a namespace or a repository: no tag, no trailing slash.
+RepositoryPrefix = Annotated[str, Field(pattern=r"^[^/:@\s]+(:\d+)?(/[^/:@\s]+)*$")]
 
 
 class RegistryConfig(BaseModel):
@@ -456,6 +459,16 @@ class Settings(BaseSettings):
             '`{"key": "<public key file or KMS URI>"}` or `{"identity": "<regexp>", '
             '"oidc_issuer": "<URL>"}`. `knock verify` reads their verdicts, and `knock '
             "sign-verdicts` the lineage they signed. Never used for the image signature."
+        ),
+    )
+
+    admit_in_place: list[RepositoryPrefix] = Field(
+        default_factory=list,
+        description=(
+            "JSON list of the repositories whose images `knock admit` may admit where they are, "
+            "without a copy. Each value is a host, a namespace or a repository, e.g. "
+            '`["registry.example/apps"]`. Empty ⇒ `knock admit` refuses every image: the only way '
+            "in is a policy."
         ),
     )
 

@@ -4,6 +4,7 @@ Task-oriented guides — each solves one concrete problem against a running knoc
 
 - [Verify a published stamp](verify-published-stamp.md) — read the stamp, fetch the SBOM and verify the signature on a live public image, with stock tools and no account.
 - [Gate a promotion or CI step with knock verify](verify-gate.md) — turn knock's signed scan attestation, provenance stamp, and SBOM referrer into a single exit-0/1 gate with `knock verify`.
+- [Admit an image where it is](admit-in-place.md) — admit an in-house image on its own digest, without copying it, with `knock admit`.
 - [Sign the verdict of a re-judgment](sign-a-rejudgment.md) — record on placed images what a changed playbook now says of them, with `knock sign-verdicts`.
 - [Attach a scan result](attach-scan.md) — ingest an upstream SARIF report as a signed OCI referrer; use `--fail-on` as a severity CI gate.
 - [GC superseded scan referrers](gc-scan-referrers.md) — reap stale scan referrers with `knock gc`, keeping the newest per (tool, format).

@@ -75,6 +75,11 @@ date in the future, so a forged verdict ages like any other, but its signer can 
 - **Images from other registries.** The Kyverno example checks only the images its
   `matchImageReferences` covers. It lets every other image run: refuse other registries with a policy
   of their own.
+- **Images admitted in place.** `knock admit` opens a second way in, which passes through no policy. The
+  list in `KNOCK_ADMIT_IN_PLACE` prevents a mistake. It does not stop whoever holds the admission key,
+  nor whoever can change the settings of the job. An external image pushed to a declared repository
+  can be admitted there, if its report accepts it. knock signs that it did not place the image, not
+  where the image comes from.
 - **A rebuild that inherits its verdict.** A rebuild that only adds to its source is not judged
   again. A flaw that the added content brings is not in the report. The next analysis of the placed
   image can find it.

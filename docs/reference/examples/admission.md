@@ -4,7 +4,7 @@ The consumer side of the [verdict](../../explanation/attestations.md#the-admissi
 
 | Check | What it reads | Key | What it proves |
 |---|---|---|---|
-| Admission | the image signature, of type `https://sigstore.dev/cosign/sign/v1` | `admission` only | knock placed this digest on an accepted verdict. It never expires and is never removed |
+| Admission | the image signature, of type `https://sigstore.dev/cosign/sign/v1` | `admission` only | knock admitted this digest on an accepted verdict, placed by knock or [in place](../../how-to/admit-in-place.md). It never expires and is never removed |
 | Verdict | the last SLSA Verification Summary Attestation (`https://slsa.dev/verification_summary/v1`) | `admission` or `orchestrator` | the last judgment of this digest still accepts it. It does not say that knock admitted it |
 
 Neither check is enough alone. Without the first, an image that never went through admission gets in with a `PASSED` from the orchestrator. Without the second, an admitted image stays accepted after a `FAILED`.
@@ -22,7 +22,7 @@ Neither check is enough alone. Without the first, an image that never went throu
 
 Adapt four things to your environment: `matchImageReferences` (your front-door registry), the two public keys, and the `720h` window (your max-age). If nobody judges your images again, remove the `orchestrator` attestor from both places. Never add it to the admission check.
 
-Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It needs images admitted by knock (`admit: true` with `evidence.report` in the plan). The result of `knock attach --fail-on` is not a verdict: when it is the last one signed on an image, this policy refuses the image. It also refuses an image [placed by exception](../../explanation/attestations.md#an-image-placed-by-exception), which carries neither an image signature nor a verdict. To let such an image run, add an exception on the cluster side, with a Kyverno `PolicyException` (off by default: `--enablePolicyException`).
+Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It needs images admitted by knock (`admit: true` with `evidence.report` in the plan, or [`knock admit`](../../how-to/admit-in-place.md) for an image already in the registry). The result of `knock attach --fail-on` is not a verdict: when it is the last one signed on an image, this policy refuses the image. It also refuses an image [placed by exception](../../explanation/attestations.md#an-image-placed-by-exception), which carries neither an image signature nor a verdict. To let such an image run, add an exception on the cluster side, with a Kyverno `PolicyException` (off by default: `--enablePolicyException`).
 
 ## What it checks, and when
 

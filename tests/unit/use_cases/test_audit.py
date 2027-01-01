@@ -8,6 +8,7 @@ import pytest
 
 from knock.config import RegistryConfig
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE
+from knock.domain.in_place import build_in_place_statement
 from knock.domain.scan.refs import pin_to_digest
 from knock.domain.sharding import owns
 from knock.errors import ConfigError, RegctlError
@@ -15,10 +16,12 @@ from knock.ports.registry import Referrer
 from knock.use_cases import audit as audit_module
 from knock.use_cases.audit import (
     AuditShard,
+    CoverageReport,
     audit_coverage,
     audit_exit_code,
     coverage_report_json_schema,
 )
+from tests.fakes.attestor import FakeAttestor
 from tests.fakes.registry import FakeRegistryPort
 
 _ROSTER = {"harbor": RegistryConfig(host="harbor.example")}
@@ -1013,3 +1016,58 @@ def test_a_gate_refuses_a_prefix_that_matches_nothing() -> None:
         _audit(_two_projects(), repository_prefix="missing", require_repositories=True)
     # Without a gate, an empty perimeter is an empty report, not an error.
     assert _audit(_two_projects(), repository_prefix="missing").counts.scanned == 0
+
+
+def _in_place_report(attestor: FakeAttestor | None, *, referrer: bool = True) -> CoverageReport:
+    subject = _pinned(f"{_REPO}:7.2")
+    return audit_coverage(
+        registry=_reg(referrers={subject: [_cosign_ref(subject)]} if referrer else {}),
+        roster=_ROSTER,
+        only_registry=None,
+        label_prefix="io.knock",
+        check_in_place=True,
+        attestor=attestor,
+    )
+
+
+def _says_in_place() -> dict[str, list[dict[str, object]]]:
+    subject = _pinned(f"{_REPO}:7.2")
+    return {subject: [build_in_place_statement(subject_name=subject, subject_digest="sha256:x")]}
+
+
+def test_in_place_tells_an_admitted_image_from_a_gap() -> None:
+    report = _in_place_report(FakeAttestor(image_signed=True, statements=_says_in_place()))
+    by = {o.image_ref: o.admitted_in_place for o in report.outcomes}
+    assert by == {f"{_REPO}:7.1": None, f"{_REPO}:7.2": True}
+    assert (report.counts.uncovered, report.counts.admitted_in_place) == (1, 1)
+    assert audit_exit_code(report, fail_on_uncovered=True) == 0
+
+
+@pytest.mark.parametrize(
+    "attestor",
+    [
+        FakeAttestor(image_signed=False, statements=_says_in_place()),  # not by the admission key
+        FakeAttestor(image_signed=True),  # admitted through knock, then lost its stamp
+    ],
+)
+def test_in_place_needs_the_signature_and_the_statement(attestor: FakeAttestor) -> None:
+    report = _in_place_report(attestor)
+    assert report.counts.admitted_in_place == 0
+    assert audit_exit_code(report, fail_on_uncovered=True) == 1
+
+
+def test_in_place_verifies_nothing_on_a_bare_image() -> None:
+    attestor = FakeAttestor(image_signed=True)
+    assert _in_place_report(attestor, referrer=False).counts.admitted_in_place == 0
+    assert attestor.signature_verified == []
+
+
+def test_in_place_reports_what_it_could_not_verify() -> None:
+    report = _in_place_report(FakeAttestor(fail=True))
+    assert report.counts.errored == 1
+    assert audit_exit_code(report, fail_on_uncovered=False) == 2
+
+
+def test_in_place_needs_a_signer() -> None:
+    with pytest.raises(ConfigError, match="KNOCK_ATTEST_SIGNER"):
+        _in_place_report(None)

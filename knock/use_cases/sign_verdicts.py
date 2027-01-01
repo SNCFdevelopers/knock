@@ -38,6 +38,7 @@ from knock.domain.rejudgment import (
 from knock.domain.verdict import (
     PASSED,
     VSA_PREDICATE_TYPE,
+    ReadVerdict,
     build_verdict_statement,
     canonical_digest,
     cites,
@@ -108,11 +109,7 @@ def sign_verdicts(
                     "not-admitted",
                 ), 1
             # Sending an entry again is safe: an orchestrator may stop before it records this.
-            current = latest_verdict(
-                v
-                for v in read_verdicts(signer.trusted_predicates(image, VSA_PREDICATE_TYPE))
-                if v.rests_on_regis
-            )
+            current = last_verdict(signer, image)
             if (
                 current is not None
                 and current.verification_result == entry.result
@@ -150,6 +147,12 @@ def sign_verdicts(
         document=SignedVerdicts(entries=[verdict for verdict, _code in done]),
         exit_code=max((code for _verdict, code in done), default=0),
     )
+
+
+def last_verdict(attestor: AttestorPort, image: str) -> ReadVerdict | None:
+    """The verdict in force on `image`, from any trusted signer. A scan threshold is not one."""
+    signed = read_verdicts(attestor.trusted_predicates(image, VSA_PREDICATE_TYPE))
+    return latest_verdict(v for v in signed if v.rests_on_regis)
 
 
 def _attest_report(attestor: AttestorPort, image: str, digest: str, judged: JudgedReport) -> str:
