@@ -20,7 +20,7 @@ Without `--require`, `verify` checks the two facts a reader needs together:
 | Check | What it proves | What it does not prove |
 |---|---|---|
 | `image-signature` | knock **admitted** this digest: placed on an accepted verdict, signed by the admission signer alone | that the verdict still holds: a signature is never removed |
-| `verdict` | the **last judgment** of this digest says `PASSED`, on findings younger than `--max-age` | that knock admitted it: the signer of re-judgments can sign it too |
+| `verdict` | the **last judgment** of this digest names this repository and says `PASSED`, on findings younger than `--max-age` | that knock admitted it: the signer of re-judgments can sign it too |
 
 ```bash
 knock verify registry.example.com/lib/redis@sha256:abc…
@@ -33,7 +33,16 @@ verify PASS
 ```
 
 An image that was never admitted fails the first check, even with a `PASSED` from the orchestrator.
-An admitted image whose last verdict is `FAILED` fails the second.
+An admitted image whose last verdict is `FAILED` fails the second. So does an admitted image that
+somebody copied under another name, because its verdict names the repository it was admitted in:
+
+```text
+✗ verdict: verdict names registry.example.com/lib/redis, not registry.example.com/lib/nginx
+✓ image-signature: verified image signature (admitted)
+verify FAIL
+```
+
+Only `verdict` and `scan-threshold` carry a name. `--require image-signature` alone accepts that copy.
 
 `--require` replaces these two checks with the facts you name. `--require verdict` alone is still
 possible: it then says nothing about the admission.
@@ -219,6 +228,24 @@ export KNOCK_ATTEST_VERDICT_SIGNERS='[{"key": "/etc/knock/orchestrator.pub"}]'
 The list adds to `KNOCK_ATTEST_SIGNER` for `verdict` and `scan-threshold`. It never counts for
 `image-signature`. A listed signer that cannot be read, such as a missing key file, is an error
 (exit 2): its verdict may be the refusal.
+
+### Read a replicated registry
+
+A registry that replicates another one serves the same verdicts under another name, so `verify`
+refuses them. Declare what the replica stands for:
+
+```bash
+export KNOCK_VERIFY_REMAP_IDENTITY='[
+  {"prefix": "mirror.example.com/cache", "signed_prefix": "registry.example.com"}
+]'
+
+# accepts a verdict that names registry.example.com/lib/redis
+knock verify mirror.example.com/cache/lib/redis@sha256:abc…
+```
+
+Each value is a host, a namespace or a repository. The rest of the name must still match: a `redis`
+copied over `nginx` is refused in the replica too. This is the `remapIdentity` rule of
+[containers-policy.json](https://manpages.debian.org/bookworm/golang-github-containers-image/containers-policy.json.5).
 
 ## 5. Roster-driven authentication
 

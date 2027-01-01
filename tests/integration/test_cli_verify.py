@@ -41,6 +41,7 @@ def _vsa(result: str, *, signed_at: str) -> dict[str, Any]:
     return {
         "predicateType": "https://slsa.dev/verification_summary/v1",
         "predicate": {
+            "resourceUri": f"oci://{REF}",
             "timeVerified": "2027-01-01T08:00:00Z",
             "timestamp": signed_at,
             "verificationResult": result,
@@ -104,3 +105,31 @@ def test_without_a_signer_the_default_names_both_checks(monkeypatch):
     result = _verify(monkeypatch, None)
     assert isinstance(result.exception, ConfigError)
     assert "image-signature,verdict" in str(result.exception)
+
+
+# --- the repository a verdict names (#439) ---
+
+
+def _copied_from(repository: str) -> FakeAttestor:
+    vsa = _vsa("PASSED", signed_at="2027-01-01T09:00:00Z")
+    vsa["predicate"]["resourceUri"] = f"oci://{repository}@sha256:{'a' * 64}"
+    return FakeAttestor(image_signed=True, statements={REF: [vsa]})
+
+
+def test_an_admitted_image_copied_under_another_name_is_refused(monkeypatch):
+    result = _verify(monkeypatch, _copied_from("reg.example/redis"))
+    assert result.exit_code == 1
+    assert "✗ verdict: verdict names reg.example/redis, not reg.example/app" in result.stdout
+    assert "✓ image-signature" in result.stdout
+
+
+def test_a_replica_passes_once_its_prefix_is_declared(monkeypatch):
+    replicated = _copied_from("origin.example/prod/app")
+    assert _verify(monkeypatch, replicated).exit_code == 1
+    monkeypatch.setenv(
+        "KNOCK_VERIFY_REMAP_IDENTITY",
+        '[{"prefix": "reg.example", "signed_prefix": "origin.example/prod"}]',
+    )
+    assert _verify(monkeypatch, replicated).exit_code == 0
+    # A declared prefix does not let one image pass for another.
+    assert _verify(monkeypatch, _copied_from("origin.example/prod/redis")).exit_code == 1

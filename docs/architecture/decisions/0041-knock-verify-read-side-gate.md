@@ -8,6 +8,7 @@ Accepted. Amended by [50. knock signs the image at admission](0050-knock-signs-t
 knock now places the image signature for `admit: true` policies; enforcing it stays outside knock.
 Amended by [76. Require the admission with the verdict](0076-require-the-admission-with-the-verdict.md):
 the default checks the image signature and the verdict.
+Amended by [78. A verdict holds in the repository it names](0078-a-verdict-holds-in-the-repository-it-names.md).
 
 Builds on [15. Sign the knock attach scan referrer](0015-scan-attestation.md),
 [21. `attach --fail-on` severity CI gate](0021-attach-fail-on-gate.md),

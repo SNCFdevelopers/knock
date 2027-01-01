@@ -52,6 +52,7 @@ def verify(
         max_age=parse_duration(max_age),
         roster=container.settings.registries,
         registry_override=registry_name,
+        remap_identity=container.settings.verify_remap_identity,
     )
     render_verify_report(report, fmt=output, stream=sys.stdout)
     raise typer.Exit(verify_exit_code(report))

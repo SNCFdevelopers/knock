@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,11 +17,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from knock.domain.deletion_mode import DeletionMode
 from knock.domain.mirror_policy import REGIS_NAMESPACE, Archive
 from knock.domain.sbom import FORMAT_MEDIA_TYPES
-from knock.domain.scan.refs import registry_host
+from knock.domain.scan.refs import RepositoryPrefix, registry_host
+from knock.domain.verify import IdentityRemap
 from knock.errors import ConfigError
-
-# A host, a namespace or a repository: no tag, no trailing slash.
-RepositoryPrefix = Annotated[str, Field(pattern=r"^[^/:@\s]+(:\d+)?(/[^/:@\s]+)*$")]
 
 
 class RegistryConfig(BaseModel):
@@ -469,6 +467,17 @@ class Settings(BaseSettings):
             "without a copy. Each value is a host, a namespace or a repository, e.g. "
             '`["registry.example/apps"]`. Empty ⇒ `knock admit` refuses every image: the only way '
             "in is a policy."
+        ),
+    )
+
+    verify_remap_identity: list[IdentityRemap] = Field(
+        default_factory=list,
+        description=(
+            "JSON list of the replicas `knock verify` reads, each "
+            '`{"prefix": "<where images are read>", "signed_prefix": "<what their verdicts '
+            'name>"}`. A verdict must name the repository it is read in: name here a registry '
+            "that replicates another one. Each value is a host, a namespace or a repository. "
+            "Same meaning as `remapIdentity` in containers-policy.json(5)."
         ),
     )
 

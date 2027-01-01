@@ -6,6 +6,8 @@ VSAs (#389), each its own kind: `verdict` the ones that rest on a regis report,
 `scan-threshold` the ones `knock attach --fail-on` signs. The last one signed of the kind must
 say `PASSED`, and its findings be younger than `--max-age` (a VSA has no expiry field: its reader
 decides). Dated in the future, it is refused.
+It must also name the repository the image is read from: a signature binds a digest, so
+without that an admitted image passes for another one it was copied over (ADR 0078).
 Without `--require`, a reader checks two things (ADR 0076): knock admitted the image, and the last
 verdict still says `PASSED`. Neither replaces the other: a re-judgment has its own signer, who does
 not admit.
@@ -21,7 +23,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from pydantic import BaseModel, ConfigDict, Field
+
+from knock.domain.in_place import is_declared
 from knock.domain.placement_exception import PlacementException
+from knock.domain.scan.refs import RepositoryPrefix
 from knock.domain.verdict import PASSED, ReadVerdict, latest_verdict
 from knock.errors import ConfigError
 
@@ -36,6 +42,28 @@ class Requirement(enum.StrEnum):
 
 
 DEFAULT_REQUIRE = f"{Requirement.image_signature.value},{Requirement.verdict.value}"
+
+
+class IdentityRemap(BaseModel):
+    """A replica, and the name its verdicts were signed under. Same meaning as `remapIdentity` in
+    containers-policy.json(5): both are a host, a namespace or a repository."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    prefix: RepositoryPrefix = Field(description="Where images are read, e.g. `mirror.example`.")
+    signed_prefix: RepositoryPrefix = Field(
+        description="What the verdicts name instead, e.g. `registry.example/prod`."
+    )
+
+
+def accepted_repositories(repository: str, remaps: Sequence[IdentityRemap]) -> tuple[str, ...]:
+    """The names a verdict read in `repository` may carry: its own, then the ones it replicates."""
+    replicated = (
+        remap.signed_prefix + repository.removeprefix(remap.prefix)
+        for remap in remaps
+        if is_declared(repository, [remap.prefix])
+    )
+    return (repository, *replicated)
 
 
 _DURATION_RE = re.compile(r"^(\d+)([dhms])$")
@@ -119,7 +147,11 @@ def _exception_outcome(exceptions: Sequence[PlacementException]) -> RequirementO
 
 
 def _vsa_outcome(
-    requirement: Requirement, verdicts: list[ReadVerdict], max_age: timedelta, now: datetime
+    requirement: Requirement,
+    verdicts: list[ReadVerdict],
+    max_age: timedelta,
+    now: datetime,
+    repositories: Sequence[str],
 ) -> RequirementOutcome:
     """The last VSA signed of one kind; `verdicts` holds no other."""
     label = requirement.value
@@ -135,6 +167,11 @@ def _vsa_outcome(
             requirement,
             False,
             f"{label} {newest.verification_result} dated in the future: {postdated}",
+        )
+    if newest.repository not in repositories:
+        named = newest.repository or "no repository"
+        return RequirementOutcome(
+            requirement, False, f"{label} names {named}, not {' or '.join(repositories)}"
         )
     age = max(now - newest.time_verified, timedelta(0))
     if newest.verification_result != PASSED:
@@ -162,6 +199,7 @@ def evaluate(
     verdicts: list[ReadVerdict],
     max_age: timedelta,
     now: datetime,
+    repositories: Sequence[str],
     image_signed: bool = False,
     exceptions: Sequence[PlacementException] = (),
 ) -> VerifyReport:
@@ -170,10 +208,10 @@ def evaluate(
         outcomes.append(_stamp_outcome(stamp_present))
     if Requirement.verdict in requirements:
         judged = [v for v in verdicts if v.rests_on_regis]
-        outcomes.append(_vsa_outcome(Requirement.verdict, judged, max_age, now))
+        outcomes.append(_vsa_outcome(Requirement.verdict, judged, max_age, now, repositories))
     if Requirement.scan_threshold in requirements:
         scans = [v for v in verdicts if v.is_scan_threshold]
-        outcomes.append(_vsa_outcome(Requirement.scan_threshold, scans, max_age, now))
+        outcomes.append(_vsa_outcome(Requirement.scan_threshold, scans, max_age, now, repositories))
     if Requirement.sbom in requirements:
         outcomes.append(_sbom_outcome(sbom_present))
     if Requirement.image_signature in requirements:

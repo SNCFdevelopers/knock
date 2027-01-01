@@ -12,6 +12,7 @@ Amended by [72. Only a judged artifact is admitted](0072-only-a-judged-artifact-
 a severity threshold is read as `scan-threshold`, not as a verdict.
 Amended by [75. The last verdict signed wins](0075-the-last-verdict-signed-wins.md): readers order
 verdicts by the time they were signed, not by `timeVerified`.
+Amended by [78. A verdict holds in the repository it names](0078-a-verdict-holds-in-the-repository-it-names.md).
 
 ## Context
 

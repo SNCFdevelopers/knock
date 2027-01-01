@@ -91,7 +91,7 @@ standard predicate, not a knock schema.
 | `verifier.version` | regis and each analyzer tool, from the report's `producers` |
 | `timeVerified` | the report's `request.timestamp`: a verdict is never younger than its findings |
 | `timestamp` | when knock signed the verdict, which orders the verdicts of one digest (not a SLSA field) |
-| `resourceUri` | `oci://<destination>@<digest>` |
+| `resourceUri` | `oci://<destination>@<digest>`: a reader refuses the verdict in another repository ([ADR 0078](../architecture/decisions/0078-a-verdict-holds-in-the-repository-it-names.md)) |
 | `policy` | the `source` URI and digest of the report's first playbook (`playbooks[0]`), else its `ruleset_hash` |
 | `inputAttestations` | the signed report: its predicate type and the digest of its canonical JSON |
 | `verificationResult` | `PASSED`: the orchestrator approved the image and its report concludes `accepted` |

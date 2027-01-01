@@ -152,6 +152,13 @@ class ReadVerdict(BaseModel):
         return None
 
     @property
+    def repository(self) -> str:
+        """The repository `resourceUri` names (see `resource_uri`), "" when it names none."""
+        scheme, _, rest = self.resource_uri.partition("://")
+        repository, _, digest = rest.partition("@")
+        return repository if scheme == "oci" and digest else ""
+
+    @property
     def rests_on_regis(self) -> bool:
         """A regis verdict: the VSA names the regis report it was reached on.
 
