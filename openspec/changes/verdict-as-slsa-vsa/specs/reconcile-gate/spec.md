@@ -7,7 +7,7 @@ SHALL sign, after the report and before the image signature, an in-toto statemen
 type `https://slsa.dev/verification_summary/v1` on the placed digest. Its `verificationResult`
 SHALL be `PASSED`, its `policy` SHALL name the playbook the report applied, and its
 `inputAttestations` SHALL name the report. knock SHALL withhold (or `promote` refuse) an entry
-whose report names no playbook.
+whose report names no playbook, or was judged on more than one: a VSA names a single policy.
 
 #### Scenario: An admitted image carries report, verdict, signature
 
@@ -19,3 +19,9 @@ whose report names no playbook.
 
 - **WHEN** the named report has neither `playbook.source` nor `playbook.ruleset_hash`
 - **THEN** the operation is reported `withheld` with reason `report-mismatch`
+
+#### Scenario: A report judged on several playbooks is withheld
+
+- **WHEN** the `playbooks` of the named report hold more than one entry
+- **THEN** the operation is reported `withheld` with reason `report-mismatch`, and `promote` refuses
+  such an entry before it copies anything

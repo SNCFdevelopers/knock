@@ -297,7 +297,8 @@ def test_promoting_twice_changes_nothing() -> None:
     )
 
     assert report.status == "ok" and report_exit_code(report) == 0
-    assert registry.copied_with_referrers == [] and TAG_WRITE not in registry.copied
+    # nothing lands again; the tag is only written onto the digest it already names
+    assert registry.copied == [TAG_WRITE, ALIAS_WRITE]
     assert attestor.signed == []  # already signed: not signed again
     assert _ops(report)[0].kind == "skipped"
 

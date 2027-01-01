@@ -16,7 +16,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from knock.config import (
     CACertSource,
@@ -27,10 +26,9 @@ from knock.config import (
     resolve_mirror,
     resolve_registry,
 )
-from knock.domain.admission_report import build_report_statement
+from knock.domain.admission import JudgedReport, ReportRefusedError
 from knock.domain.attestation import (
     COSIGN_ATTESTATION_ARTIFACT_TYPE,
-    DEFAULT_BUILDER_ID,
     build_lineage_statement,
 )
 from knock.domain.collision import AliasTarget
@@ -85,7 +83,6 @@ from knock.domain.transforms.render import (
     validate_transform_steps,
     without_set_user_on_non_root,
 )
-from knock.domain.verdict import admission_mismatch, admission_verdict, build_verdict_statement
 from knock.errors import (
     BuildkitError,
     ConfigError,
@@ -100,6 +97,7 @@ from knock.ports.image_builder import BuildRequest, ImageBuilderPort
 from knock.ports.registry import ImageInfo, Referrer, RegistryPort
 from knock.ports.reporter import Counts, ErrorInfo, OperationEvent, OperationKind, Reporter
 from knock.ports.sbom import SbomGeneratorPort
+from knock.use_cases.publisher import LandedImage, Publisher
 from knock.use_cases.registry_session import ensure_registry_session
 from knock.use_cases.report import (
     Operation,
@@ -667,11 +665,9 @@ def _apply_plan(
         out_tag: str,
         source_digest: str,
         source_tag: str,
-        sign: bool,
         repo: str = plan.dest_repo,
         order: RemediationOrder | None = None,
         skipped: list[SkippedStep] | None = None,
-        report: Any = None,
     ) -> None:
         assert attestor is not None  # callers guard on attestor before calling
         subject = f"{repo}@{out_digest}"
@@ -711,40 +707,11 @@ def _apply_plan(
         # local/0023). A digest placed without any needs none: there is nothing to retract.
         if plan.expanded.declarations:
             _attest_declarations(subject, out_tag=out_tag, out_digest=out_digest)
-        # Admission is the last act: the image is signed only once its attestations are
-        # placed, and only when the policy asserts admission. Never unsigned afterwards.
-        if sign and plan.policy.spec.admit:
-            # what the admission was judged on (#376), and the verdict reached on it, as a
-            # SLSA VSA (#389)
-            if report is None:
-                # `plan` refuses an ungated admission and the gate withholds an operation
-                # without its report.
-                raise InternalError(f"{subject} reached admission without a report")
-            subject_name = f"{plan.dest_repo}:{out_tag}"
-            ref = attestor.attest(
-                subject,
-                build_report_statement(
-                    subject_name=subject_name, subject_digest=out_digest, report=report
-                ),
-            )
-            attestor.attest(
-                subject,
-                build_verdict_statement(
-                    subject_name=subject_name,
-                    subject_digest=out_digest,
-                    verdict=admission_verdict(
-                        report=report,
-                        repository=repo,
-                        digest=out_digest,
-                        verifier_id=attest_builder_id or DEFAULT_BUILDER_ID,
-                        now=now,
-                        report_attestation=ref.referrer_digest,
-                    ),
-                ),
-            )
-            attestor.sign(subject)
 
     dest_repo = plan.dest_repo
+    publisher = Publisher(
+        registry=registry, attestor=attestor, verifier_id=attest_builder_id, now=now
+    )
     stage_repo = (
         staged_repository(
             dest_repo, destination_host=plan.config.host, staging_host=staging.config.host
@@ -761,8 +728,8 @@ def _apply_plan(
 
     # (variant, out_tag) → the remediation the approved plan orders for that import
     orders: dict[tuple[str, str], RemediationOrder] = {}
-    # (variant, out_tag) → the regis report the approved plan hands for that import
-    reports: dict[tuple[str, str], Any] = {}
+    # (variant, out_tag) → the report the approved plan hands for an import the policy admits
+    judged: dict[tuple[str, str], JudgedReport] = {}
 
     def _held(w: _ImportWork) -> bool:
         return staging is not None and stages(
@@ -884,15 +851,18 @@ def _apply_plan(
                         out_tag=w.out_tag,
                         source_digest=source[w.src_tag].digest,
                         source_tag=w.src_tag,
-                        report=reports.get((w.variant, w.out_tag)),
-                        # under the gate, only approved operations reach this point; a held
-                        # image is not admitted yet: promote signs it, in the destination
-                        sign=not held,
                         repo=repo,
                         order=order,
                         skipped=skipped,
                     )
-                registry.copy(f"{repo}@{out_digest}", f"{repo}:{w.out_tag}")
+                landed = LandedImage(repository=repo, tag=w.out_tag, digest=out_digest)
+                if plan.policy.spec.admit and not held:
+                    # Always there: `plan` refuses an ungated admission, and the gate withholds
+                    # an operation without a report it can rest on.
+                    publisher.admit(landed, judged[(w.variant, w.out_tag)])
+                else:
+                    # A held image is not admitted yet: promote does it, in the destination.
+                    publisher.place(landed)
                 if held and staging is not None:
                     # Last, once the image is in place: an entry promises an
                     # image that is complete in staging.
@@ -947,7 +917,8 @@ def _apply_plan(
             out_digest: str | None = None
             if not dry_run_tags:
                 out_digest = mirror_digests[w.out_tag]
-                # to_sign is empty unless an attestor is configured
+                # to_sign is empty unless an attestor is configured. Attested, never signed: a
+                # kept digest was not judged this round.
                 _attest(
                     out_digest,
                     variant=w.variant,
@@ -955,9 +926,6 @@ def _apply_plan(
                     out_tag=w.out_tag,
                     source_digest=mirror[w.out_tag].base_digest,
                     source_tag=w.src_tag,
-                    # A signature means "this digest was judged and approved"; a kept digest
-                    # was not judged this round, so it is attested, never signed.
-                    sign=False,
                 )
             op = Operation(
                 kind="attested",
@@ -1234,13 +1202,12 @@ def _apply_plan(
             if admitted_op and gate.approved is not None and plan.policy.spec.admit:
                 # Admission signs what the image was judged on: no report, or one that
                 # judged another digest, and the operation is withheld (fail closed, #376).
-                report = gate.report(planned)
-                if report is None:
-                    withheld_reason = "report-missing"
-                elif admission_mismatch(report, planned.source_digest) is not None:
-                    withheld_reason = "report-mismatch"
-                else:
-                    reports[(w.variant, w.out_tag)] = report
+                try:
+                    judged[(w.variant, w.out_tag)] = JudgedReport.accept(
+                        gate.report(planned), planned.source_digest
+                    )
+                except ReportRefusedError as exc:
+                    withheld_reason = exc.reason
             if withheld_reason is None and admitted_op:
                 order = gate.order(planned)
                 if order is None:

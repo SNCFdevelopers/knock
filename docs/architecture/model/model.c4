@@ -111,6 +111,10 @@ model {
         description "Shared use-case helper: configure TLS/CA + login once per host (idempotent via caller-owned logged_in set). Used by reconcile, audit, and attach."
         technology "Python"
       }
+      ucPublisher = component "publisher (Python)" {
+        description "The last step of a placement, shared by reconcile and promote: places an image (writes its tag), or admits it (signs the report, the verdict and the image, then writes the tag)."
+        technology "Python"
+      }
       domSchema = domain "policy schema (Pydantic)" {
         description "MirrorPolicy model + published JSON Schema."
         technology "Pydantic"
@@ -395,6 +399,9 @@ model {
   knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns the verified VSA predicates [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.portClock "Reads now() for freshness [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucPublisher "Hands over each landed image [Python]"
+  knock.knockCli.ucPublisher -> knock.knockCli.portRegistry "Writes the tag, last [Protocol]"
+  knock.knockCli.ucPublisher -> knock.knockCli.portAttestor "Signs the report, the verdict and the image [Protocol]"
   knock.knockCli.ucRegistrySession -> knock.knockCli.portRegistry "Calls configure_registry + login [Protocol]"
   knock.knockCli.adRegctl -> knock.knockCli.portRegistry "Implements [Protocol]"
   knock.knockCli.adBuildkit -> knock.knockCli.portBuilder "Implements [Protocol]"
