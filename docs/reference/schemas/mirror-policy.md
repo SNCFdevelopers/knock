@@ -498,7 +498,7 @@ Must be one of:
 | **Required** | No        |
 | **Default**  | `false`   |
 
-**Description:** Everything this policy places is admitted: knock also signs what it places (`cosign sign`) with the `KNOCK_ATTEST_*` signer — an image after its attestations, a git-sourced artifact before its alias designates it. Opt-in because a signature is never removed from a version in service. Requires a configured signer.
+**Description:** This policy admits what it places: knock also signs each image (`cosign sign`) with the `KNOCK_ATTEST_*` signer, after its attestations. Only a judged image is admitted, so the policy is applied with `--apply-plan`, each operation naming the report it was judged on. Refused on a git source, which nothing judges. Opt-in because a signature is never removed from a version in service. Requires a configured signer.
 
 ### <a name="spec_defaults"></a>4.5. Property `defaults`
 

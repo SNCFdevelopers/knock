@@ -114,8 +114,8 @@ CLI verbs: `reconcile · promote · purge · attach · audit · gc · verify · 
   staging area to evaluate them in. ADR 0055 provides it.
 - **Sign the image at admission**, not only its attestations. Proposed in ADR 0050 (amends 0041): an
   opt-in `spec.admit` makes `reconcile` sign the placed image after its attestations, and
-  `knock verify --require image-signature` reads it. Admission is still a policy-level assertion
-  until the gate above lands and the verdict decides each signature.
+  `knock verify --require image-signature` reads it. The verdict decides each signature
+  (ADR 0072): without the gate, `admit: true` is refused.
 - **Origin metadata on the copy path.** The upstream inventory and signature are not carried across.
   Stamping changes the digest, so an upstream signature cannot simply travel with the placed image.
 

@@ -381,11 +381,11 @@ def test_registry_policy_accepts_admit() -> None:
     assert parse_mirror_policy(text).spec.admit is True
 
 
-def test_git_source_accepts_admit() -> None:
-    # The git path signs what it places (artifact-signature), so `admit` is a posture of
-    # the policy, not a property of where its bytes come from.
+def test_git_source_refuses_admit() -> None:
+    # Nothing judges a git-sourced artifact: knock places it without admitting it (ADR 0072).
     text = GIT_POLICY.replace("  artifactType: skill\n", "  artifactType: skill\n  admit: true\n")
-    assert parse_mirror_policy(text).spec.admit is True
+    with pytest.raises(PolicyValidationError, match="nothing judges"):
+        parse_mirror_policy(text)
 
 
 def test_git_source_admit_defaults_to_false() -> None:

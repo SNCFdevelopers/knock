@@ -22,7 +22,7 @@ does not. It never scans, never writes, and never mutates the registry.
 | `verdict` | the **signed** verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the newest by `timeVerified` must say `PASSED` and be younger than `--max-age` |
 | `stamp` | manifest annotations | **presence** of `{KNOCK_LABEL_PREFIX}.artifact.type` |
 | `sbom` | OCI referrers | **presence** of an SPDX or CycloneDX referrer |
-| `image-signature` | the artifact's own cosign signature, placed by `reconcile` for `admit: true` policies — an image or a git-placed skill alike | **signature-verified** via `cosign verify`; the claim type must be `https://sigstore.dev/cosign/sign/v1` |
+| `image-signature` | the artifact's own cosign signature, placed by `reconcile --apply-plan` or `promote` for `admit: true` policies | **signature-verified** via `cosign verify`; the claim type must be `https://sigstore.dev/cosign/sign/v1` |
 
 Use `--require verdict,stamp,sbom,image-signature` to require all four; any comma-separated
 subset is valid.
@@ -37,23 +37,15 @@ subset is valid.
 > the same distinction.
 
 > [!NOTE]
-> **`image-signature` also applies to a placed skill**
+> **A placed skill is not admitted**
 >
-> Despite the name, the requirement takes no image-specific input: `verify` pins the ref to its digest
-> and asks cosign. A skill placed by an `admit: true` git policy is therefore promotable through the
-> same gate (ADR 0053):
->
-> ```bash
-> knock verify registry.example.com/skills/mcp-builder:v1.2.0 --require image-signature
-> ```
->
-> A git-placed artifact carries a signature and nothing else — no in-toto attestation and no SBOM — so
-> `--require sbom` and `--require verdict` do not apply to it. Those facts are genuinely absent, not
-> merely unplaced, and the gate fails closed on them.
+> Nothing judges a git-sourced skill today, so knock places and stamps it without signing it
+> (ADR 0072). Only `--require stamp` applies to it: `image-signature`, `sbom` and `verdict` fail
+> closed.
 
 ## 2. Gate a CI step on a signed verdict
 
-An image admitted by `reconcile` or `promote` already carries its verdict. For a CI scan, judge
+An image admitted by `reconcile --apply-plan` or `promote` already carries its verdict. For a CI scan, judge
 it with `knock attach --fail-on`, then call `knock verify` to gate the next step:
 
 ```bash

@@ -20,6 +20,7 @@ from knock.ports.registry import ImageInfo, Referrer
 from knock.use_cases.reconcile import reconcile_policies
 from knock.use_cases.report import Operation, RunReport
 from tests.fakes.attestor import FakeAttestor
+from tests.fakes.gate import approve_all
 from tests.fakes.image_builder import FakeImageBuilder
 from tests.fakes.registry import FakeRegistryPort
 from tests.fakes.reporter import FakeReporter
@@ -69,6 +70,21 @@ def _run(policy: MirrorPolicy, registry: FakeRegistryPort, **over: object) -> Ru
     )
     kwargs.update(over)
     return reconcile_policies([policy], **kwargs)  # type: ignore[arg-type]
+
+
+def _run_gated(policy: MirrorPolicy, registry: FakeRegistryPort, **over: object) -> RunReport:
+    """`--plan-out`, every operation judged and accepted, then `--apply-plan`."""
+    gate = approve_all(
+        lambda recording: _run(
+            policy,
+            registry,
+            gate=recording,
+            attestor=FakeAttestor(),
+            dry_run_tags=True,
+            dry_run_deletions=True,
+        )
+    )
+    return _run(policy, registry, gate=gate, **over)
 
 
 def _hardened_registry() -> FakeRegistryPort:
@@ -300,14 +316,14 @@ def _busybox_registry(mirror_tags: list[str] | None = None, **over: object) -> F
 
 def test_admitted_import_signs_the_attested_digest() -> None:
     attestor = FakeAttestor()
-    _run(_admitted(_copy_policy()), _busybox_registry(), attestor=attestor)
+    _run_gated(_admitted(_copy_policy()), _busybox_registry(), attestor=attestor)
     assert len(attestor.signed) == 1
     assert attestor.signed[0] == attestor.attested[0][0]  # the stamped output digest
 
 
 def test_admitted_rebuild_signs_the_attested_digest() -> None:
     attestor = FakeAttestor()
-    _run(_admitted(_hardened_policy()), _hardened_registry(), attestor=attestor)
+    _run_gated(_admitted(_hardened_policy()), _hardened_registry(), attestor=attestor)
     assert attestor.signed == [attestor.attested[0][0]]
 
 
@@ -325,7 +341,7 @@ class _AttestFails(FakeAttestor):
 
 def test_attestation_failure_leaves_admitted_image_unsigned() -> None:
     attestor = _AttestFails()
-    report = _run(_admitted(_copy_policy()), _busybox_registry(), attestor=attestor)
+    report = _run_gated(_admitted(_copy_policy()), _busybox_registry(), attestor=attestor)
     assert report.status == "failed"
     assert attestor.signed == []
 
@@ -335,7 +351,7 @@ def test_sign_failure_fails_the_operation() -> None:
         def sign(self, subject_ref: str) -> None:
             raise CosignError("sign down")
 
-    report = _run(_admitted(_copy_policy()), _busybox_registry(), attestor=_SignFails())
+    report = _run_gated(_admitted(_copy_policy()), _busybox_registry(), attestor=_SignFails())
     op = report.policies[0].targets[0].variants[0].operations[0]
     assert op.error is not None and op.error.type == "CosignError"
 
@@ -357,7 +373,7 @@ def test_admitted_import_whose_signature_fails_leaves_no_tag() -> None:
     # Copied, stamped and attested, then `cosign sign` fails: the new tag must not stay
     # in the destination unsigned. The next reconcile plans it as an import again.
     registry = _busybox_registry()
-    report = _run(_admitted(_copy_policy()), registry, attestor=_SignFails())
+    report = _run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails())
     op = _only_op(report)
     assert op.error is not None and op.error.type == "CosignError"
     assert op.reason == "withdrawn"
@@ -368,7 +384,7 @@ def test_admitted_import_whose_sbom_fails_leaves_no_tag() -> None:
     # The SBOM comes before the signature: a syft failure is a failure after the copy too.
     registry = _busybox_registry()
     attestor = FakeAttestor()
-    report = _run(
+    report = _run_gated(
         _admitted(_copy_policy()),
         registry,
         attestor=attestor,
@@ -397,7 +413,7 @@ def test_admitted_update_whose_signature_fails_puts_the_tag_back() -> None:
             ),
         },
     )
-    report = _run(_admitted(_copy_policy()), registry, attestor=_SignFails())
+    report = _run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails())
     op = _only_op(report)
     assert op.kind == "updated" and op.error is not None
     assert op.reason == "withdrawn"
@@ -408,7 +424,7 @@ def test_admitted_update_whose_signature_fails_puts_the_tag_back() -> None:
 def test_admitted_import_failing_before_placement_has_nothing_to_withdraw() -> None:
     # The copy lands by digest (#378): failing it never touched the tag.
     registry = _busybox_registry(fail_copy={"reg.local/demo/busybox@sha256:s"})
-    report = _run(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
+    report = _run_gated(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
     op = _only_op(report)
     assert op.error is not None and op.reason is None
     assert registry.deleted == []
@@ -418,7 +434,7 @@ def test_admitted_import_whose_stamp_fails_has_nothing_to_withdraw() -> None:
     # Only the stamp publishes the tag: a failed stamp leaves no tag to take back, and no
     # "could not withdraw" noise from deleting a tag that was never written.
     registry = _busybox_registry(fail_annotate={"reg.local/demo/busybox@sha256:s"})
-    report = _run(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
+    report = _run_gated(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
     op = _only_op(report)
     assert op.error is not None and op.reason is None
     assert "could not withdraw" not in op.error.message
@@ -428,7 +444,7 @@ def test_admitted_import_whose_stamp_fails_has_nothing_to_withdraw() -> None:
 
 def test_withdrawal_that_fails_is_reported_with_the_cause() -> None:
     registry = _busybox_registry(fail_delete={"reg.local/demo/busybox:1.36.0"})
-    report = _run(_admitted(_copy_policy()), registry, attestor=_SignFails())
+    report = _run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails())
     op = _only_op(report)
     assert op.reason is None  # the tag is still there: not withdrawn
     assert op.error is not None
@@ -442,7 +458,7 @@ def test_withdrawn_import_does_not_move_the_alias() -> None:
     tags = imp.tags.model_copy(update={"aliases": ["1"]})
     policy.spec.imports[0] = imp.model_copy(update={"tags": tags})
     registry = _busybox_registry()
-    _run(_admitted(policy), registry, attestor=_SignFails())
+    _run_gated(_admitted(policy), registry, attestor=_SignFails())
     assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
     assert all(dst != "reg.local/demo/busybox:1" for _src, dst in registry.copied)
 
@@ -455,17 +471,29 @@ def test_non_admitted_import_failure_keeps_its_tag_for_the_backfill() -> None:
     assert registry.deleted == []
 
 
-def test_admitted_backfill_signs_alongside_the_attestation() -> None:
+def test_admitted_backfill_attests_without_signing() -> None:
+    # A kept digest was not judged this round: no verdict, so no signature.
     attestor = FakeAttestor()
-    _run(_admitted(_copy_policy()), _busybox_registry(["1.36.0"]), attestor=attestor)
-    assert attestor.signed == ["reg.local/demo/busybox@sha256:mirrordigest"]
+    _run_gated(_admitted(_copy_policy()), _busybox_registry(["1.36.0"]), attestor=attestor)
+    assert [ref for ref, _s in attestor.attested] == ["reg.local/demo/busybox@sha256:mirrordigest"]
+    assert attestor.signed == []
 
 
 def test_admit_without_signer_is_refused_before_placing() -> None:
     registry = _busybox_registry()
-    with pytest.raises(ConfigError, match="admit"):
+    with pytest.raises(ConfigError, match="KNOCK_ATTEST_SIGNER"):
         _run(_admitted(_copy_policy()), registry, attestor=None)
     assert registry.copied == []
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_admit_without_the_gate_is_refused_before_placing(dry_run: bool) -> None:
+    # Nobody judged these images: signing them would say the opposite (ADR 0072).
+    registry, attestor = _busybox_registry(), FakeAttestor()
+    with pytest.raises(ConfigError, match="--apply-plan"):
+        _run(_admitted(_copy_policy()), registry, attestor=attestor, dry_run_tags=dry_run)
+    assert registry.copied == []
+    assert attestor.attested == [] and attestor.signed == []
 
 
 def test_revoking_admit_removes_no_signature() -> None:

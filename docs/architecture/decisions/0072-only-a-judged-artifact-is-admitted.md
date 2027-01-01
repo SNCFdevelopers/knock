@@ -7,7 +7,9 @@ Date: 2027-01-01
 Proposed.
 
 Amends [50. knock signs the image at admission](0050-knock-signs-the-image-at-admission.md):
-`admit: true` stops being an assertion about everything a policy places. Builds on
+`admit: true` stops being an assertion about everything a policy places. Supersedes
+[53. knock signs a standalone artifact at admission](0053-knock-signs-a-standalone-artifact-at-admission.md):
+a git source refuses `admit` again. Builds on
 [70. knock attests the regis report an admission was judged on](0070-attest-the-admission-report.md)
 and [71. The verdict is a SLSA Verification Summary Attestation](0071-the-verdict-is-a-slsa-vsa.md).
 
@@ -23,18 +25,24 @@ exists: under `--apply-plan` and `promote`, knock admits nothing without a repor
 - **An admitted image was judged, accepted, placed and signed**, each on the same digest.
 - **A placed image is not an admitted one.** Without an accepted verdict, knock may place and
   stamp an image, but does not sign it.
-- **knock refuses to sign without a report**, on every path: a plain `reconcile` of an
-  `admit: true` registry policy is refused at plan time, and its attestation backfill signs nothing.
+- **knock refuses to sign without a report.** A `reconcile` of an `admit: true` policy without
+  `--plan-out` or `--apply-plan` is refused at plan time (`ConfigError`, exit 3), dry run included.
+  The attestation backfill never signs.
+- **A git-sourced skill is placed, not admitted.** Nothing judges a skill today, so `admit: true`
+  on a git source is a validation error, which `knock lint` reports.
 
 Two alternatives were set aside. "Admitted" could mean "placed and signed by knock", as the code
 does today: the signature then proves the passage through knock, not a judgment. It could also mean
 "accepted by the orchestrator", before placement: the proof would then live in a journal, not on
-the image.
+the image. For skills, the human review of the policy could count as the judgment: the signature
+would then again mean two things.
 
 ## Consequences
 
 - The image signature alone proves that a verdict exists. Its content is in the SLSA VSA.
 - A registry policy with `admit: true` needs an orchestrator that hands over a report.
-- Not implemented yet. Until it is, a plain `reconcile` keeps signing under ADR 0050.
-- Open: a git-sourced skill ([ADR 0053](0053-knock-signs-a-standalone-artifact-at-admission.md)) is
-  signed at admission, but nothing judges a skill today.
+- Turning `admit` on does not sign what is already placed: each image must be judged again.
+- An enforcer that requires knock's signature refuses a knock-placed skill. This reopens when a
+  judge for skills exists.
+
+Full change: [openspec/changes/only-judged-is-admitted](../../../openspec/changes/only-judged-is-admitted/proposal.md).

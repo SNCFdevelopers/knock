@@ -512,11 +512,12 @@ class Spec(_CamelModel):
     admit: bool = Field(
         default=False,
         description=(
-            "Everything this policy places is admitted: knock also signs what it places "
-            "(`cosign sign`) with the `KNOCK_ATTEST_*` signer — an image after its "
-            "attestations, a git-sourced artifact before its alias designates it. "
-            "Opt-in because a signature is never removed from a version in service. "
-            "Requires a configured signer."
+            "This policy admits what it places: knock also signs each image (`cosign sign`) "
+            "with the `KNOCK_ATTEST_*` signer, after its attestations. Only a judged image is "
+            "admitted, so the policy is applied with `--apply-plan`, each operation naming the "
+            "report it was judged on. Refused on a git source, which nothing judges. Opt-in "
+            "because a signature is never removed from a version in service. Requires a "
+            "configured signer."
         ),
     )
     defaults: Defaults | None = Field(
@@ -550,6 +551,16 @@ class Spec(_CamelModel):
         if self.artifact_type is ArtifactType.skill and not isinstance(self.source, GitSource):
             raise PolicyValidationError(
                 f"artifactType '{kind}' requires a git source, found a {found}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _admission_needs_a_judge(self) -> Self:
+        """A signature means "judged and accepted" (ADR 0072), and nothing judges a skill."""
+        if self.admit and isinstance(self.source, GitSource):
+            raise PolicyValidationError(
+                "`admit: true` needs a registry source: nothing judges a git-sourced artifact, "
+                "so knock places it without admitting it"
             )
         return self
 

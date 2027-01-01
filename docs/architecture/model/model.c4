@@ -72,7 +72,7 @@ model {
         technology "Python"
       }
       ucReconcileGit = component "reconcile_git (Python)" {
-        description "The git-sourced planner: resolve the ref to a revision, compare against the destination’s sha-<revision> tags and moving ref-name alias, then import and/or re-point. Convergence = revision placed AND alias current. Under spec.admit it also signs the placed digest — before the alias, and backfilled onto converged revisions that carry no signature."
+        description "The git-sourced planner: resolve the ref to a revision, compare against the destination’s sha-<revision> tags and moving ref-name alias, then import and/or re-point. Convergence = revision placed AND alias current."
         technology "Python"
       }
       ucIntake = component "intake (Python)" {
@@ -176,7 +176,7 @@ model {
         technology "typing.Protocol"
       }
       portAttestor = port "AttestorPort (typing.Protocol)" {
-        description "Sign an in-toto Statement (DSSE) + attach it as an OCI referrer. Read: cosign verify-attestation over a predicate type → the verified predicates, as signed. sign()/verify_signature() are the admission half, ref-generic: an image digest or a git-placed artifact digest alike."
+        description "Sign an in-toto Statement (DSSE) + attach it as an OCI referrer. Read: cosign verify-attestation over a predicate type → the verified predicates, as signed. sign()/verify_signature() are the admission half, on an image digest."
         technology "typing.Protocol"
       }
       portSbomGenerator = port "SbomGeneratorPort (typing.Protocol)" {
@@ -380,7 +380,6 @@ model {
   knock.knockCli.ucReconcileGit -> knock.knockCli.portReporter "Uses [Protocol]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.ucIntake "Places one revision (passes the planned revision as expected_revision) [Python]"
-  knock.knockCli.ucReconcileGit -> knock.knockCli.portAttestor "Signs the placed artifact at admission (spec.admit), before the alias designates it [Protocol]"
   knock.knockCli.ucIntake -> knock.knockCli.portSource "fetch(): materialises the tree at the ref [Protocol]"
   knock.knockCli.ucIntake -> knock.knockCli.portArchiver "Walks the tree and writes the reproducible zip [Protocol]"
   knock.knockCli.ucIntake -> knock.knockCli.domPackaging "Plans the archive; refuses an unsafe or oversized tree [Python]"

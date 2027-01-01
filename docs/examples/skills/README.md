@@ -101,31 +101,11 @@ nothing to anchor to — the OCI-standard keys alone would be indistinguishable 
 artifact. So intake **requires** a non-empty `KNOCK_LABEL_PREFIX` and refuses with a `ConfigError`
 (exit 3) rather than placing an artifact whose provenance cannot later be detected.
 
-## Admission — signing what gets placed
+## Placed, not admitted
 
-`spec.admit: true` says everything the policy places is admitted, so knock signs it with the
-`KNOCK_ATTEST_*` signer. It applies to a git source exactly as it does to a registry one — the
-worked policy is [`docs/examples/admission/admitted-skill.yml`](../admission/admitted-skill.yml),
-kept out of this example so that `knock reconcile docs/examples/skills` needs no signer.
-
-Two things differ from the image path, and both follow from there being no base image:
-
-- **knock signs before the alias moves.** The signature lands on the placed revision's digest,
-  and only then is the ref-name alias copied onto it. On the image path the signature comes *last*,
-  after the attestations; here there is nothing to attest, and whoever installs by ref name resolves
-  through the alias — so signing afterwards would leave a window in which the alias designates an
-  unsigned digest.
-- **A signature and nothing else.** A git-placed artifact carries no in-toto attestation and no
-  SBOM. The stamp already records the provenance as annotations, and syft over a source tree would
-  attach coverage that is not there. So an admitted skill answers `knock verify --require
-  image-signature` and deliberately does not answer `--require sbom` or `--require verdict`.
-
-Turning `admit` on over an existing mirror signs it on the next run: every converged revision whose
-digest carries no signature is signed, and a steady-state run signs nothing twice. `admit: true`
-with no signer configured is refused at plan time (`ConfigError`, exit 3) before anything is
-fetched — knock never places an admitted artifact and leaves it unsigned. Setting `admit` back to
-`false` stops new signatures and removes none: a signature is never deleted from a version in
-service.
+knock signs what it admits, and an admitted artifact was judged first. Nothing judges a skill today,
+so `spec.admit: true` on a git source is a validation error: the skill is placed and stamped, never
+signed (ADR 0072). An enforcer that requires knock's signature therefore refuses it.
 
 ## The load-bearing identity is the blob digest
 

@@ -311,9 +311,6 @@ per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
 the alias stamp; copies the alias
 onto the revision tag [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcReconcileGit -. "`Uses [Protocol]`" .-> KnockKnockCli.PortReporter
-  KnockKnockCli.UcReconcileGit -. "`Signs the placed artifact at
-admission (spec.admit), before
-the alias designates it [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcReconcileGit -. "`resolve(): the plan-phase
 read that keeps --dry-run
 from cloning [Protocol]`" .-> KnockKnockCli.PortSource
@@ -412,6 +409,6 @@ images [docker pull (OCI)]`" .-> DestRegistries
   class KnockKnockCli.AdRegctl,KnockKnockCli.AdBuildkit,KnockKnockCli.AdReporter,KnockKnockCli.AdClock,KnockKnockCli.AdUsageOracle,KnockKnockCli.AdCosign,KnockKnockCli.AdSyft,KnockKnockCli.AdRedisStreams,KnockKnockCli.AdGit,KnockKnockCli.AdArchiver amber
   classDef indigo fill:#6366f1,stroke:#4f46e5,color:#eef2ff
   class KnockKnockCli.PortBuilder,KnockKnockCli.PortReporter,KnockKnockCli.PortUsageOracle,KnockKnockCli.PortAttestor,KnockKnockCli.PortSbomGenerator,KnockKnockCli.PortQueue,KnockKnockCli.PortSource,KnockKnockCli.PortArchiver,KnockKnockCli.PortClock,KnockKnockCli.PortRegistry indigo
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111 stroke:#8D8D8D,stroke-dasharray:8 4
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:component -->

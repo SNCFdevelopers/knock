@@ -9,14 +9,17 @@ import pytest
 
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import RegistryConfig
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE, DEPENDENCY_PREDICATE_TYPE
 from knock.domain.declarations import BUNDLE_PREDICATE_TYPE_KEY, DECLARATIONS_PREDICATE_TYPE
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
+from knock.domain.verdict import VSA_PREDICATE_TYPE
 from knock.errors import ConfigError
 from knock.ports.registry import ImageInfo, Referrer
 from knock.use_cases.reconcile import reconcile_policies
 from knock.use_cases.report import Operation, RunReport
 from tests.fakes.attestor import FakeAttestor
+from tests.fakes.gate import approve_all
 from tests.fakes.image_builder import FakeImageBuilder
 from tests.fakes.registry import FakeRegistryPort
 from tests.fakes.reporter import FakeReporter
@@ -94,6 +97,21 @@ def _run(policy: MirrorPolicy, registry: FakeRegistryPort, **over: object) -> Ru
     return reconcile_policies([policy], **kwargs)  # type: ignore[arg-type]
 
 
+def _run_gated(policy: MirrorPolicy, registry: FakeRegistryPort, **over: object) -> RunReport:
+    """`--plan-out`, every operation judged and accepted, then `--apply-plan`."""
+    gate = approve_all(
+        lambda recording: _run(
+            policy,
+            registry,
+            gate=recording,
+            attestor=FakeAttestor(),
+            dry_run_tags=True,
+            dry_run_deletions=True,
+        )
+    )
+    return _run(policy, registry, gate=gate, **over)
+
+
 def _ops(report: RunReport) -> list[Operation]:
     return [op for v in report.policies[0].targets[0].variants for op in v.operations]
 
@@ -120,14 +138,16 @@ def _earlier(analyzers: dict[str, dict[str, str]]) -> dict[str, list[dict[str, A
 def test_a_placed_image_carries_the_declarations_and_no_regis_annotation() -> None:
     registry = _registry(placed=False)
     attestor = FakeAttestor()
-    _run(_policy(admit=True), registry, attestor=attestor)
+    _run_gated(_policy(admit=True), registry, attestor=attestor)
     [(subject, predicate)] = _declared(attestor)
     assert predicate == {"analyzers": NODE, "attested_at": NOW.isoformat()}
     assert subject.startswith(f"{DEST}@sha256:")
-    # signed after both attestations: admission is the last act
+    # signed after every attestation: admission is the last act
     assert [s["predicateType"] for _r, s in attestor.attested] == [
         DEPENDENCY_PREDICATE_TYPE,
         DECLARATIONS_PREDICATE_TYPE,
+        REPORT_PREDICATE_TYPE,
+        VSA_PREDICATE_TYPE,
     ]
     assert attestor.signed == [subject]
     [(_ref, stamp)] = registry.annotated
@@ -163,7 +183,7 @@ def test_changed_declarations_are_attested_again_without_placing() -> None:
         referrers=[_bundle(DEPENDENCY_PREDICATE_TYPE), _bundle(DECLARATIONS_PREDICATE_TYPE)],
     )
     attestor = FakeAttestor(statements=_earlier({"endoflife": {"product": "node"}}))
-    report = _run(_policy(admit=True), registry, attestor=attestor)
+    report = _run_gated(_policy(admit=True), registry, attestor=attestor)
     assert _declared(attestor) == [
         (f"{DEST}@{PLACED}", {"analyzers": NODE, "attested_at": NOW.isoformat()})
     ]
