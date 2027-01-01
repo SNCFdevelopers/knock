@@ -11,7 +11,7 @@ from knock.domain.scan.summary import ScanSummary
 from knock.errors import ScanReportError
 
 # The producer's ruleset fingerprint. Not a count, so it is not in `fact_keys` — it is present
-# only when the report declares one, and is published as the optional `scan.ruleset.hash` key.
+# only when the report declares exactly one, published as the optional `scan.ruleset.hash` key.
 RULESET_HASH_FACT = "ruleset.hash"
 
 
@@ -93,18 +93,19 @@ def _classify(result: dict[str, Any], severities: dict[str, float]) -> str:
     return f"vuln.{_level_to_bucket(result.get('level'))}"
 
 
-def _ruleset_hash(run: dict[str, Any], results: list[Any]) -> str | None:
-    """The ruleset fingerprint this run was judged under: run `properties`, else a result's.
+def _ruleset_hashes(run: dict[str, Any], results: list[Any]) -> set[str]:
+    """The ruleset fingerprints this run was judged under: run `properties`, else its results'.
 
     Run level is the canonical home — it survives a breached run, which carries no pass receipt.
     A producer that declares none yields no fact; knock never fabricates one (see ADR 0020).
     """
-    bags = [run.get("properties"), *(r.get("properties") for r in results if isinstance(r, dict))]
-    for bag in bags:
-        value = bag.get("ruleset_hash") if isinstance(bag, dict) else None
-        if isinstance(value, str) and value:
-            return value
-    return None
+
+    def declared(holders: list[Any]) -> set[str]:
+        bags = [h.get("properties") for h in holders if isinstance(h, dict)]
+        values = [bag.get("ruleset_hash") for bag in bags if isinstance(bag, dict)]
+        return {value for value in values if isinstance(value, str) and value}
+
+    return declared([run]) or declared(results)
 
 
 class SarifMapper(ScanFormatMapper):
@@ -133,7 +134,7 @@ class SarifMapper(ScanFormatMapper):
         counts = dict.fromkeys(self.fact_keys, 0)
         tool = ""
         tool_version = ""
-        ruleset_hash: str | None = None
+        ruleset_hashes: set[str] = set()
         for run in doc["runs"]:
             if not isinstance(run, dict):
                 continue
@@ -150,9 +151,11 @@ class SarifMapper(ScanFormatMapper):
             for result in results:
                 if isinstance(result, dict):
                     counts[_classify(result, severities)] += 1
-            ruleset_hash = ruleset_hash or _ruleset_hash(run, results)
+            ruleset_hashes |= _ruleset_hashes(run, results)
 
         facts = {k: str(counts[k]) for k in self.fact_keys}
-        if ruleset_hash:
-            facts[RULESET_HASH_FACT] = ruleset_hash
+        # The counts add up every run, so a single fingerprint can name their ruleset only when
+        # all the declared ones agree.
+        if len(ruleset_hashes) == 1:
+            facts[RULESET_HASH_FACT] = ruleset_hashes.pop()
         return ScanSummary(tool=tool, tool_version=tool_version, facts=facts)

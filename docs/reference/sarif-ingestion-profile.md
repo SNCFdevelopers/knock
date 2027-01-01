@@ -14,7 +14,7 @@ From the report:
 - `runs[].tool.driver.rules[].properties.security-severity` → a rule-level score, used as a fallback
   for results that reference that rule by `ruleId`.
 - `runs[].results[]` → each result is classified into exactly one fact key (below).
-- `runs[].properties.ruleset_hash` → the `scan.ruleset.hash` fact, falling back to the first
+- `runs[].properties.ruleset_hash` → the `scan.ruleset.hash` fact, falling back to
   `runs[].results[].properties.ruleset_hash` (see [Ruleset fingerprint](#ruleset-fingerprint)).
 
 The raw report travels verbatim as the OCI referrer blob; knock never rewrites it.
@@ -31,12 +31,15 @@ A producer therefore declares `ruleset_hash`: an opaque, tamper-evident fingerpr
 
 1. `runs[].properties.ruleset_hash` — **the canonical home.** A run-level property bag is present on
    every run, breached or clean.
-2. `runs[].results[].properties.ruleset_hash` — the first result carrying one. This accommodates
+2. `runs[].results[].properties.ruleset_hash` — when the run itself declares none. This accommodates
    producers that hang the fingerprint off a `kind: "pass"` receipt.
 
 The value is carried **verbatim** as the `scan.ruleset.hash` fact — knock does not parse, normalize,
-or validate it, and treats it as an opaque equality token. Only the first fingerprint found across
-all runs is recorded.
+or validate it, and treats it as an opaque equality token.
+
+A report can hold several runs judged under different rulesets, such as one run per playbook. The
+fact counts add up all the runs, so no single fingerprint describes them: when the declared
+fingerprints differ, **the fact is omitted**. Runs that declare none do not count as different.
 
 > [!WARNING]
 > **Emit it at run level**
@@ -45,7 +48,7 @@ all runs is recorded.
 > most: a report with breaches carries no receipt, so the failing verdict becomes the one that does
 > not say which rules produced it. Emit `ruleset_hash` in `runs[].properties` on **every** run.
 
-When no producer declares a fingerprint, **the fact is omitted entirely** — knock never derives a
+When no producer declares a fingerprint, **the fact is omitted too** — knock never derives a
 stand-in from the tool version, the report digest, or the rule list. This is the rule ADR
 [0020](../architecture/decisions/0020-revision-semantics.md)
 set for `org.opencontainers.image.revision`: propagate what the source declares, or say nothing.
@@ -107,7 +110,7 @@ Envelope:
 
 - `scan.tool`, `scan.format`, `scan.timestamp`, `scan.subject` (always present)
 - `scan.tool.version` (when the report declares one)
-- `scan.ruleset.hash` (when the report declares one — omitted otherwise, never fabricated)
+- `scan.ruleset.hash` (when the report declares exactly one — omitted otherwise, never fabricated)
 
 SARIF facts (counts, string-encoded):
 
