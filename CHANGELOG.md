@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.22.0](https://github.com/SNCFdevelopers/knock/compare/v0.21.0...v0.22.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* admit only an image that was judged ([#412](https://github.com/SNCFdevelopers/knock/issues/412))
+
+### Features
+
+* admit only an image that was judged ([#412](https://github.com/SNCFdevelopers/knock/issues/412)) ([b022995](https://github.com/SNCFdevelopers/knock/commit/b0229953fe175be6e77b564fd07792c0317307ad))
+* admit through one module, for reconcile and promote ([#419](https://github.com/SNCFdevelopers/knock/issues/419)) ([3244c8e](https://github.com/SNCFdevelopers/knock/commit/3244c8e5e73063a98c3ae01c095eeea33db4bc2a))
+
+
+### Bug Fixes
+
+* **reconcile:** write the tag last, once the image is complete ([#417](https://github.com/SNCFdevelopers/knock/issues/417)) ([787c9dc](https://github.com/SNCFdevelopers/knock/commit/787c9dc8d61fa9f1502c721512bc1868999d8dd9))
+* **scan:** publish no ruleset hash when the runs of a report disagree ([#418](https://github.com/SNCFdevelopers/knock/issues/418)) ([8c17995](https://github.com/SNCFdevelopers/knock/commit/8c1799565a3ed235b75aa6916bcb26d02b1cbba6))
+* sign before tagging in promote, and delete only the tags knock stamped ([#416](https://github.com/SNCFdevelopers/knock/issues/416)) ([3e2030d](https://github.com/SNCFdevelopers/knock/commit/3e2030d5d3c8696ac6156a940e64a4f507a8fc18))
+
 ## [0.21.0](https://github.com/SNCFdevelopers/knock/compare/v0.20.0...v0.21.0) (2026-12-19)
 
 
