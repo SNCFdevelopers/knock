@@ -50,7 +50,7 @@ spec:
 Schema shape (top level): `apiVersion`, `kind`, `metadata` (`name`, `labels`), `spec`. `spec`
 carries `artifactType` (`image` | `helmChart` | `generic`), `source` (`registry`, `repository`),
 optional `defaults`, and `imports[]` (≥ 1). Each import has `tags` (a `TagSelection`),
-`destinations[]`, and optional `transform[]`, `archive`, `platforms[]`, `variants[]`. `defaults`
+`destinations[]`, and optional `transform[]`, `remediate[]`, `archive`, `platforms[]`, `variants[]`. `defaults`
 merge into each import — maps (`tags`, `archive`) shallow-merge on *explicitly-set* fields, lists
 (`transform`, `destinations`, `platforms`) replace wholesale. `artifactType: generic` forbids
 transforms.
@@ -68,7 +68,9 @@ self-contained class + one registry entry**, with zero edits to the I/O layer:
 - `base.py` — the pure contracts: `TransformStepCompiler` (an ABC with `name`, a Pydantic
   `params_model`, `resource_refs()`, `fragment()`), plus `Fragment`, `ResourceRef`,
   `ResolvedResource`, `ContextFile`.
-- `steps.py` — the four built-ins: `injectCA`, `rewritePackageSources`, `setTimezone`, `upgradePackages`.
+- `steps.py` — the nine built-ins. `transform:` accepts all of them but `upgradePackages`;
+  `remediate:` accepts `rewritePackageSources`, `upgradePackages` and `setUser`. `STEPS_BY_ROLE`
+  in `render.py` holds the two lists.
 - `registry.py` — `DEFAULT_REGISTRY`, an explicit tuple of built-ins plus name lookup.
 - `render.py` — `validate_transform_steps`, `render` (assemble the Dockerfile + context files),
   and `transform_version` (the content hash that drives change detection). There is **no

@@ -58,7 +58,7 @@ knock reconcile docs/examples/hardened
 ```
 
 > [!NOTE]
-> `buildctl` must be on `PATH` (the runtime image bundles it). Without a `transform`, this same command would copy instead of rebuild.
+> `buildctl` must be on `PATH` (the runtime image bundles it). Without a `transform`, this same command would copy instead of rebuild. Steps under `remediate:` run only on a [remediation order](../reference/glossary.md#remediation) in an approved plan.
 
 ## 4. Inspect the stamp
 

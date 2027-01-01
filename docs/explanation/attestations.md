@@ -8,6 +8,10 @@ two that change what the image does, `setUser` and `removePackages` (see the
 [hardened runtime example](../reference/examples/hardened-runtime.md)). Adding a primitive is a
 single self-contained compiler in `knock/domain/transforms/steps.py`.
 
+`upgradePackages` is not a transform: it belongs to `remediate:`, which also accepts
+`rewritePackageSources` and `setUser`, and runs only on a
+[remediation order](../reference/glossary.md#remediation).
+
 ## Signed attestations (SLSA / in-toto)
 
 knock can additionally **sign** the lineage of each image it places. Set `KNOCK_ATTEST_SIGNER` to

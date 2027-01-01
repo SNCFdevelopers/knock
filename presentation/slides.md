@@ -95,7 +95,7 @@ flowchart TD
     class copy,rebuild path;
 ```
 
-No `transform` → copy + stamp. A `transform` → rebuild through BuildKit (inject CA, rewrite package sources) + stamp. Both get a syft SBOM; both can be signed.
+No `transform` → copy + stamp. A `transform`, or a remediation order in the plan → rebuild through BuildKit (inject CA, rewrite package sources) + stamp. Both get a syft SBOM; both can be signed.
 
 ---
 
