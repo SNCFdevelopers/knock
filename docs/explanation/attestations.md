@@ -132,7 +132,8 @@ not change.
 - **The report must be about the image**, or about the source whose verdict it inherits. knock reads
   that link in the lineage signed at placement.
 
-See [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md) and
+See [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md), the
+[threat model](threat-model.md) for what each key can forge, and
 [ADR 0075](../architecture/decisions/0075-the-last-verdict-signed-wins.md).
 
 ## An image placed by exception
