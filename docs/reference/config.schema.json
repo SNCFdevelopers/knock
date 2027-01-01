@@ -464,6 +464,15 @@
       "title": "Attest Verdict Signers",
       "type": "array"
     },
+    "admit_in_place": {
+      "description": "JSON list of the repositories whose images `knock admit` may admit where they are, without a copy. Each value is a host, a namespace or a repository, e.g. `[\"registry.example/apps\"]`. Empty \u21d2 `knock admit` refuses every image: the only way in is a policy.",
+      "items": {
+        "pattern": "^[^/:@\\s]+(:\\d+)?(/[^/:@\\s]+)*$",
+        "type": "string"
+      },
+      "title": "Admit In Place",
+      "type": "array"
+    },
     "usage_oracle_cmd": {
       "anyOf": [
         {

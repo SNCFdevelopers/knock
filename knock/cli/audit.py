@@ -44,6 +44,14 @@ def audit(
         bool,
         typer.Option("--sbom", help="Also probe each stamped image for a package SBOM referrer."),
     ] = False,
+    in_place: Annotated[
+        bool,
+        typer.Option(
+            "--in-place",
+            help="Also check whether each unstamped image was admitted in place (`knock admit`), "
+            "and do not count it as a gap. Verifies the signature: needs KNOCK_ATTEST_SIGNER.",
+        ),
+    ] = False,
     limit: Annotated[
         int | None,
         typer.Option(
@@ -104,8 +112,9 @@ def audit(
     the exit code non-zero) and `outcomes` — one per image, with
     `image_ref`, `digest`, `covered`, `policy`, `signed` (with --signed), `sbom` and
     `sbom_formats` (with --sbom: the SBOM formats found, e.g. ["cyclonedx-json", "spdx-json"]),
-    and `error`. A probe that did not run is null. Within one apiVersion, fields are only added;
-    a removal, rename or change of meaning bumps it. Schema: docs/reference/schemas/coverage-report.
+    `admitted_in_place` (with --in-place) and `error`. A probe that did not run is null. Within one
+    apiVersion, fields are only added; a removal, rename or change of meaning bumps it. Schema:
+    docs/reference/schemas/coverage-report.
     """
     container = build_container()
     settings = container.settings
@@ -121,6 +130,8 @@ def audit(
         label_prefix=settings.label_prefix,
         check_signed=check_signed,
         check_sbom=check_sbom,
+        check_in_place=in_place,
+        attestor=container.attestor,
         limit=limit,
         max_concurrency=concurrency if concurrency is not None else settings.max_concurrency,
         shard_index=shard_index,
@@ -130,7 +141,13 @@ def audit(
         require_repositories=gated,
         on_progress=lambda images: log.info("audit_progress", images=images),
     )
-    _render(report, fmt=settings.log_format, check_signed=check_signed, check_sbom=check_sbom)
+    _render(
+        report,
+        fmt=settings.log_format,
+        check_signed=check_signed,
+        check_sbom=check_sbom,
+        check_in_place=in_place,
+    )
     raise typer.Exit(
         audit_exit_code(
             report, fail_on_uncovered=fail_on_uncovered, fail_on_unsigned=fail_on_unsigned
@@ -138,16 +155,26 @@ def audit(
     )
 
 
-def _render(report: CoverageReport, *, fmt: str, check_signed: bool, check_sbom: bool) -> None:
+def _render(
+    report: CoverageReport,
+    *,
+    fmt: str,
+    check_signed: bool,
+    check_sbom: bool,
+    check_in_place: bool,
+) -> None:
     if fmt == "json":
         sys.stdout.write(report.model_dump_json(by_alias=True) + "\n")
         return
     for r in report.repository_errors:
         sys.stdout.write(f"ERROR     {r.repository}  {r.error.message}\n")
-    # Text: list only the gaps (uncovered, unsigned, no-sbom, read errors); summary carries totals.
+    # Text: list only the gaps (uncovered, unsigned, no-sbom, read errors) and the images admitted
+    # in place; summary carries totals.
     for o in report.outcomes:
         if o.error is not None:
             sys.stdout.write(f"ERROR     {o.image_ref}  {o.error.message}\n")
+        elif o.admitted_in_place:
+            sys.stdout.write(f"IN-PLACE  {o.image_ref}\n")
         elif not o.covered:
             sys.stdout.write(f"UNCOVERED {o.image_ref}\n")
         elif check_signed and o.signed is False:
@@ -157,6 +184,7 @@ def _render(report: CoverageReport, *, fmt: str, check_signed: bool, check_sbom:
     c = report.counts
     signed_part = f"signed={c.signed} unsigned={c.unsigned} " if check_signed else ""
     sbom_part = f"with_sbom={c.with_sbom} without_sbom={c.without_sbom} " if check_sbom else ""
+    in_place_part = f"admitted_in_place={c.admitted_in_place} " if check_in_place else ""
     repos_part = (
         f" repositories={c.repositories}"
         f" repositories_without_images={c.repositories_without_images}"
@@ -172,5 +200,6 @@ def _render(report: CoverageReport, *, fmt: str, check_signed: bool, check_sbom:
         repos_part += f" repositories_errored={c.repositories_errored}"
     sys.stdout.write(
         f"\naudit  scanned={c.scanned} covered={c.covered} "
-        f"uncovered={c.uncovered} {signed_part}{sbom_part}errored={c.errored}{repos_part}\n"
+        f"uncovered={c.uncovered} {in_place_part}{signed_part}{sbom_part}"
+        f"errored={c.errored}{repos_part}\n"
     )

@@ -143,6 +143,23 @@ See [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md), the
 [threat model](threat-model.md) for what each key can forge, and
 [ADR 0075](../architecture/decisions/0075-the-last-verdict-signed-wins.md).
 
+## An image admitted in place
+
+`knock admit` admits an image that is already in the registry, such as one built in-house. It signs
+the report, the verdict and the image on that same digest, as any admission does. knock did not place
+the image, so there is no stamp, no lineage and no SBOM from knock.
+
+A signed statement says so, an in-toto SCAI attribute report
+([schema](../reference/schemas/in-place-report.md)):
+
+```json
+{ "attributes": [{ "attribute": "ADMITTED_IN_PLACE" }] }
+```
+
+It says that the image was judged, and nothing of its origin. To know how it was built, read the
+provenance of its own build. See [Admit an image where it is](../how-to/admit-in-place.md) and
+[ADR 0079](../architecture/decisions/0079-admit-an-image-where-it-is.md).
+
 ## An image placed by exception
 
 A person may place an image despite its verdict. The approved plan then marks the operation with an

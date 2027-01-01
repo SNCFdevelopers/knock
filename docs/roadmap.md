@@ -59,6 +59,9 @@ no further than a design and an ADR. The rest are *Deferred* below or already ou
   (`--plan-out` / `--apply-plan`, ADR 0051), and a staging registry for what knock rebuilds:
   held images are judged by digest, and `promote` places the ones a filtered file still names,
   with their evidence (ADR 0055).
+- **Admission in place.** `knock admit` admits an image already in the registry, such as one built
+  in-house, without copying it, in the repositories the platform declares (ADR 0079). The front door
+  stays the only way in for an external image.
 - **Scale.** In-pod concurrency, cross-pod sharding, KEDA-scaled buildkit, and an incremental,
   reconcile-fed scan pipeline driven by `knock scan`, shipped as the optional `knock-oci[scan]` extra
   so that core knock stays redis-free (ADRs 0042, 0043).
@@ -68,7 +71,7 @@ no further than a design and an ADR. The rest are *Deferred* below or already ou
   publishes stamped, SBOM-carrying, keyless-signed images every week
   ([Verify a published stamp](how-to/verify-published-stamp.md), ADR 0046).
 
-CLI verbs: `reconcile · promote · purge · attach · audit · gc · verify · lint · scan · version`.
+CLI verbs: `reconcile · promote · admit · sign-verdicts · purge · attach · audit · gc · verify · lint · scan · version`.
 
 ## Now — admission: the door says no before it places
 

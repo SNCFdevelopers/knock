@@ -28,6 +28,22 @@ stamped at all. `KNOCK_LOG_FORMAT=json` emits the full structured `CoverageRepor
 versioned document (`apiVersion: knock.io/v1alpha1`) whose contract is the published
 [coverage-report schema](../reference/schemas/coverage-report.md).
 
+## Images admitted in place
+
+An image that [`knock admit`](admit-in-place.md) admitted carries no stamp, so it reads as
+`UNCOVERED`. Add `--in-place` to tell it from a gap:
+
+```bash
+uv run knock audit --in-place
+# IN-PLACE  localhost:5001/apps/web:1.0
+# audit  scanned=13 covered=11 uncovered=2 admitted_in_place=1 errored=0 repositories=4 repositories_without_images=0
+```
+
+For each unstamped image that carries an attestation, knock verifies the admission signature and the
+signed statement that it did not place the image. This needs `KNOCK_ATTEST_SIGNER`, and the admission
+key or its public half. `uncovered` still counts these images, and `--fail-on-uncovered` no longer
+fails on them.
+
 ## The trustworthiness tier
 
 For the trustworthiness tier, add `--signed`: for each *stamped* image it also probes for a

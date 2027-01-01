@@ -1,5 +1,6 @@
 """Coverage audit (roadmap ④): catalog-walk the registry and report images that do NOT
-carry knock's provenance stamp. Read-only; depends only on RegistryPort. Sharded by repository
+carry knock's provenance stamp. Read-only; depends only on RegistryPort, and on AttestorPort to
+tell an image admitted in place (ADR 0079) from a gap. Sharded by repository
 and read in parallel, so that it can cover a registry of hundreds of thousands of images.
 """
 
@@ -16,10 +17,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from knock.config import RegistryConfig, resolve_registry
 from knock.domain.attestation import COSIGN_ATTESTATION_ARTIFACT_TYPE
 from knock.domain.coverage import is_stamped
+from knock.domain.in_place import says_in_place
+from knock.domain.placement_exception import SCAI_PREDICATE_TYPE
 from knock.domain.sbom import FORMAT_MEDIA_TYPES
 from knock.domain.scan.refs import is_referrers_fallback_tag, pin_to_digest
 from knock.domain.sharding import owns
 from knock.errors import ConfigError, KnockError, exit_code_for
+from knock.ports.attestor import AttestorPort
 from knock.ports.registry import RegistryPort
 from knock.ports.reporter import ErrorInfo
 from knock.use_cases.registry_session import ensure_registry_session, walk_repo_refs
@@ -53,6 +57,12 @@ class CoverageOutcome(BaseModel):
         default=None,
         description="The stamped `{prefix}.policy`, when covered and the label prefix is set.",
     )
+    admitted_in_place: bool | None = Field(
+        default=None,
+        description="knock admitted the image where it was, without placing it (`knock admit`): "
+        "its signature and the statement that says so both verify. Null unless `--in-place` and "
+        "not covered.",
+    )
     error: ErrorInfo | None = Field(
         default=None, description="Set when reading this image failed; the probes did not run."
     )
@@ -61,7 +71,15 @@ class CoverageOutcome(BaseModel):
 class CoverageCounts(BaseModel):
     scanned: int = 0
     covered: int = 0
-    uncovered: int = 0
+    uncovered: int = Field(
+        default=0,
+        description="Images without the stamp, those of `admitted_in_place` included.",
+    )
+    admitted_in_place: int = Field(
+        default=0,
+        description="Uncovered images that knock admitted in place. 0 unless `--in-place`. "
+        "`--fail-on-uncovered` does not count them as gaps.",
+    )
     signed: int = 0
     unsigned: int = 0
     with_sbom: int = 0
@@ -151,7 +169,7 @@ def audit_exit_code(
     codes += [r.error.exit_code for r in report.repository_errors]
     if codes:
         return max(codes)
-    if fail_on_uncovered and report.counts.uncovered > 0:
+    if fail_on_uncovered and report.counts.uncovered > report.counts.admitted_in_place:
         return 1
     if fail_on_unsigned and report.counts.unsigned > 0:
         return 1
@@ -169,6 +187,7 @@ def _classify(
     label_prefix: str,
     check_signed: bool,
     check_sbom: bool,
+    in_place_signer: AttestorPort | None,
 ) -> CoverageOutcome:
     try:
         digest, annotations = registry.get_annotations(image_ref)
@@ -186,6 +205,14 @@ def _classify(
                 for fmt, mt in FORMAT_MEDIA_TYPES.items()
                 if registry.list_referrers(subject, mt)
             )
+        in_place: bool | None = None
+        if in_place_signer is not None and not covered:
+            # A bare image has no attestation to verify: one cheap read spares the others.
+            in_place = (
+                bool(registry.list_referrers(subject, COSIGN_ATTESTATION_ARTIFACT_TYPE))
+                and in_place_signer.verify_signature(subject)
+                and says_in_place(in_place_signer.trusted_predicates(subject, SCAI_PREDICATE_TYPE))
+            )
         return CoverageOutcome(
             image_ref=image_ref,
             digest=digest,
@@ -194,6 +221,7 @@ def _classify(
             sbom=None if sbom_formats is None else bool(sbom_formats),
             sbom_formats=sbom_formats,
             policy=policy,
+            admitted_in_place=in_place,
         )
     except KnockError as exc:
         return CoverageOutcome(image_ref=image_ref, error=_err(exc))
@@ -257,6 +285,8 @@ def audit_coverage(
     label_prefix: str,
     check_signed: bool = False,
     check_sbom: bool = False,
+    check_in_place: bool = False,
+    attestor: AttestorPort | None = None,
     limit: int | None = None,
     max_concurrency: int = 1,
     shard_index: int | None = None,
@@ -295,6 +325,8 @@ def audit_coverage(
             f"--shard-index must be between 0 and {shard_count - 1} (--shard-count is "
             f"{shard_count}), got {shard_index}"
         )
+    if check_in_place and attestor is None:
+        raise ConfigError("knock audit --in-place needs KNOCK_ATTEST_SIGNER configured")
     if max_concurrency < 1:
         raise ConfigError(f"--concurrency must be at least 1, got {max_concurrency}")
     names, prefix = _clean_perimeter(repositories, repository_prefix)
@@ -370,6 +402,7 @@ def audit_coverage(
         label_prefix=label_prefix,
         check_signed=check_signed,
         check_sbom=check_sbom,
+        in_place_signer=attestor if check_in_place else None,
     )
     repository_errors: list[RepositoryError] = []
     repositories_read = 0
@@ -422,6 +455,7 @@ def audit_coverage(
         scanned=len(outcomes),
         covered=sum(1 for o in outcomes if o.error is None and o.covered),
         uncovered=sum(1 for o in outcomes if o.error is None and not o.covered),
+        admitted_in_place=sum(1 for o in outcomes if o.admitted_in_place),
         signed=sum(1 for o in outcomes if o.signed is True),
         unsigned=sum(1 for o in outcomes if o.signed is False),
         with_sbom=sum(1 for o in outcomes if o.sbom is True),

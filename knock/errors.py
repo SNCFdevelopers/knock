@@ -112,6 +112,11 @@ class PlatformUnavailableError(DomainError):
     """The source of a multi-platform rebuild lacks a platform the policy asks for."""
 
 
+class AdmissionRefusedError(DomainError):
+    """An image `knock admit` cannot admit where it is: it carries a stamp that nothing signed
+    backs, or it was already admitted on another report."""
+
+
 class PromotionRefusedError(DomainError):
     """A staged entry promote cannot trust: unknown policy, undeclared destination or alias,
     a staged reference outside the staging registry, a stamp that names another entry, or

@@ -119,7 +119,7 @@ unconditional; trust rides the signer. See [transforms & signed attestations](at
 
 ## Enforcement — the front door can say *no*
 
-Four features turn knock from observation into a gate:
+Five features turn knock from observation into a gate:
 
 - **`knock attach`** ingests an upstream scanner's report (SARIF today) and attaches it to the
   image as a **signed OCI referrer** — provenance that *this digest came through the front door*.
@@ -134,6 +134,9 @@ Four features turn knock from observation into a gate:
   *signature-verified* verdict signed, plus `stamp`, `sbom`, `image-signature` and `exception`); `--max-age` bounds
   the age of the verdict's signed `timeVerified`. It never scans and never writes.
   See [Gate a promotion or CI step](../how-to/verify-gate.md).
+- **`knock admit`** admits an image already in the registry, such as one built in-house, on its own
+  digest and without copying it. It works only in the repositories the platform declares. See
+  [Admit an image where it is](../how-to/admit-in-place.md).
 - **`knock sign-verdicts`** records a re-judgment: an orchestrator judged placed images again, and
   knock signs each new verdict, `PASSED` or `FAILED`, on the placed digest, with its report. It
   signs `PASSED` only on an image that was admitted, and places nothing. See
