@@ -115,8 +115,14 @@ class ReadVerdict(BaseModel):
 
     @property
     def rests_on_regis(self) -> bool:
-        """A regis verdict: the VSA names the regis report it was reached on."""
-        return any(i.name == REPORT_PREDICATE_TYPE for i in self.input_attestations)
+        """A regis verdict: the VSA names the regis report it was reached on.
+
+        A scan threshold never is one: `attach` names its input after the SARIF tool, which
+        whoever wrote the SARIF chose.
+        """
+        return not self.is_scan_threshold and any(
+            i.name == REPORT_PREDICATE_TYPE for i in self.input_attestations
+        )
 
     @property
     def is_scan_threshold(self) -> bool:
