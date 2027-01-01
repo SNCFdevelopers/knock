@@ -192,7 +192,8 @@ def test_a_staged_image_is_attested_and_not_signed() -> None:
     ]
     playbook = {"ruleset_hash": "sha256:" + "f" * 64}
     judged = {
-        op.key(): {"request": {"digest": op.source_digest}, "playbook": playbook} for op in ordered
+        op.key(): {"request": {"digest": op.source_digest}, "playbooks": [playbook]}
+        for op in ordered
     }
     gate = Gate.from_plan(ReconcilePlan(operations=ordered), judged)
     _run(policy, registry, gate=gate, attestor=attestor, staging=_staging())

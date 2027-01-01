@@ -201,7 +201,7 @@ def test_an_update_or_a_rebuild_is_reported_as_updated(kind: str) -> None:
 
 
 PLAYBOOK = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
-JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}, "playbook": PLAYBOOK}}
+JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}, "playbooks": [PLAYBOOK]}}
 
 
 def test_an_admitting_policy_is_signed_with_its_report_and_verdict() -> None:

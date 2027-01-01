@@ -101,7 +101,7 @@ def _report(digest: str) -> dict:
     return {
         "schemaVersion": 7,
         "request": {"tag": digest, "digest": digest},
-        "playbook": {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64},
+        "playbooks": [{"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}],
         "results": {},
     }
 

@@ -14,19 +14,21 @@
     "timestamp": "2026-12-19T00:00:00+00:00"
   },
   "results": {},
-  "playbook": {
-    "playbook_name": "standard",
-    "playbook_version": "1",
-    "ruleset_hash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "source": {
-      "uri": "oci://registry.example/playbooks/standard:1",
-      "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-      "signer": {
-        "key": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-      }
-    },
-    "tier": "Gold"
-  },
+  "playbooks": [
+    {
+      "playbook_name": "standard",
+      "playbook_version": "1",
+      "ruleset_hash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "source": {
+        "uri": "oci://registry.example/playbooks/standard:1",
+        "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "signer": {
+          "key": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      },
+      "tier": "Gold"
+    }
+  ],
   "producers": {
     "analyzer:cve": {
       "depends_on": "database",
@@ -38,6 +40,5 @@
       "tool": "syft",
       "tool_version": "1.20.0"
     }
-  },
-  "tier": "Gold"
+  }
 }

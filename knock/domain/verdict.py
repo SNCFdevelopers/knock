@@ -147,14 +147,16 @@ def canonical_digest(document: Any) -> str:
 
 
 def _playbook(report: Mapping[str, Any]) -> Mapping[str, Any]:
-    playbook = report.get("playbook")
-    return playbook if isinstance(playbook, Mapping) else {}
+    """The first entry of the report's `playbooks`: the playbook the verdict is given on."""
+    playbooks = report.get("playbooks")
+    first = playbooks[0] if isinstance(playbooks, list) and playbooks else None
+    return first if isinstance(first, Mapping) else {}
 
 
 def report_policy(report: Mapping[str, Any]) -> VerdictDescriptor | None:
     """The playbook a regis report was judged on, as the VSA's policy.
 
-    The playbook pulled from a registry (regis `playbook.source`) is named by its URI and
+    The playbook pulled from a registry (its `source`) is named by its URI and
     manifest digest. A local playbook has no URI: its `ruleset_hash` (what it enforces) is
     the digest. None when the report names neither: no verdict can say what it applied.
     """
@@ -180,7 +182,7 @@ def admission_mismatch(report: Any, expected_digest: str) -> str | None:
     """
     why = report_mismatch(report, expected_digest)
     if why is None and report_policy(report) is None:
-        why = "the report does not name the playbook it was judged on (playbook.ruleset_hash)"
+        why = "the report does not name the playbook it was judged on (playbooks[0].ruleset_hash)"
     return why
 
 
@@ -202,12 +204,12 @@ def report_versions(report: Mapping[str, Any]) -> dict[str, str]:
 
 
 def report_tier(report: Mapping[str, Any]) -> str | None:
-    """The tier the report earned: its stable `tier_id`, else its `tier` label."""
-    for source in (_playbook(report), report):
-        for key in ("tier_id", "tier"):
-            value = source.get(key)
-            if isinstance(value, str) and value:
-                return value
+    """The tier the playbook gave: its stable `tier_id`, else its `tier` label."""
+    playbook = _playbook(report)
+    for key in ("tier_id", "tier"):
+        value = playbook.get(key)
+        if isinstance(value, str) and value:
+            return value
     return None
 
 

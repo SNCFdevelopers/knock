@@ -34,12 +34,14 @@ REPORT = {
         "analyzer:sbom": {"tool": "syft", "tool_version": "1.20.0"},
         "analyzer:size": {"depends_on": "image"},
     },
-    "playbook": {
-        "playbook_name": "standard",
-        "ruleset_hash": RULESET,
-        "source": {"uri": "oci://reg/playbooks/standard:1", "digest": SOURCE, "signer": None},
-        "tier": "Gold",
-    },
+    "playbooks": [
+        {
+            "playbook_name": "standard",
+            "ruleset_hash": RULESET,
+            "source": {"uri": "oci://reg/playbooks/standard:1", "digest": SOURCE, "signer": None},
+            "tier": "Gold",
+        }
+    ],
 }
 
 
@@ -86,17 +88,25 @@ def test_the_report_attestation_is_named_when_the_signer_reports_it() -> None:
 
 
 def test_a_local_playbook_is_named_by_its_ruleset_hash() -> None:
-    local = {**REPORT, "playbook": {"playbook_name": "standard", "ruleset_hash": RULESET}}
+    local = {**REPORT, "playbooks": [{"playbook_name": "standard", "ruleset_hash": RULESET}]}
     assert report_policy(local) == VerdictDescriptor(digest={"sha256": "e" * 64}, name="standard")
     assert _verdict(local).verified_levels == []
 
 
 @pytest.mark.parametrize(
-    "playbook",
-    [None, {}, {"ruleset_hash": "md5:x"}, {"source": {"uri": "oci://p", "digest": "bad"}}],
+    "playbooks",
+    [
+        None,
+        [],
+        {},
+        [None],
+        [{}],
+        [{"ruleset_hash": "md5:x"}],
+        [{"source": {"uri": "oci://p", "digest": "bad"}}],
+    ],
 )
-def test_a_report_without_its_playbook_cannot_back_a_verdict(playbook) -> None:
-    report = {**REPORT, "playbook": playbook}
+def test_a_report_without_its_playbook_cannot_back_a_verdict(playbooks) -> None:
+    report = {**REPORT, "playbooks": playbooks}
     assert report_policy(report) is None
     assert "playbook" in (admission_mismatch(report, DIGEST) or "")
     with pytest.raises(ValueError, match="playbook"):
@@ -121,9 +131,18 @@ def test_versions_skip_what_names_no_tool() -> None:
 
 
 def test_tier_prefers_the_stable_id() -> None:
-    assert report_tier({"playbook": {"tier_id": "gold-1", "tier": "Gold"}}) == "gold-1"
-    assert report_tier({"tier": "Silver"}) == "Silver"
+    assert report_tier({"playbooks": [{"tier_id": "gold-1", "tier": "Gold"}]}) == "gold-1"
+    assert report_tier({"playbooks": [{"tier": "Silver"}]}) == "Silver"
     assert report_tier({}) is None
+
+
+def test_the_copies_at_the_top_of_a_report_are_not_read() -> None:
+    copies = {"playbook": {"ruleset_hash": RULESET, "tier": "Gold"}, "tier": "Gold"}
+    assert report_tier(copies) is None
+    assert report_policy(copies) is None
+
+
+def test_tier_levels_never_claim_an_slsa_level() -> None:
     assert tier_level("gold-1") == "REGIS_TIER_GOLD_1"
     assert not tier_level("slsa").startswith("SLSA_")
 
