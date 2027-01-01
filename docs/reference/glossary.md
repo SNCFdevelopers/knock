@@ -7,7 +7,7 @@ knock's vocabulary is precise: words like *stamp*, *front door*, and *blast-radi
 
 ### admission
 
-The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in transit. An image knock places without an accepted verdict is *placed*, not *admitted*. So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in [staging](#staging). An image knock places without an accepted verdict is *placed*, not *admitted*. So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
 
 ### alias
 
@@ -31,7 +31,7 @@ The incident-time question: "which images ship the vulnerable package, and who o
 
 ### copy path
 
-Placement of an image whose policy declares no `transform`: the image is copied byte-for-byte via regctl and then stamped with provenance and an SBOM referrer. Contrast with the [rebuild path](#rebuild-path). See [Architecture](../explanation/architecture.md).
+Placement of an image whose policy declares no `transform`, and whose [plan](#plan) entry carries no [remediation](#remediation) order: the image is copied byte-for-byte via regctl and then stamped with provenance and an SBOM referrer. Contrast with the [rebuild path](#rebuild-path). See [Architecture](../explanation/architecture.md).
 
 ### coverage
 
@@ -65,17 +65,29 @@ The declarative YAML artifact that is knock's product policy: an upstream source
 
 An artifact attached to an image digest via the OCI referrers API — SBOM documents, cosign signatures, scan reports, pending-deletion marks. Referrers are keyed to the digest, not the tag, so they survive retagging and alias updates but do not replicate through tools that only handle manifests. See [Package-level SBOM](../explanation/sbom.md).
 
+### plan
+
+The `ReconcilePlan` document: every import, update and rebuild a reconcile run would perform, each with the source digest to evaluate. `knock reconcile --plan-out` writes it. An orchestrator removes the entries it refuses, and may add a [remediation](#remediation) order to one it keeps. `knock reconcile --apply-plan` then applies only what the plan still names, for the same source digest. See [Gate between plan and apply](examples/gate.md).
+
+### promote
+
+`knock promote` places the images held in [staging](#staging) that the orchestrator accepted. It copies each one by digest with its referrers, checks that they arrived, then writes the destination tag and the aliases. See [Gate between plan and apply](examples/gate.md#judging-what-a-rebuild-produced).
+
 ### provenance
 
 The standardized, portable stamp knock writes on every placed image: OCI-standard annotation keys (`org.opencontainers.image.revision`, `.base.name`, `.base.digest`, `.created`) plus `io.knock.*` facts — artifact type, policy/import/variant identity, owners (Backstage entity-ref strings), and transform lineage. No location fact is ever stamped; the same digest can live in many registries. See [Architecture](../explanation/architecture.md).
 
 ### rebuild path
 
-Placement of an image whose policy declares a `transform`: the image is rebuilt through BuildKit applying the declared hardening steps, then stamped and given an SBOM referrer. The presence of any transform in the policy is the sole trigger. Contrast with the [copy path](#copy-path). See [Rebuild and harden](../how-to/rebuild-and-harden.md).
+Placement of an image that knock rebuilds through BuildKit, then stamps and gives an SBOM referrer. Two things trigger it: a [transform](#transform) declared in the policy, or a [remediation](#remediation) order on the image's entry in an approved [plan](#plan), even when the policy only copies. When both apply, the transform steps run first. Contrast with the [copy path](#copy-path). See [Rebuild and harden](../how-to/rebuild-and-harden.md).
 
 ### reconcile
 
 `knock reconcile` is the core placement loop: given a MirrorPolicy, it selects the matching tags upstream, copies or rebuilds each one, writes the provenance stamp, attaches an SBOM referrer, retags aliases, and removes tags that have fallen out of selection. See [Getting started](../tutorials/getting-started.md).
+
+### remediation
+
+The repair of one image, on order. The policy declares the steps under `remediate:`, which accepts `rewritePackageSources`, `upgradePackages` and `setUser`. They do nothing until an orchestrator adds `remediate: {epoch}` to the image's entry in the [plan](#plan). knock then rebuilds that image only, and holds it in [staging](#staging) for its own verdict. Without a staging registry, the operation is withheld. See [Repair rebuild](examples/repaired.md).
 
 ### retention (archive)
 
@@ -93,9 +105,13 @@ Supply-chain Levels for Software Artifacts. On the rebuild path, BuildKit emits 
 
 The act of writing provenance annotations — and attaching SBOM and attestation referrers — onto a placed image. The stamp is what makes an image traceable and its blast-radius queryable. "The label is the product." See [Architecture](../explanation/architecture.md).
 
+### staging
+
+The registry where knock holds a rebuilt image until it has its own verdict, named by `--stage-to`. It holds a remediated image, and one whose transform alters behavior. Copies and the other rebuilds are placed directly. [`knock promote`](#promote) places what was accepted. Consumers must not be able to pull from it. `uske` calls it *transit*. See [Gate between plan and apply](examples/gate.md#judging-what-a-rebuild-produced).
+
 ### transform
 
-A declarative hardening primitive in a MirrorPolicy (`injectCA`, `rewritePackageSources`, `setTimezone`, `upgradePackages`). Declaring one or more transforms in a policy switches the import from the copy path to the rebuild path; their application is recorded in the provenance stamp. See [Attestations](../explanation/attestations.md).
+A declarative hardening step that a MirrorPolicy lists under `transform:`, applied to every image the import rebuilds. Declaring one switches the import from the copy path to the [rebuild path](#rebuild-path), and the provenance stamp records it. `transform:` accepts `injectCA`, `rewritePackageSources`, `setTimezone`, `dropSetuid`, `setHealthcheck`, `setLabels`, `setUser` and `removePackages`. The last two alter behavior. `upgradePackages` is refused there: it is a [remediation](#remediation) step. See [Composable hardening transforms](../explanation/features.md#composable-hardening-transforms).
 
 ### usage oracle
 

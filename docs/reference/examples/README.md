@@ -11,7 +11,7 @@ copy-path example end to end.
 - [Declarations for regis](declarations.md) — what the operator declares about an image, signed for regis to read.
 - [Hardened rebuild](hardened.md) — rebuild path with org hardening: inject internal CA, rewrite package sources.
 - [Attested rebuild](attested.md) — rebuild path with signed in-toto attestations (SLSA + knock transform).
-- [Repair rebuild](repaired.md) — rebuild path that upgrades OS packages from the internal mirror, on an operator-chosen epoch.
+- [Repair rebuild](repaired.md) — rebuild path that upgrades OS packages from the internal mirror, only when an approved plan orders it.
 - [Hardened runtime](hardened-runtime.md) — rebuild path with the hardening steps (setuid bits, healthcheck, labels) and a rebuild that runs as another user, guarded by a probe and staging.
 - [Pending-deletion (soft delete)](pending-deletion.md) — mark dropped tags with a pending-deletion referrer instead of deleting.
 - [Retention](retention.md) — cap valid in-selection tags by keep-count and age.

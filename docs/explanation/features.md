@@ -36,9 +36,10 @@ flowchart LR
 `knock reconcile` reads a policy and brings the admitted upstream tags into your destination
 registries. knock picks the path from the policy itself:
 
-- **Copy** — with no `transform` declared, the image is copied byte-for-byte (via `regctl`)
+- **Copy** — with no `transform` declared and no remediation ordered, the image is copied byte-for-byte (via `regctl`)
   and stamped. Fast, faithful, no rebuild.
-- **Rebuild-and-harden** — when a `transform` is present, knock rebuilds the image through
+- **Rebuild-and-harden** — when a `transform` is present, or the reconcile plan carries a
+  [remediation order](../reference/glossary.md#remediation) for the image, knock rebuilds the image through
   BuildKit, applying declarative hardening steps, and stamps the result.
 
 Either way, placement is **idempotent** and supports a **dry run** (`--dry-run`) that reports

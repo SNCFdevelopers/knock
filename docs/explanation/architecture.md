@@ -60,7 +60,7 @@ flowchart TD
 
 ## The two placement paths
 
-knock selects the path from the policy itself: with no `transform` declared, the image is copied byte-for-byte via `regctl` and stamped; when a `transform` is present, knock rebuilds it through BuildKit (inject CA, rewrite package sources) and stamps the result. Both paths receive a syft SBOM attached as an OCI referrer; both can be signed with cosign.
+knock selects the path from the policy: with no `transform` declared, the image is copied byte-for-byte via `regctl` and stamped; when a `transform` is present, knock rebuilds it through BuildKit (inject CA, rewrite package sources) and stamps the result. One case does not depend on `transform`: a [remediation order](../reference/glossary.md#remediation) in an approved plan rebuilds the image it names, even on a policy that only copies. Both paths receive a syft SBOM attached as an OCI referrer; both can be signed with cosign.
 
 A `MirrorPolicy` is the single declarative artifact: it names an upstream `source`, the tags to admit, and where to place them. The optional `transform` is the switch that flips an import from copy to rebuild:
 
@@ -92,9 +92,9 @@ For the full schema see the [MirrorPolicy reference](../reference/schemas/mirror
 
 ```mermaid
 flowchart TD
-    pol[MirrorPolicy] --> dec{transform<br/>declared?}
+    pol[MirrorPolicy] --> dec{transform declared<br/>or remediation ordered?}
     dec -->|no| copy[Copy path<br/>regctl copy]
-    dec -->|yes| rebuild[Rebuild path<br/>buildctl: inject CA,<br/>rewrite pkg sources]
+    dec -->|yes| rebuild[Rebuild path<br/>buildctl: transform steps,<br/>then ordered remediation]
     copy --> stamp[Stamp provenance]
     rebuild --> stamp
     stamp --> sbom[syft SBOM<br/>attached as OCI referrer]

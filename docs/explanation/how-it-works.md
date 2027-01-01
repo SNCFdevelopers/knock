@@ -10,9 +10,10 @@ optional hardening steps). `knock reconcile` then, per policy:
 1. Lists tags on the source registry (via `regctl`).
 2. Selects which tags to import — regex include/exclude filters, semver ordering, moving-tag
    aliases, and a 7-day stability window for moving digests.
-3. For each tag: **mirrors** it as-is (`regctl copy`), or — when the policy declares a `transform`
-   — **rebuilds** it through BuildKit (`buildctl`) with your hardening steps (internal CAs,
-   internal package mirrors, timezone, …).
+3. For each tag: **mirrors** it as-is (`regctl copy`), or — when the policy declares a `transform`,
+   or an approved plan carries a [remediation order](../reference/glossary.md#remediation) for it —
+   **rebuilds** it through BuildKit (`buildctl`) with your hardening steps (internal CAs, internal
+   package mirrors, timezone, …) and the ordered repair.
 4. **Stamps** the result with standardized provenance — OCI-standard annotations plus an
    `io.knock.*` transformation lineage, and (when configured) a signed SLSA / in-toto attestation.
 5. Pushes to your registry, updates the moving-tag aliases, and archives superseded tags.

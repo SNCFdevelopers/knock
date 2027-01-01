@@ -15,9 +15,15 @@ the placed image with `regis evaluate` on that report, without a new scan. An en
 report, or with one that judged another digest, or does not name exactly one playbook, is
 `withheld` (`report-missing`, `report-mismatch`).
 
-Each entry also says whether applying it **builds** an image (`transformed: true`, the policy
-resolves a transform onto it) or copies the source. An orchestrator reads it to know which
-operations a staging registry will hold; it is not part of what binds an approval.
+Each entry also says whether the policy **builds** an image (`transformed: true`, it resolves a
+transform onto the entry) or copies the source, and whether its transform alone sends the image
+to a staging registry (`staged: true`). Neither is part of what binds an approval.
+
+The orchestrator can also order a repair, by writing `remediate: {epoch}` on an entry it keeps.
+knock then applies the import's `remediate:` steps to that operation, and builds and stages the
+image even when the policy only copies. The order is withheld when the import declares no
+`remediate:` (`remediation-undeclared`) or the run has no `--stage-to` (`remediation-unstaged`).
+See the [repair example](repaired.md).
 
 [`docs/examples/gate/redis.yml`](../../examples/gate/redis.yml)
 
