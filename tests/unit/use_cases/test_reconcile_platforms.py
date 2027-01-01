@@ -160,8 +160,7 @@ def test_one_sbom_per_format_and_platform_on_the_index() -> None:
     registry = _registry()
     gen = FakeSbomGenerator()
     _run(_policy(), registry, FakeImageBuilder(), sbom_generator=gen, sbom_formats=["spdx-json"])
-    out_digest = registry.annotate(f"{DEST}:3.13-alpine", {})
-    subject = f"{DEST}@{out_digest}"
+    [subject] = registry.stamped
     platforms = [
         r[4].get("io.knock.sbom.platform")
         for r in registry.artifact_referrers

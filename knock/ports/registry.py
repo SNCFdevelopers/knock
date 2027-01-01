@@ -48,14 +48,11 @@ class RegistryPort(Protocol):
         attestations, signature): a plain copy brings the manifest and nothing else."""
         ...
 
-    def annotate(
-        self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
-    ) -> str:
-        """Annotate image_ref; publish the result to publish_as (default: in place).
+    def annotate(self, image_ref: str, annotations: dict[str, str]) -> str:
+        """Annotate image_ref (pinned by digest); push the result by digest to its repository.
 
-        Returns the resulting (post-annotate) manifest digest. A caller that already knows
-        the digest it placed should pass a digest-pinned image_ref plus the tag to publish,
-        so the stamp cannot land on bytes a concurrent writer moved the tag to.
+        Returns the resulting manifest digest. No tag is written: the caller publishes one
+        with `copy`, once the image is complete.
         """
         ...
 

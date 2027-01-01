@@ -222,7 +222,11 @@ case "$cmd" in
                 echo 'failed to ping registry harbor.corp: unauthorized' >&2
                 exit 1 ;;
         esac ;;
-    "image copy"|"image mod"|"tag rm"|"manifest delete")
+    "image mod")
+        # As regctl 0.11.6 does without --create: the reference it pushed, by digest.
+        [ "$scenario" = "mod-no-digest" ] || printf '%s@sha256:%064d\n' "${3%%@*}" 0
+        ;;
+    "image copy"|"tag rm"|"manifest delete")
         : ;;
     "artifact list")
         case "$scenario" in

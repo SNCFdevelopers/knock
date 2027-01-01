@@ -219,19 +219,17 @@ class RegctlAdapter:
         flags = ["--referrers"] if referrers else []
         self._run(["image", "copy", *flags, src_ref, dst_ref])
 
-    def annotate(
-        self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
-    ) -> str:
+    def annotate(self, image_ref: str, annotations: dict[str, str]) -> str:
+        # Without --create or --replace, regctl pushes the result by digest and writes no tag.
         args = ["image", "mod", image_ref]
-        # --create publishes the annotated result at another ref, so image_ref can be
-        # digest-pinned; --replace rewrites the tag in place when the caller has no digest.
-        args += ["--create", publish_as] if publish_as else ["--replace"]
         for key, value in annotations.items():
             args += ["--annotation", f"{key}={value}"]
-        self._run(args)
-        # `image mod` prints the resulting reference, never a digest (and has no --format),
-        # so the post-annotate digest still has to be read back from the published ref.
-        return self._run(["image", "digest", publish_as or image_ref]).strip()
+        # It prints the reference it pushed, `repo@sha256:...`.
+        printed = self._run(args).strip()
+        digest = printed.rpartition("@")[2]
+        if not _DIGEST_RE.fullmatch(digest):
+            raise RegctlError(f"regctl image mod {image_ref} printed no digest: {printed!r}")
+        return digest
 
     def delete_tag(self, image_ref: str) -> None:
         self._run(["tag", "rm", image_ref])

@@ -238,7 +238,13 @@ spec:
         reporter=FakeReporter(),
     )
     # The namespace appears exactly once in the destination — never doubled, never dropped.
-    assert fake.copied == [("docker.io/library/redis@sha256:a", "ghcr.io/acme/demo/redis@sha256:a")]
+    dest = "ghcr.io/acme/demo/redis"
+    [stamped] = fake.stamped
+    assert fake.copied == [
+        ("docker.io/library/redis@sha256:a", f"{dest}@sha256:a"),
+        (stamped, f"{dest}:7.2.0"),
+    ]
+    assert stamped.startswith(f"{dest}@")
     # …and the session behind it was established against the bare host.
     assert fake.configured == [("ghcr.io", True, None)]
     assert fake.logins == [("ghcr.io", "u")]
@@ -737,7 +743,7 @@ def test_transformed_variant_builds_then_stamps_lineage() -> None:
     assert report.totals.imported == 1
     assert len(builder.requests) == 1
     req = builder.requests[0]
-    # #378: BuildKit pushes by digest, without a tag; only the stamp publishes the tag
+    # #378: BuildKit pushes by digest, without a tag; the tag is written last
     assert req.image_ref == "reg.local/hardened/redis" and req.by_digest is True
     [pushed] = builder.pushed
     assert [ref for ref, _ann in registry.annotated] == [pushed]
@@ -796,7 +802,7 @@ def test_rebuild_propagates_dest_tls_verify_to_builder() -> None:
         registry, builder, roster={"local": RegistryConfig(host="reg.local", tls_verify=False)}
     )
     assert builder.requests[0].tls_verify is False
-    assert registry.copied == []
+    assert registry.copied == [(registry.stamped[0], "reg.local/hardened/redis:7.2.5")]
     _ref, ann = registry.annotated[0]
     assert ann["io.knock.transform.steps"] == "injectCA,rewritePackageSources"
     assert ann["io.knock.transform.version"].startswith("sha256:")
@@ -1313,7 +1319,7 @@ def test_reconcile_imports_run_concurrently() -> None:
     report = _run([CONCURRENCY_POLICY], registry=fake, max_concurrency=3)
     assert report.status == "ok"
     assert report.totals.imported == 3
-    assert len(fake.copied) == 3
+    assert len(fake.published) == 3
 
 
 def test_reconcile_report_is_deterministic_under_concurrency() -> None:
@@ -1509,9 +1515,7 @@ spec:
     )
     report = _run([policy], registry=fake)
     assert report.status == "ok"
-    assert fake.copied == [
-        ("docker.io/library/busybox@sha256:a", "harbor.corp/lib/busybox@sha256:a")
-    ]
+    assert fake.published == ["harbor.corp/lib/busybox:1.38.0"]
     assert report.totals.imported == 1
 
 
@@ -1540,7 +1544,7 @@ def test_a_moved_pinned_tag_is_reported_not_placed() -> None:
         },
     )
     report = _run([PINNED_POLICY], registry=fake)
-    assert [dst for _, dst in fake.copied] == ["harbor.corp/lib/redis@sha256:c"]
+    assert fake.published == ["harbor.corp/lib/redis:7.3.0"]
     assert report.status == "ok"
     assert (report.totals.imported, report.totals.pin_mismatch) == (1, 1)
     [op] = [o for o in report.policies[0].targets[0].variants[0].operations if o.src_tag == "7.2.5"]
@@ -1700,9 +1704,11 @@ def test_a_passing_probe_stages_the_altering_rebuild_and_places_the_copy() -> No
     [entry] = staging.entries
     assert (entry.import_name, entry.tag, entry.epoch) == ("nonroot", "7.2.5", None)
     assert entry.staged == RUNTIME_STAGED
-    assert registry.copied == [
+    source_copies = [c for c in registry.copied if c[0].startswith(RUNTIME_SRC)]
+    assert source_copies == [
         (f"{RUNTIME_SRC}@sha256:src-7.2.4", f"{RUNTIME_PLAIN}@sha256:src-7.2.4")
     ]
+    assert not any(ref.startswith(RUNTIME_DEST + ":") for ref in registry.published)
 
 
 def test_a_failing_probe_fails_the_operation_stamps_nothing_and_fails_the_run() -> None:
