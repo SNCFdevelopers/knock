@@ -127,7 +127,7 @@ Three features turn knock from observation into a gate:
   observational by default. See [Attach a scan report](../how-to/attach-scan.md) and
   [the verify gate](../how-to/verify-gate.md).
 - **`knock verify`** is the **decision** verb: read-only, it evaluates the facts `attach` and
-  `reconcile` already placed on a digest and returns a single verdict — exit 0 = pass,
+  `reconcile` already placed on a digest and returns a single answer — exit 0 = pass,
   exit 1 = fail. `--require` selects which facts must hold (`verdict`, the newest
   *signature-verified* verdict, plus `stamp`, `sbom` and `image-signature`); `--max-age` bounds
   the age of the verdict's signed `timeVerified`. It never scans and never writes.

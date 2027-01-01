@@ -100,3 +100,7 @@ A declarative hardening primitive in a MirrorPolicy (`injectCA`, `rewritePackage
 ### usage oracle
 
 An external command configured via `KNOCK_USAGE_ORACLE_CMD` that `knock purge` consults before reaping a marked tag. The oracle answers "was this image's content seen in production recently?" — if yes, knock skips the deletion, protecting live workloads from being pulled from under active deployments. See [Purge unused tags](../how-to/purge-unused-tags.md).
+
+### verdict
+
+What regis says of one image, by digest, against one playbook: the tier reached and the result of each rule. knock judges nothing. At admission it signs an attestation of the verdict, a SLSA Verification Summary Attestation that says `PASSED`, because knock only places what was accepted. `knock attach --fail-on` signs the same type of attestation for a severity threshold, which is not a regis verdict. See [The admission verdict](../explanation/attestations.md#the-admission-verdict).

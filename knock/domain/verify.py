@@ -1,4 +1,4 @@
-"""Pure verdict logic for `knock verify` — the read-side gate over knock's referrers.
+"""Pure decision logic for `knock verify` — the read-side gate over knock's referrers.
 
 No I/O, no config, no clock of its own: the use case resolves facts (annotations,
 referrers, verified verdicts) and the clock, and passes them in. The `verdict`

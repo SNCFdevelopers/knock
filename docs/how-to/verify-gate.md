@@ -2,7 +2,7 @@
 
 `knock verify <ref>` is a **read-only gate**: it reads the facts that `attach` and `reconcile`
 already placed on a digest (signed verdict, provenance stamp, SBOM referrer) and
-produces a single pass/fail verdict. Exit 0 = every required fact passes. Exit 1 = at least one
+gives a single pass/fail answer. Exit 0 = every required fact passes. Exit 1 = at least one
 does not. It never scans, never writes, and never mutates the registry.
 
 > [!NOTE]
