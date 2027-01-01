@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.23.0](https://github.com/SNCFdevelopers/knock/compare/v0.22.0...v0.23.0) (2027-01-01)
+
+
+### Features
+
+* place an image by exception without admitting it ([#424](https://github.com/SNCFdevelopers/knock/issues/424)) ([40d4761](https://github.com/SNCFdevelopers/knock/commit/40d4761ccd6e44cc10cfd39c2d6099cfd4b2bf3b))
+* sign the verdict of a re-judgment on placed images ([#425](https://github.com/SNCFdevelopers/knock/issues/425)) ([590adb3](https://github.com/SNCFdevelopers/knock/commit/590adb3e9d1f1351c0fb6ebbba1a953b8862c767))
+
+
+### Documentation
+
+* correct the glossary on rebuilds, and define the gate's terms ([#423](https://github.com/SNCFdevelopers/knock/issues/423)) ([c7d4e54](https://github.com/SNCFdevelopers/knock/commit/c7d4e546a686ba8339dcaa399b33c423ccc8181d))
+
 ## [0.22.0](https://github.com/SNCFdevelopers/knock/compare/v0.21.0...v0.22.0) (2027-01-01)
 
 
