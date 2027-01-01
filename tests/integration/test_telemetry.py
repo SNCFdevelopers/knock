@@ -158,6 +158,16 @@ def test_without_a_caller_the_run_is_its_own_trace(
     assert collector.resource["service.instance.id"] == "prod"
 
 
+def test_a_run_invents_no_instance(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, collector: Collector
+) -> None:
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", collector.endpoint)
+    monkeypatch.delenv("OTEL_RESOURCE_ATTRIBUTES", raising=False)
+    _reconcile(tmp_path, POLICY)
+    assert collector.resource["service.name"] == "knock"
+    assert "service.instance.id" not in collector.resource
+
+
 @pytest.mark.parametrize("scenario", ["default", "fail"])
 @pytest.mark.parametrize(
     "telemetry", ["refused", "silent", "bad protocol", "bad timeout", "no sdk"]

@@ -148,15 +148,18 @@ def _sdk_provider(config: TelemetryConfig) -> TracerProvider:
 
     if config.protocol != "http/protobuf":
         raise ValueError(f"knock sends OTLP over http/protobuf only, not {config.protocol}")
-    resource = Resource.create(
-        {
-            "service.name": "knock",
-            "service.version": _version(),
-            # OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES win, as everywhere else.
-            **OTELResourceDetector().detect().attributes,
-        }
+    declared = OTELResourceDetector().detect().attributes
+    # OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES win, as everywhere else.
+    attributes = dict(
+        Resource.create(
+            {"service.name": "knock", "service.version": _version(), **declared}
+        ).attributes
     )
-    provider = TracerProvider(resource=resource, shutdown_on_exit=False)  # see `close`
+    if "service.instance.id" not in declared:
+        # The SDK draws a random one per process. A scheduled command would be a new instance at
+        # each run, and every metric derived from its spans a new series.
+        attributes.pop("service.instance.id", None)
+    provider = TracerProvider(resource=Resource(attributes), shutdown_on_exit=False)  # see `close`
     provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     return provider
 

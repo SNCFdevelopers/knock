@@ -24,7 +24,7 @@ itself:
 | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | One of them turns the spans on. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`, the default, is the only one knock sends. |
-| `OTEL_RESOURCE_ATTRIBUTES` | Adds attributes to every span, such as `service.instance.id=prod`. |
+| `OTEL_RESOURCE_ATTRIBUTES` | Adds attributes to every span, such as `service.instance.id=prod`. Without it, knock sends no instance. |
 | `OTEL_SERVICE_NAME` | Replaces the service name, `knock`. Leave it unset where several tools share an environment. |
 | `OTEL_SDK_DISABLED=true`, `OTEL_TRACES_EXPORTER=none` | Turns the spans off again. |
 | `TRACEPARENT`, `TRACESTATE` | The trace of the caller, which the spans join. |
