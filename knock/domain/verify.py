@@ -5,7 +5,7 @@ referrers, verified VSAs) and the clock, and passes them in. Two requirements re
 VSAs (#389), each its own kind: `verdict` the ones that rest on a regis report,
 `scan-threshold` the ones `knock attach --fail-on` signs. The last one signed of the kind must
 say `PASSED`, and its findings be younger than `--max-age` (a VSA has no expiry field: its reader
-decides).
+decides). Dated in the future, it is refused.
 Without `--require`, a reader checks two things (ADR 0076): knock admitted the image, and the last
 verdict still says `PASSED`. Neither replaces the other: a re-judgment has its own signer, who does
 not admit.
@@ -127,7 +127,16 @@ def _vsa_outcome(
     newest = latest_verdict(verdicts)
     if newest is None:
         return RequirementOutcome(requirement, False, f"no verifiable {label} (VSA)")
-    age = now - newest.time_verified
+    postdated = newest.postdated(now)
+    if postdated is not None:
+        # It wins over every later verdict and never gets too old. Refused, not skipped: the one
+        # before it may be a PASSED that it was meant to replace.
+        return RequirementOutcome(
+            requirement,
+            False,
+            f"{label} {newest.verification_result} dated in the future: {postdated}",
+        )
+    age = max(now - newest.time_verified, timedelta(0))
     if newest.verification_result != PASSED:
         return RequirementOutcome(requirement, False, f"{label} {newest.verification_result}")
     if age > max_age:

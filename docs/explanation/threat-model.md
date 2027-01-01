@@ -28,7 +28,7 @@ It does not prove that:
 | Actor | Can forge | What catches it | What nothing catches |
 |---|---|---|---|
 | **Holder of the admission key** | Everything a reader asks for: the image signature, the verdict, the report and the lineage, on any image | The `uske` census, if the image is in the registry and no journal line records its placement | The forgery itself. Readers accept the image |
-| **Holder of the re-judgment key** | The verdict of any image: a `PASSED` that hides a `FAILED`, or a `FAILED` that stops a sound image | The image signature: an image that was never admitted stays refused | A false `PASSED` on an admitted image. Dated in the future, it wins over later verdicts and never gets too old |
+| **Holder of the re-judgment key** | The verdict of any image: a `PASSED` that hides a `FAILED`, or a `FAILED` that stops a sound image | The image signature: an image that was never admitted stays refused | A false `PASSED` on an admitted image |
 | **Orchestrator** (`uske`, or whoever controls its jobs) | The report. knock then signs the image and the verdict with the real key | knock refuses a report on another digest, or one that does not conclude the same | An invented report that says `accepted`. Only a new analysis, compared with the signed report, shows it |
 | **Whoever can push to the registry** | The stamp and the SBOM referrer, which are not signed. A tag moved to another admitted image, or an admitted image copied under another name | The signatures: new content is refused. Deploying by digest defeats a moved tag. The `uske` census reports most forged stamps | The removal of a `FAILED`. The older `PASSED` holds again, until it is too old |
 | **Whoever administers the journal and the kept reports** | A line that says an image was accepted, with a report to match. At the next screening, `uske` hands it over and knock admits the image | Only images that a policy selects. In a versioned bucket, an overwrite or a deletion leaves a trace | The false line itself: `uske` does not check who wrote it, nor that a report still matches its name. An administrator can also delete the trace |
@@ -67,7 +67,8 @@ It does not see the `FAILED` that this key signs, and nothing warns it. It keeps
 [Make every reader trust the key](../how-to/sign-a-rejudgment.md#4-make-the-readers-trust-the-key),
 for verdicts only, before the first re-judgment.
 
-The age limit does not stop everyone. Whoever holds a trusted key writes the dates.
+The age limit does not stop everyone. Whoever holds a trusted key writes the dates. Readers refuse a
+date in the future, so a forged verdict ages like any other, but its signer can sign a new one.
 
 ## Known limits
 
@@ -77,7 +78,6 @@ The age limit does not stop everyone. Whoever holds a trusted key writes the dat
 - **A rebuild that inherits its verdict.** A rebuild that only adds to its source is not judged
   again. A flaw that the added content brings is not in the report. The next analysis of the placed
   image can find it.
-- **Future dates.** No reader refuses a verdict dated in the future.
 - **Names.** No reader compares the repository written in the verdict with the one it reads.
 - **The fingerprint of a local playbook** covers its rules, not its tiers. A change to which tiers
   accept an image does not show in the verdict.

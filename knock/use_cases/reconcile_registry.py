@@ -1216,8 +1216,8 @@ def _apply_plan(
             # an applying gate (`--apply-plan`), not the recording one of `--plan-out`
             elif admitted_op and gate.approved is not None and plan.policy.spec.admit:
                 # Admission signs what the image was judged on: no report, one that judged
-                # another digest, or one that does not accept the image, and the operation is
-                # withheld (fail closed, #376, #427).
+                # another digest, is dated in the future or does not accept the image, and the
+                # operation is withheld (fail closed, #376, #427, #438).
                 report = gate.report(planned)
                 try:
                     if stages(
@@ -1226,10 +1226,10 @@ def _apply_plan(
                     ):
                         # The source may be refused: that is what a repair is ordered for. The
                         # image inherits nothing from it, `promote` reads the report of its own.
-                        JudgedReport.read(report, planned.source_digest)
+                        JudgedReport.read(report, planned.source_digest, now=now)
                     else:
                         judged[(w.variant, w.out_tag)] = AcceptedReport.accept(
-                            report, planned.source_digest
+                            report, planned.source_digest, now=now
                         )
                 except ReportRefusedError as exc:
                     withheld_reason = exc.reason

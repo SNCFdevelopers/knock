@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from knock.domain.admission import (
 from knock.domain.attestation import build_lineage_statement
 from knock.domain.verdict import FAILED, PASSED
 
+NOW = datetime(2027, 1, 1, 12, tzinfo=UTC)
 D = "sha256:" + "a" * 64
 PLAYBOOK = {
     "playbook_name": "standard",
@@ -33,7 +35,7 @@ def _concluding(conclusion: Any) -> dict[str, Any]:
 
 def test_a_report_that_accepted_the_digest_is_kept_as_is() -> None:
     report = _report()
-    assert AcceptedReport.accept(report, D).content is report
+    assert AcceptedReport.accept(report, D, now=NOW).content is report
 
 
 @pytest.mark.parametrize(
@@ -67,7 +69,7 @@ def test_a_report_that_cannot_back_an_admission_is_refused(
     report: Any, reason: str, message: str
 ) -> None:
     with pytest.raises(ReportRefusedError, match=message) as refused:
-        AcceptedReport.accept(report, D)
+        AcceptedReport.accept(report, D, now=NOW)
     assert refused.value.reason == reason
 
 
@@ -76,7 +78,7 @@ def test_a_report_that_cannot_back_an_admission_is_refused(
     [("accepted", "PASSED"), ("refused", "FAILED"), ("inconclusive", None), (None, None)],
 )
 def test_a_report_backs_only_the_result_it_concludes(conclusion: Any, backs: str | None) -> None:
-    judged = JudgedReport.read(_concluding(conclusion), D)
+    judged = JudgedReport.read(_concluding(conclusion), D, now=NOW)
     for result in (PASSED, FAILED):
         if result == backs:
             judged.must_conclude(result)
@@ -84,6 +86,21 @@ def test_a_report_backs_only_the_result_it_concludes(conclusion: Any, backs: str
             with pytest.raises(ReportRefusedError) as refused:
                 judged.must_conclude(result)
             assert refused.value.reason == "conclusion-mismatch"
+
+
+@pytest.mark.parametrize(
+    ("ahead", "refused"),
+    [(timedelta(minutes=5), False), (timedelta(minutes=5, seconds=1), True)],
+    ids=["within-the-tolerance", "beyond-it"],
+)
+def test_a_report_dated_in_the_future_backs_no_verdict(ahead: timedelta, refused: bool) -> None:
+    report = _report(request={"digest": D, "timestamp": (NOW + ahead).isoformat()})
+    if not refused:
+        assert JudgedReport.read(report, D, now=NOW).content is report
+        return
+    with pytest.raises(ReportRefusedError, match="in the future") as raised:
+        JudgedReport.read(report, D, now=NOW)
+    assert raised.value.reason == "report-future-dated"
 
 
 SOURCE = "sha256:" + "b" * 64

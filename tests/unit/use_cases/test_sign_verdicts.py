@@ -159,6 +159,18 @@ def test_a_result_its_report_does_not_conclude_is_not_signed(
     assert attestor.attested == []
 
 
+@pytest.mark.parametrize("result", ["PASSED", "FAILED"])
+@pytest.mark.parametrize("judged", [D, SOURCE], ids=["own-report", "report-of-the-source"])
+def test_a_report_dated_in_the_future_signs_nothing(result: str, judged: str) -> None:
+    attestor = FakeAttestor(image_signed=True, others={IMAGE: [_copy_of_source()]})
+    report = _report(judged, conclusion=CONCLUDES[result])
+    report["request"]["timestamp"] = (NOW + timedelta(hours=1)).isoformat()
+    run = _run(_entry(result), report=report, attestor=attestor)
+    assert (_statuses(run), run.exit_code) == (["refused"], 1)
+    assert run.document.entries[0].reason == "report-future-dated"
+    assert attestor.attested == []
+
+
 def test_a_pass_is_refused_on_an_image_that_was_not_admitted() -> None:
     attestor = FakeAttestor()
     run = _run(_entry("PASSED"), attestor=attestor)
@@ -265,7 +277,7 @@ def test_verify_refuses_an_admitted_image_once_its_report_is_judged_failed() -> 
     attestor, registry = FakeAttestor(), FakeRegistryPort(digests={IMAGE: D})
     publisher = Publisher(registry=registry, attestor=attestor, verifier_id="", now=NOW)
     landed = LandedImage(repository=REPO, tag="1", digest=D)
-    publisher.admit(landed, AcceptedReport.accept(_report(conclusion="accepted"), D))
+    publisher.admit(landed, AcceptedReport.accept(_report(conclusion="accepted"), D, now=NOW))
 
     def passes() -> bool:
         return verify_image(

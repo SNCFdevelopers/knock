@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from knock.config import RegistryConfig, match_registry_by_host
@@ -98,7 +99,7 @@ def sign_verdicts(
             if match is not None:
                 ensure_registry_session(registry, match[1], logged_in)
             registry.get_annotations(image)  # cosign does not tell an absent image from a bare one
-            judged = _read_report(signer, image, entry, reports.get(entry.key))
+            judged = _read_report(signer, image, entry, reports.get(entry.key), now=clock.now())
             judged.must_conclude(entry.result)
             if entry.result == PASSED and not signer.verify_signature(image):
                 return outcome(
@@ -166,7 +167,7 @@ def _attest_report(attestor: AttestorPort, image: str, digest: str, judged: Judg
 
 
 def _read_report(
-    attestor: AttestorPort, image: str, entry: Rejudgment, report: Any
+    attestor: AttestorPort, image: str, entry: Rejudgment, report: Any, *, now: datetime
 ) -> JudgedReport:
     """Check that `report` is about the placed image, or about a source it inherits from.
 
@@ -175,7 +176,7 @@ def _read_report(
     """
     judged = analyzed_digest(report) if isinstance(report, Mapping) else None
     if judged is None or judged == entry.digest:
-        return JudgedReport.read(report, entry.digest)
+        return JudgedReport.read(report, entry.digest, now=now)
     sources = inherited_sources(
         copies=attestor.trusted_predicates(image, DEPENDENCY_PREDICATE_TYPE),
         rebuilds=attestor.trusted_predicates(image, PROVENANCE_PREDICATE_TYPE),
@@ -186,4 +187,4 @@ def _read_report(
             f"the report judged {judged}, which is neither {entry.digest} nor a source whose "
             "verdict it inherits by a lineage signed by a trusted key",
         )
-    return JudgedReport.read(report, judged)
+    return JudgedReport.read(report, judged, now=now)

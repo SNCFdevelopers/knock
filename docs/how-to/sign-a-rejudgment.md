@@ -79,6 +79,7 @@ refuses every `PASSED` when another key admits.
 | `not-admitted` | the entry says `PASSED`, and the image carries no admission signature |
 | `conclusion-mismatch` | the report concludes otherwise, or carries no conclusion |
 | `report-mismatch` | the report is not about this image, or names no single playbook |
+| `report-future-dated` | the report is dated more than 5 minutes ahead of knock's clock |
 | `report-missing` | no report was handed |
 
 One entry never stops the others, and the command exits with the worst code. Sending the same
@@ -94,4 +95,8 @@ the first re-judgment, add the key to:
 - Kyverno, as in [the admission gate example](../reference/examples/admission.md).
 
 The last verdict signed then wins, by the time knock writes in it. Keep the clocks of the signing
-machines in step.
+machines in step: a reader refuses an image whose last verdict is dated more than 5 minutes ahead of
+its own clock.
+
+Signing another verdict does not clear such a refusal, because the date in the future still wins.
+Find out who signed it, replace the key if it leaked, then delete that attestation from the registry.

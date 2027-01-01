@@ -40,7 +40,7 @@ possible: it then says nothing about the admission.
 
 | `--require` value | Source | Trust |
 |---|---|---|
-| `verdict` | the **signed** regis verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the last one signed must say `PASSED`, on findings (`timeVerified`) younger than `--max-age` |
+| `verdict` | the **signed** regis verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the last one signed must say `PASSED`, on findings (`timeVerified`) younger than `--max-age`, and not be dated in the future |
 | `scan-threshold` | the signed result of `knock attach --fail-on`, a SLSA VSA whose policy is the severity | as `verdict`: the last one signed of its kind must say `PASSED` and be younger than `--max-age` |
 | `stamp` | manifest annotations | **presence** of `{KNOCK_LABEL_PREFIX}.artifact.type` |
 | `sbom` | OCI referrers | **presence** of an SPDX or CycloneDX referrer |
@@ -104,8 +104,11 @@ knock verify registry.example.com/lib/redis@sha256:abc… \
 ```
 
 The gate fails closed on anything missing or unverifiable: no result, an unverifiable
-signature, a result older than `--max-age`, or a last result that says `FAILED` all produce
+signature, a result older than `--max-age` or dated in the future, or a last result that says `FAILED` all produce
 exit 1. Neither a verdict nor a scan result has an expiry field: `--max-age` is the reader's rule.
+
+"In the future" means more than 5 minutes ahead of the clock of the machine that runs `verify`. This
+tolerance covers clocks that disagree, and is not a setting.
 
 ## 3. Wire it as a Kargo `AnalysisTemplate`
 

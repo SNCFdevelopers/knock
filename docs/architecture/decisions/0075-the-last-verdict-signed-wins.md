@@ -48,6 +48,10 @@ neither `timeVerified` nor any URI.
   can push an image can write.
 - **A reader trusts a set of signers** (`KNOCK_ATTEST_VERDICT_SIGNERS`), next to its own. The set
   never counts for the image signature: who judges again does not admit.
+- **A last verdict dated in the future is refused** (issue #438), on `timestamp` or `timeVerified`.
+  Otherwise it would win over every later verdict, and never get too old. The reader does not skip
+  it. Five minutes cover clocks that disagree. knock also refuses a report dated in the future
+  (`report-future-dated`), so that it never signs such a verdict.
 - **A signer that cannot be read is an error**, not an absence: its verdict may be the refusal.
 
 Set aside:
@@ -61,6 +65,9 @@ Set aside:
   where knock signs with a key and no log.
 - The report cited and not attested, as this ADR first said. What justified the change then stayed
   with the orchestrator, and no reader of the image could check it.
+- Skipping a verdict dated in the future, and reading the one before. The skipped one may be
+  a `FAILED`, and the image would get in on an older `PASSED`. Refusing lets the holder of a trusted key block an image, which a
+  `FAILED` already does.
 - A `FAILED` that always wins. A corrected playbook could then never accept the image again.
 
 ## Consequences
@@ -70,6 +77,10 @@ Set aside:
 - `timestamp` is not a SLSA field. Consumers of a VSA must ignore fields they do not know.
 - The clocks of the signers decide the order: they must agree to less than the time between an
   admission and a re-judgment.
+- A verdict dated in the future blocks its image until that attestation is deleted from the registry.
+- Without a log, Kyverno 1.20 also orders by other fields, such as `metadata.timestamp`, and prefers
+  some of them to `timestamp`. The example refuses a verdict with a field knock does not write. A new
+  field in the VSA must then be added to the policy first.
 - The Kyverno example needs 1.20, and becomes an `ImageValidatingPolicy`.
 - The result of `knock attach --fail-on` has the same predicate type. Signed last, it makes that
   Kyverno policy refuse the image, never accept it. `knock verify` tells the two apart.
@@ -80,5 +91,6 @@ Set aside:
 - This check binds `sign-verdicts`, not the holder of the key, who can sign a verdict with cosign. A
   reader must ask for the admission signature too (issue #429).
 
-Full changes: [openspec/changes/sign-a-rejudgment](../../../openspec/changes/sign-a-rejudgment/proposal.md)
-and [openspec/changes/rejudge-only-what-was-admitted](../../../openspec/changes/rejudge-only-what-was-admitted/proposal.md).
+Full changes: [openspec/changes/sign-a-rejudgment](../../../openspec/changes/sign-a-rejudgment/proposal.md),
+[openspec/changes/rejudge-only-what-was-admitted](../../../openspec/changes/rejudge-only-what-was-admitted/proposal.md)
+and [openspec/changes/refuse-a-future-verdict](../../../openspec/changes/refuse-a-future-verdict/proposal.md).

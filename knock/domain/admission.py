@@ -1,9 +1,10 @@
 """The report an admission rests on, checked before anything is copied.
 
 Admission signs that a digest was judged and accepted (ADR 0072). A `JudgedReport` is a regis report
-a verdict can rest on: it judged the expected digest, and the verdict can name the one playbook it
-applied. An `AcceptedReport` also concludes that the image is accepted (ADR 0077). `Publisher.admit`
-takes nothing else, so an image cannot reach the signature without these checks.
+a verdict can rest on: it judged the expected digest, the verdict can name the one playbook it
+applied, and its date is not in the future. An `AcceptedReport` also concludes that the image is
+accepted (ADR 0077). `Publisher.admit` takes nothing else, so an image cannot
+reach the signature without these checks.
 
 Pure: the caller reads the report and knows which digest it must have judged, the source's under
 `reconcile --apply-plan`, the staged image's under `promote`.
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import ValidationError
@@ -24,10 +26,18 @@ from knock.domain.attestation import (
     TransformProvenance,
 )
 from knock.domain.transforms.registry import DEFAULT_REGISTRY
-from knock.domain.verdict import PASSED, VerdictResult, admission_mismatch, conclusion_mismatch
+from knock.domain.verdict import (
+    PASSED,
+    VerdictResult,
+    admission_mismatch,
+    conclusion_mismatch,
+    report_postdated,
+)
 from knock.errors import DomainError
 
-RefusalReason = Literal["report-missing", "report-mismatch", "conclusion-mismatch"]
+RefusalReason = Literal[
+    "report-missing", "report-mismatch", "report-future-dated", "conclusion-mismatch"
+]
 
 
 class ReportRefusedError(DomainError):
@@ -45,8 +55,8 @@ class JudgedReport:
     content: Mapping[str, Any]
 
     @staticmethod
-    def read(report: Any, digest: str) -> JudgedReport:
-        """Check that `report` judged `digest` against one playbook. Fails closed."""
+    def read(report: Any, digest: str, *, now: datetime) -> JudgedReport:
+        """Check that `report` judged `digest` against one playbook, by `now`. Fails closed."""
         if report is None:
             raise ReportRefusedError("report-missing", f"no report was handed for {digest}")
         why = admission_mismatch(report, digest)
@@ -59,6 +69,9 @@ class JudgedReport:
                 "report-mismatch",
                 f"the report was judged on {len(playbooks)} playbooks, a verdict names only one",
             )
+        why = report_postdated(report, now)
+        if why is not None:
+            raise ReportRefusedError("report-future-dated", why)
         return JudgedReport(content=report)
 
     def must_conclude(self, result: VerdictResult) -> None:
@@ -73,9 +86,9 @@ class AcceptedReport(JudgedReport):
     """A report that can back an admission. Build it with `accept`, never directly."""
 
     @staticmethod
-    def accept(report: Any, digest: str) -> AcceptedReport:
+    def accept(report: Any, digest: str, *, now: datetime) -> AcceptedReport:
         """`JudgedReport.read`, and the report concludes that the image is accepted."""
-        judged = JudgedReport.read(report, digest)
+        judged = JudgedReport.read(report, digest, now=now)
         judged.must_conclude(PASSED)
         return AcceptedReport(content=judged.content)
 
