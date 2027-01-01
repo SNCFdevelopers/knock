@@ -15,10 +15,11 @@
    Configure registry TLS / login once per host. For each target: read source state (`inspect`)
    and the recorded mirror state (the `org.opencontainers.image.base.digest` +
    `io.knock.transform.version` annotations), then compute per-variant `to_import` / `to_update` /
-   `aliases` and the target `to_delete`. Each output tag goes copy or rebuild; both paths then
-   `annotate` with the provenance stamp and, when a signer is configured, `attest` the stamped
-   digest (back-filling a signature on an already-mirrored tag that predates signing). Aliases are
-   `copy`; deletions are `delete_tag`.
+   `aliases` and the target `to_delete`. Each output tag goes copy or rebuild, by digest; both paths
+   then `annotate` with the provenance stamp, attach the SBOM and, when a signer is configured,
+   `attest` the stamped digest, and sign it when it is admitted. **The tag is written last** (ADR
+   0073), so a failure leaves it where it was. An already-mirrored tag that predates signing gets its
+   attestation back-filled. Aliases are `copy`; deletions are `delete_tag`.
 
 **Change detection is provenance-based.** knock compares the **recorded** `base.digest` against
 the current source digest — never mirror-vs-source (a rebuilt image's digest differs by

@@ -1,10 +1,11 @@
 # Configure Harbor for knock
 
-knock lands every image **by digest first**, without a tag, then publishes the tag in the
-stamp call (`regctl image mod <repo>@<digest> --create <repo>:<tag>`). A plain copy lands
-with `regctl image copy`, a rebuild with a BuildKit push by digest. Between the two calls,
+knock lands every image **by digest first**, without a tag, and writes the tag last, once the
+image carries its stamp, SBOM, attestations and, when admitted, its signature. A plain copy lands
+with `regctl image copy`, a rebuild with a BuildKit push by digest. Until the tag is written,
 the destination repository holds an **untagged** artifact for a few seconds to a few minutes
-(longer when a probe runs on several platforms).
+(longer when a probe runs on several platforms, or when syft scans a large image: up to 10 minutes
+per platform).
 
 Harbor accepts a manifest pushed by digest and records it as an artifact with no tag. Two
 Harbor features delete untagged artifacts, and neither waits:
@@ -14,9 +15,9 @@ Harbor features delete untagged artifacts, and neither waits:
 | Garbage collection with *Allow garbage collection on untagged artifacts* (`delete_untagged`) | every artifact with no tag | none: the 2-hour `time_window` applies to blobs only |
 | Tag retention, with untagged artifacts included (the default of a rule) | every artifact no rule retains | what the rules say |
 
-If one of them runs inside that window, the stamp finds no manifest and fails. The operation
+If one of them runs inside that window, the next step finds no manifest and fails. The operation
 is reported as failed, the destination tag stays where it was, and the next `reconcile` lands
-the image again. It never places an unstamped image, but the run fails for nothing.
+the image again. It never places an incomplete image, but the run fails for nothing.
 
 ## Recommended settings
 
@@ -35,7 +36,7 @@ the image again. It never places an unstamped image, but the run fails for nothi
    to, add a rule *retain the artifacts pushed within the last 1 day*, on repositories `**`
    and tags `**`, with *untagged artifacts* included. A rule retains, it never deletes, so
    this one only protects recent pushes; your other rules are unchanged. Untagged artifacts
-   older than a day (the previous digest of a tag knock moved, a landing whose stamp failed)
+   older than a day (the previous digest of a tag knock moved, a landing that failed)
    are removed by retention, and GC frees their blobs afterwards.
 
    The rule as Harbor stores it:
@@ -56,7 +57,7 @@ the image again. It never places an unstamped image, but the run fails for nothi
    ```
 
 With both settings, nothing deletes an artifact pushed less than a day ago, so a landing
-always finds its manifest when the stamp runs.
+always finds its manifest when knock writes the tag.
 
 ## Referrers
 

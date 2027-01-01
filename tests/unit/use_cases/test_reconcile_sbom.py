@@ -111,8 +111,7 @@ def test_copy_path_attaches_one_sbom_referrer_per_format() -> None:
     )
 
     assert report.totals.imported == 1
-    out_digest = registry.annotate("reg.local/demo/busybox:1.36.0", {})  # deterministic fake digest
-    subject = f"reg.local/demo/busybox@{out_digest}"
+    [subject] = registry.stamped
     refs = _sbom_referrers(registry, subject)
     assert {media for _, media in refs} == {SPDX, CYCLONEDX}
     assert {art for art, _ in refs} == {SPDX, CYCLONEDX}  # artifactType == media type
@@ -129,8 +128,7 @@ def test_rebuild_path_also_attaches_sbom_referrer() -> None:
     )
 
     assert report.totals.imported == 1
-    out_digest = registry.annotate("reg.local/hardened/redis:7.2.5", {})
-    subject = f"reg.local/hardened/redis@{out_digest}"
+    [subject] = registry.stamped
     assert _sbom_referrers(registry, subject) == [(SPDX, SPDX)]
 
 
@@ -152,8 +150,7 @@ def test_sbom_referrer_records_tool_version() -> None:
     registry = _copy_registry()
     _run(_copy_policy(), registry, sbom_generator=FakeSbomGenerator(), sbom_formats=["spdx-json"])
 
-    out_digest = registry.annotate("reg.local/demo/busybox:1.36.0", {})
-    subject = f"reg.local/demo/busybox@{out_digest}"
+    [subject] = registry.stamped
     # artifact_referrers entries: (image_ref, artifact_type, media_type, blob, annotations)
     ann = next(r[4] for r in registry.artifact_referrers if r[0] == subject)
     assert ann.get("io.knock.sbom.tool.version") == FAKE_SYFT_VERSION
@@ -181,8 +178,7 @@ def test_signs_one_sbom_attestation_per_format() -> None:
     )
 
     assert report.totals.imported == 1
-    out_digest = registry.annotate("reg.local/demo/busybox:1.36.0", {})
-    subject = f"reg.local/demo/busybox@{out_digest}"
+    [subject] = registry.stamped
     sboms = _sbom_attestations(attestor)
     assert {st["predicateType"] for _, st in sboms} == SBOM_PREDICATES
     assert all(ref == subject for ref, _ in sboms)

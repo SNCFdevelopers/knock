@@ -52,7 +52,7 @@ class FakeRegistryPort:
         self.copied_with_referrers: list[tuple[str, str]] = []
         self._lose_referrers = lose_referrers
         self.annotated: list[tuple[str, dict[str, str]]] = []
-        self.published: list[str] = []  # the ref each successful stamp wrote to
+        self.stamped: list[str] = []  # the repo@digest each successful stamp pushed
         self.deleted: list[str] = []
         self.logins: list[tuple[str, str]] = []
         self.configured: list[tuple[str, bool, str | None]] = []
@@ -103,17 +103,21 @@ class FakeRegistryPort:
             if not self._lose_referrers:
                 self._referrers[dst_ref] = list(self._referrers.get(src_ref, []))
 
-    def annotate(
-        self, image_ref: str, annotations: dict[str, str], *, publish_as: str | None = None
-    ) -> str:
+    def annotate(self, image_ref: str, annotations: dict[str, str]) -> str:
         # Keyed on the stamped ref; a failed stamp is not journalled, like a failed copy.
         if image_ref in self._fail_annotate:
             raise RegctlError(f"fake annotate failure for {image_ref}")
         self.annotated.append((image_ref, annotations))
-        self.published.append(publish_as or image_ref)
-        # deterministic synthetic post-annotate digest (distinct per ref); keyed on the
-        # published ref because that is what the adapter reads the digest back from.
-        return f"sha256:{hashlib.sha256((publish_as or image_ref).encode()).hexdigest()}"
+        # Deterministic synthetic digest, distinct per ref and per stamp, as a real manifest's.
+        seed = f"{image_ref} {sorted(annotations.items())}"
+        digest = f"sha256:{hashlib.sha256(seed.encode()).hexdigest()}"
+        self.stamped.append(f"{image_ref.partition('@')[0]}@{digest}")
+        return digest
+
+    @property
+    def published(self) -> list[str]:
+        """The tags written, in order (a copy that lands by digest writes none)."""
+        return [dst for _src, dst in self.copied if "@" not in dst]
 
     def delete_tag(self, image_ref: str) -> None:
         if image_ref in self._fail_delete:

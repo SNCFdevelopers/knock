@@ -15,11 +15,11 @@ signer and signing-config, only after the SBOM and provenance attestations succe
 failure SHALL fail the operation. When the attestation backfill runs on an `admit: true` policy, the
 system SHALL sign the image in the same operation.
 
-An image of an `admit: true` policy SHALL NOT stay under its destination tag without its signature.
-When an operation fails after it moved the destination tag (stamp, SBOM, attestation or signature),
-the system SHALL withdraw the tag: remove it when it did not exist before the run, or put it back on
-the digest it named. The failed operation SHALL carry the reason `withdrawn`, and no alias SHALL
-move onto a withdrawn tag. A staged operation is not withdrawn: its destination tag never moved.
+The system SHALL write the tag last: after the stamp, the SBOM, the attestations and, for an admitted
+image, the signature. This SHALL hold for every image placed from a registry source, admitted or not,
+in the destination and in the staging registry. When an operation fails before that point, or the run
+is killed, the tag SHALL keep the digest it named, or stay absent. No alias SHALL move onto a new tag
+whose import failed.
 
 #### Scenario: Admitted copy is signed after it is attested
 
@@ -36,22 +36,21 @@ move onto a withdrawn tag. A staged operation is not withdrawn: its destination 
 - **WHEN** attesting the output digest fails
 - **THEN** the operation fails and no signature is placed
 
-#### Scenario: A failure after the copy withdraws a new admitted tag
+#### Scenario: A new image that fails before it is complete gets no tag
 
-- **WHEN** an `admit: true` policy imports a new tag and the SBOM, the attestation or the signature
-  fails
-- **THEN** the tag is removed, the operation fails with the reason `withdrawn`, and the next
-  reconcile plans the import again
+- **WHEN** a policy imports a new tag and the SBOM, the attestation or the signature fails
+- **THEN** the tag does not exist, no alias points to it, and the next reconcile plans the import
+  again
 
-#### Scenario: A failure after an update puts the tag back
+#### Scenario: An update that fails leaves the tag alone
 
-- **WHEN** an `admit: true` policy updates a tag and the signature fails
-- **THEN** the tag names again the digest it named before the run
+- **WHEN** a policy updates a tag and the signature fails
+- **THEN** the tag still names the digest it named before the run
 
-#### Scenario: A failed withdrawal is reported
+#### Scenario: A killed run leaves no unsigned tag
 
-- **WHEN** withdrawing the tag fails too
-- **THEN** the operation's error names both failures and carries no `withdrawn` reason
+- **WHEN** the run is killed after the stamp of an `admit: true` import and before its signature
+- **THEN** the tag was not written
 
 #### Scenario: Admit without a signer is refused
 

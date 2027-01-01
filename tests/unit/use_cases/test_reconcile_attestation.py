@@ -105,10 +105,7 @@ def test_rebuild_attests_as_slsa_provenance() -> None:
     assert builder.requests[0].provenance is True
     assert len(attestor.attested) == 1
     subject_ref, statement = attestor.attested[0]
-    out_digest = registry.annotate(
-        "reg.local/hardened/redis:7.2.5", {}
-    )  # deterministic fake digest
-    assert subject_ref == f"reg.local/hardened/redis@{out_digest}"
+    assert [subject_ref] == registry.stamped
     assert statement["predicateType"] == PROVENANCE_PREDICATE_TYPE
     bd = statement["predicate"]["buildDefinition"]
     assert bd["buildType"] == TRANSFORM_BUILD_TYPE
@@ -356,7 +353,9 @@ def test_sign_failure_fails_the_operation() -> None:
     assert op.error is not None and op.error.type == "CosignError"
 
 
-# --- a failure after placement withdraws an admitted tag (#374) ---
+# --- the tag is written last (ADR 0073) ---
+
+_BUSYBOX = "reg.local/demo/busybox"
 
 
 class _SignFails(FakeAttestor):
@@ -369,106 +368,110 @@ def _only_op(report: RunReport) -> Operation:
     return op
 
 
-def test_admitted_import_whose_signature_fails_leaves_no_tag() -> None:
-    # Copied, stamped and attested, then `cosign sign` fails: the new tag must not stay
-    # in the destination unsigned. The next reconcile plans it as an import again.
-    registry = _busybox_registry()
-    report = _run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails())
-    op = _only_op(report)
-    assert op.error is not None and op.error.type == "CosignError"
-    assert op.reason == "withdrawn"
-    assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
+def _with_alias(policy: MirrorPolicy) -> MirrorPolicy:
+    imp = policy.spec.imports[0]
+    tags = imp.tags.model_copy(update={"aliases": ["1"]})
+    policy.spec.imports[0] = imp.model_copy(update={"tags": tags})
+    return policy
 
 
-def test_admitted_import_whose_sbom_fails_leaves_no_tag() -> None:
-    # The SBOM comes before the signature: a syft failure is a failure after the copy too.
+def test_the_tag_is_written_after_the_sbom_the_attestations_and_the_signature() -> None:
     registry = _busybox_registry()
-    attestor = FakeAttestor()
+
+    class _Witness(FakeAttestor):
+        def sign(self, subject_ref: str) -> None:
+            assert registry.artifact_referrers and self.attested
+            assert registry.published == []
+            super().sign(subject_ref)
+
+    attestor = _Witness()
     report = _run_gated(
         _admitted(_copy_policy()),
         registry,
         attestor=attestor,
-        sbom_generator=FakeSbomGenerator(fail=True),
+        sbom_generator=FakeSbomGenerator(),
         sbom_formats=["spdx-json"],
     )
-    assert _only_op(report).error is not None
+    assert _only_op(report).error is None
+    [stamped] = registry.stamped
+    assert attestor.signed == [stamped]
+    assert registry.copied[-1] == (stamped, f"{_BUSYBOX}:1.36.0")
+
+
+@pytest.mark.parametrize("admit", [True, False], ids=["admitted", "placed"])
+@pytest.mark.parametrize("failing", ["sbom", "attestation"])
+def test_an_incomplete_image_gets_no_tag_and_no_alias(admit: bool, failing: str) -> None:
+    policy = _with_alias(_copy_policy())
+    registry = _busybox_registry()
+    attestor = _AttestFails() if failing == "attestation" else FakeAttestor()
+    run = _run_gated if admit else _run
+    report = run(
+        _admitted(policy) if admit else policy,
+        registry,
+        attestor=attestor,
+        sbom_generator=FakeSbomGenerator(fail=failing == "sbom"),
+        sbom_formats=["spdx-json"],
+    )
+    op = _only_op(report)  # the failed import, and no alias operation
+    assert op.kind == "imported" and op.error is not None
     assert attestor.signed == []
-    assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
+    assert registry.published == [] and registry.deleted == []
 
 
-def test_admitted_update_whose_signature_fails_puts_the_tag_back() -> None:
-    # The tag already named an admitted digest: it goes back to it, not away.
+def test_an_import_whose_signature_fails_gets_no_tag_and_no_alias() -> None:
+    registry = _busybox_registry()
+    report = _run_gated(_admitted(_with_alias(_copy_policy())), registry, attestor=_SignFails())
+    op = _only_op(report)
+    assert op.error is not None and op.error.type == "CosignError"
+    assert registry.published == [] and registry.deleted == []
+
+
+def test_an_update_whose_signature_fails_leaves_the_tag_alone() -> None:
     src = "docker.io/library/busybox"
-    dest = "reg.local/demo/busybox"
     registry = FakeRegistryPort(
-        tags={src: ["1.36.0"], dest: ["1.36.0"]},
+        tags={src: ["1.36.0"], _BUSYBOX: ["1.36.0"]},
         infos={
             f"{src}:1.36.0": ImageInfo(
                 digest="sha256:new", created=NOW - timedelta(days=30), annotations={}
             ),
-            f"{dest}:1.36.0": ImageInfo(
+            f"{_BUSYBOX}:1.36.0": ImageInfo(
                 digest="sha256:admitted",
                 created=NOW - timedelta(days=30),
                 annotations={"org.opencontainers.image.base.digest": "sha256:old"},
             ),
         },
     )
-    report = _run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails())
-    op = _only_op(report)
+    op = _only_op(_run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails()))
     assert op.kind == "updated" and op.error is not None
-    assert op.reason == "withdrawn"
-    assert registry.copied[-1] == (f"{dest}@sha256:admitted", f"{dest}:1.36.0")
-    assert registry.deleted == []
+    assert registry.published == [] and registry.deleted == []
 
 
-def test_admitted_import_failing_before_placement_has_nothing_to_withdraw() -> None:
-    # The copy lands by digest (#378): failing it never touched the tag.
-    registry = _busybox_registry(fail_copy={"reg.local/demo/busybox@sha256:s"})
-    report = _run_gated(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
-    op = _only_op(report)
-    assert op.error is not None and op.reason is None
-    assert registry.deleted == []
+def test_a_run_killed_before_the_signature_leaves_no_tag() -> None:
+    # No handler runs on a kill: only the order of the writes protects the tag.
+    class _Killed(FakeAttestor):
+        def sign(self, subject_ref: str) -> None:
+            raise KeyboardInterrupt
+
+    registry = _busybox_registry()
+    with pytest.raises(KeyboardInterrupt):
+        _run_gated(_admitted(_copy_policy()), registry, attestor=_Killed())
+    assert registry.published == []
 
 
-def test_admitted_import_whose_stamp_fails_has_nothing_to_withdraw() -> None:
-    # Only the stamp publishes the tag: a failed stamp leaves no tag to take back, and no
-    # "could not withdraw" noise from deleting a tag that was never written.
-    registry = _busybox_registry(fail_annotate={"reg.local/demo/busybox@sha256:s"})
-    report = _run_gated(_admitted(_copy_policy()), registry, attestor=FakeAttestor())
-    op = _only_op(report)
-    assert op.error is not None and op.reason is None
-    assert "could not withdraw" not in op.error.message
-    assert registry.deleted == []
-    assert all(dst != "reg.local/demo/busybox:1.36.0" for _src, dst in registry.copied)
+def test_a_signed_image_whose_tag_cannot_be_written_fails() -> None:
+    registry = _busybox_registry(fail_copy={f"{_BUSYBOX}:1.36.0"})
+    attestor = FakeAttestor()
+    op = _only_op(_run_gated(_admitted(_copy_policy()), registry, attestor=attestor))
+    assert op.error is not None and op.applied is False
+    assert attestor.signed == registry.stamped
 
 
-def test_withdrawal_that_fails_is_reported_with_the_cause() -> None:
-    registry = _busybox_registry(fail_delete={"reg.local/demo/busybox:1.36.0"})
-    report = _run_gated(_admitted(_copy_policy()), registry, attestor=_SignFails())
-    op = _only_op(report)
-    assert op.reason is None  # the tag is still there: not withdrawn
+@pytest.mark.parametrize("step", ["fail_copy", "fail_annotate"])
+def test_a_failed_landing_or_stamp_writes_no_tag(step: str) -> None:
+    registry = _busybox_registry(**{step: {f"{_BUSYBOX}@sha256:s"}})
+    op = _only_op(_run_gated(_admitted(_copy_policy()), registry, attestor=FakeAttestor()))
     assert op.error is not None
-    assert "sign down" in op.error.message
-    assert "could not withdraw" in op.error.message
-
-
-def test_withdrawn_import_does_not_move_the_alias() -> None:
-    policy = _copy_policy()
-    imp = policy.spec.imports[0]
-    tags = imp.tags.model_copy(update={"aliases": ["1"]})
-    policy.spec.imports[0] = imp.model_copy(update={"tags": tags})
-    registry = _busybox_registry()
-    _run_gated(_admitted(policy), registry, attestor=_SignFails())
-    assert registry.deleted == ["reg.local/demo/busybox:1.36.0"]
-    assert all(dst != "reg.local/demo/busybox:1" for _src, dst in registry.copied)
-
-
-def test_non_admitted_import_failure_keeps_its_tag_for_the_backfill() -> None:
-    # Without admission there is no signature to wait for: the backfill repairs it.
-    registry = _busybox_registry()
-    report = _run(_copy_policy(), registry, attestor=_AttestFails())
-    assert _only_op(report).error is not None
-    assert registry.deleted == []
+    assert registry.published == [] and registry.deleted == []
 
 
 def test_admitted_backfill_attests_without_signing() -> None:

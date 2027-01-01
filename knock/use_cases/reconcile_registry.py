@@ -493,9 +493,6 @@ def _apply_plan(
     }
     mirror: dict[str, MirrorArtifact] = {}
     mirror_digests: dict[str, str] = {}
-    # out_tag → the digest it named before this run, knock-stamped or not: what an admitted
-    # import that fails after placement puts back (absent: the tag did not exist)
-    previous_digests: dict[str, str] = {}
     # out_tag → (format, platform) SBOMs whose referrer is absent
     missing_sbom: dict[str, list[tuple[str, str | None]]] = {}
     # out_tag → whether a referrer of the placed digest is a declarations attestation
@@ -511,7 +508,6 @@ def _apply_plan(
         if is_referrers_fallback_tag(out_tag):
             continue
         info = registry.inspect(f"{plan.dest_repo}:{out_tag}")
-        previous_digests[out_tag] = info.digest
         if remediation_key is not None and remediation_key in info.annotations:
             remediated_tags.add(out_tag)
         refs = registry.list_referrers(f"{plan.dest_repo}:{out_tag}") if need_probe else []
@@ -778,21 +774,6 @@ def _apply_plan(
             return "import"
         return "rebuild" if (w.variant, w.out_tag) in rebuilds else "update"
 
-    def _withdraw(out_tag: str) -> None:
-        """Take back a tag an admitted import moved but could not sign (#374).
-
-        The copy, the stamp and the SBOM come before the signature: an image of an
-        `admit: true` policy must not stay under its tag without it. A new tag is removed;
-        a tag that named another digest is put back on it. The next reconcile then plans
-        the import again, for the gate to judge, instead of keeping an unsigned digest.
-        """
-        dest_ref = f"{dest_repo}:{out_tag}"
-        previous = previous_digests.get(out_tag)
-        if previous is None:
-            registry.delete_tag(dest_ref)
-        else:
-            registry.copy(f"{dest_repo}@{previous}", dest_ref)
-
     def _do_import(w: _ImportWork) -> Operation:
         order = orders.get((w.variant, w.out_tag))
         remediation = (
@@ -808,13 +789,11 @@ def _apply_plan(
         held = _held(w)
         repo, cfg = (stage_repo, staging.config) if held and staging else (dest_repo, plan.config)
         kind: OperationKind = "staged" if held else w.kind
-        # Whether the destination tag moved: a failure after that point leaves an image
-        # placed, which an admitted import withdraws. On both paths only the stamp
-        # publishes to the tag: the rebuild and the copy land by digest first (#378).
-        placed = False
+        # Everything below lands by digest. The tag is written last, once the image carries
+        # its stamp, SBOM, attestations and signature (ADR 0073): a failure, or a run killed
+        # midway, leaves the tag where it was, and the next reconcile plans the import again.
         try:
             out_digest: str | None = None
-            dest_ref = f"{repo}:{w.out_tag}"
             if not dry_run_tags:
                 if w.vplan.transform or remediation:
                     transform = plan.transforms.get(w.vplan.name)
@@ -837,10 +816,7 @@ def _apply_plan(
                         provenance=attestor is not None,
                         tls_verify=cfg.tls_verify,
                     )
-                    # BuildKit pushed by digest, without a tag: like the copy below, only
-                    # the stamp publishes to the tag, so a failed probe or stamp leaves the
-                    # tag where it was, never on an unprobed or unstamped build (#378).
-                    stamp_ref, publish_as = f"{repo}@{pushed}", dest_ref
+                    stamp_ref = f"{repo}@{pushed}"
                     if plan.expanded.probe is not None:
                         # The run guard: the pushed digest must run the probe, as its final
                         # user, on every platform built, before anything names it. The
@@ -861,12 +837,9 @@ def _apply_plan(
                     # Digest-pinned like the rebuild path above: copying by tag would let an
                     # upstream retag between plan and apply place bytes the stamp below does
                     # not describe. A plain copy transfers the manifest byte-for-byte, so the
-                    # placed digest IS the source digest. The copy lands by that digest,
-                    # without a tag: only the stamp below publishes to the tag, so a failed
-                    # stamp leaves the tag where it was, never on the raw upstream copy.
+                    # landed digest IS the source digest.
                     stamp_ref = f"{repo}@{source[w.src_tag].digest}"
                     registry.copy(f"{src_repo}@{source[w.src_tag].digest}", stamp_ref)
-                    publish_as = dest_ref
                 out_digest = registry.annotate(
                     stamp_ref,
                     build_stamp_annotations(
@@ -890,15 +863,12 @@ def _apply_plan(
                         remediation_skipped=[f"{s.name}:{s.reason}" for s in skipped] or None,
                         template=plan.expanded.annotations,
                     ),
-                    publish_as=publish_as,
                 )
-                # Both paths land by digest: only the stamp's publish moves the tag (#378).
-                placed = True
-                # SBOM (both paths): scan the placed digest, attach one referrer per
+                # SBOM (both paths): scan the stamped digest, attach one referrer per
                 # configured format. Inside the try => a generation/attach failure fails
                 # the op (no silently-uncovered image), like signing. Empty formats =>
                 # skip (lib/test affordance; KNOCK_SBOM_FORMATS guarantees >=1 in prod).
-                if sbom_formats and out_digest is not None:
+                if sbom_formats:
                     built = tuple(plan.expanded.platforms or [build_platform])
                     owed = variant_platforms.get(w.vplan.name, built if remediation else (None,))
                     wanted = [(f, p) for p in owed for f in sbom_formats]
@@ -906,7 +876,7 @@ def _apply_plan(
                 # Sign knock's predicate over the stamped output digest — rebuild AND copy
                 # (the label is the product: every placed image is signed). Inside the try =>
                 # a signing failure fails the operation rather than leaving a silent gap.
-                if attestor is not None and out_digest is not None:
+                if attestor is not None:
                     _attest(
                         out_digest,
                         variant=w.variant,
@@ -922,8 +892,9 @@ def _apply_plan(
                         order=order,
                         skipped=skipped,
                     )
-                if held and staging is not None and out_digest is not None:
-                    # Last, once the image is stamped and attested: an entry promises an
+                registry.copy(f"{repo}@{out_digest}", f"{repo}:{w.out_tag}")
+                if held and staging is not None:
+                    # Last, once the image is in place: an entry promises an
                     # image that is complete in staging.
                     staging.entries.append(
                         StagedEntry(
@@ -955,15 +926,9 @@ def _apply_plan(
             emit_applied(op, w.variant)
             return op
         except Exception as exc:
-            message = str(exc)
-            withdrawn = False
-            if placed and plan.policy.spec.admit and not held:
-                try:
-                    _withdraw(w.out_tag)
-                    withdrawn = True
-                except Exception as wexc:
-                    message += f"; could not withdraw {dest_repo}:{w.out_tag}: {wexc}"
-            info = ErrorInfo(type=type(exc).__name__, message=message, exit_code=exit_code_for(exc))
+            info = ErrorInfo(
+                type=type(exc).__name__, message=str(exc), exit_code=exit_code_for(exc)
+            )
             op = Operation(
                 kind=kind,
                 out_tag=w.out_tag,
@@ -972,7 +937,6 @@ def _apply_plan(
                 applied=False,
                 error=info,
                 transform_steps=steps,
-                reason="withdrawn" if withdrawn else None,
             )
             emit_failed(op, w.variant, info)
             return op
@@ -1308,8 +1272,8 @@ def _apply_plan(
     held_tags = {w.out_tag for w in import_items if _held(w)}
     withheld_imports = ({op.out_tag for _v, op in withheld_ops} | held_tags) - set(mirror)
     import_ops = _run_stage(import_items, _do_import, executor=executor)
-    # Nor does an admitted import withdrawn after a failure (#374).
-    withheld_imports |= {op.out_tag for op in import_ops if op.reason == "withdrawn"} - set(mirror)
+    # Nor does a failed one: its tag was never written (ADR 0073).
+    withheld_imports |= {op.out_tag for op in import_ops if op.error is not None} - set(mirror)
     # Barrier. Backfill stage: sign skipped-but-unsigned mirror tags (already up-to-date).
     sign_ops = _run_stage(sign_items, _do_sign, executor=executor)
     # Barrier. Backfill stage: attach missing SBOM referrers on already-placed digests.
