@@ -79,10 +79,10 @@ knock/
 │                coverage, verify, lifecycle, retention,
 │                purge, deletion_mode, packaging, scan/, scan_queue, transforms/
 ├── ports/       typing.Protocol interfaces — registry, image_builder, attestor, sbom, queue,
-│                usage_oracle, reporter, clock, source, archiver
+│                usage_oracle, reporter, tracing, clock, source, archiver
 ├── adapters/    concrete I/O and external formats — regctl_cli, buildkit_cli, cosign_cli,
-│                syft_cli, command_usage, redis_streams, structlog_reporter, system_clock,
-│                marketplace_json, zip_writer, tree_walker, local_archiver, git_cli
+│                syft_cli, command_usage, redis_streams, structlog_reporter, otel_tracer,
+│                system_clock, marketplace_json, zip_writer, tree_walker, local_archiver, git_cli
 ├── use_cases/   orchestration — loader, reconcile, policy_planner, reconcile_registry,
 │                reconcile_git, promote, purge, attach, audit, gc, verify, lint,
 │                scan_worker, registry_session, publisher, report, intake, evidence,
@@ -98,7 +98,7 @@ knock/
 - `cli/` parses arguments and maps exceptions to exit codes; everything else is delegated.
 - Environment variables are read only inside `knock/config.py`.
 
-The current adapters all shell out via `subprocess` (`regctl`, `buildctl`) or use the stdlib —
-there is no HTTP client. This keeps the business logic 100 % unit-testable with in-memory fakes
+The current adapters shell out via `subprocess` (`regctl`, `buildctl`) or use the stdlib. The
+exceptions are optional: redis-py for the scan queue, and the OpenTelemetry exporter. This keeps the business logic 100 % unit-testable with in-memory fakes
 (`tests/fakes/*`), and the adapters integration-testable in isolation with fake-bin shell scripts.
 The full picture — and the C4 model — is in [`docs/architecture/`](../architecture/README.md).

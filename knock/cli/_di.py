@@ -14,11 +14,13 @@ from knock.adapters.command_usage import CommandUsageAdapter
 from knock.adapters.cosign_cli import CosignAdapter
 from knock.adapters.git_cli import GitAdapter
 from knock.adapters.local_archiver import LocalArchiver
+from knock.adapters.otel_tracer import OtelTracer
+from knock.adapters.otel_tracer import build_tracer as build_otel_tracer
 from knock.adapters.regctl_cli import RegctlAdapter
 from knock.adapters.structlog_reporter import StructlogReporter
 from knock.adapters.syft_cli import SyftAdapter
 from knock.adapters.system_clock import SystemClock
-from knock.config import Settings
+from knock.config import Settings, telemetry_from_env
 from knock.errors import ConfigError
 from knock.ports.attestor import AttestorPort
 from knock.ports.usage_oracle import UsageOraclePort
@@ -55,6 +57,11 @@ def build_container(settings: Settings | None = None) -> Container:
         source=GitAdapter(),
         archiver=LocalArchiver(),
     )
+
+
+def build_tracer() -> OtelTracer:
+    """For the commands that trace. Call it after `configure`: it may log a warning."""
+    return build_otel_tracer(telemetry_from_env())
 
 
 def build_usage_oracle(settings: Settings) -> UsageOraclePort:

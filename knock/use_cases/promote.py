@@ -39,6 +39,7 @@ from knock.errors import (
 from knock.ports.attestor import AttestorPort
 from knock.ports.registry import RegistryPort
 from knock.ports.reporter import ErrorInfo, OperationEvent, OperationKind, Reporter
+from knock.ports.tracing import NO_TRACER, TracerPort
 from knock.use_cases.publisher import LandedImage, Publisher
 from knock.use_cases.registry_session import ensure_registry_session
 from knock.use_cases.report import (
@@ -51,6 +52,7 @@ from knock.use_cases.report import (
     counts_of,
     merge_counts,
     node_status,
+    trace_outcome,
 )
 
 _BASE_DIGEST = "org.opencontainers.image.base.digest"
@@ -128,6 +130,7 @@ def promote_staged(
     reports: Mapping[tuple[str, str], Any] | None = None,
     builder_id: str = "",
     now: datetime | None = None,
+    tracer: TracerPort = NO_TRACER,
 ) -> RunReport:
     """Place each staged entry. `reports` holds, by (destination, tag), the regis report the
     orchestrator judged the staged digest on (`evidence.report`, already read): an image
@@ -169,6 +172,19 @@ def promote_staged(
             reporter.operation_failed(ev, op.error)
 
     def place(entry: StagedEntry) -> list[Operation]:
+        with tracer.span(
+            "knock place",
+            policy=entry.policy,
+            image=entry.staged,
+            digest=entry.staged_digest,
+            tag=entry.tag,
+            destination=f"{entry.destination}:{entry.tag}",
+        ) as span:
+            ops = promote_entry(entry)
+            trace_outcome(span, ops)
+            return ops
+
+    def promote_entry(entry: StagedEntry) -> list[Operation]:
         kind: OperationKind = "imported" if entry.kind == "import" else "updated"
         digest = entry.staged_digest
         dest_by_digest = f"{entry.destination}@{digest}"

@@ -217,7 +217,9 @@ def _write_config_table(out_dir: Path) -> None:
         "JSON-typed fields (`registries`, `transform_ca_certs`, `transform_package_mirrors`, "
         "`retention`) take a JSON value whose shape is documented in the "
         "[schemas](schemas/README.md) section. The machine-readable contract is "
-        "[`config.schema.json`](config.schema.json)."
+        "[`config.schema.json`](config.schema.json).\n\n"
+        "Telemetry has no `KNOCK_*` variable: see "
+        "[Trace plans, placements and rebuilds](../how-to/trace-operations.md)."
     )
 
     content = f"# Configuration\n\n{intro}\n\n{table}\n"

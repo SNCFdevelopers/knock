@@ -24,6 +24,7 @@ graph TB
   DestRegistries@{ shape: rectangle, label: "Destination Registries" }
   Buildkit@{ shape: rectangle, label: "BuildKit" }
   UsageOracle@{ shape: rectangle, label: "Usage oracle / observability" }
+  OtelCollector@{ shape: rectangle, label: "OpenTelemetry collector" }
   SigningService@{ shape: rectangle, label: "Signing / Key service" }
   TransparencyLog@{ shape: rectangle, label: "Transparency log (Rekor)" }
   RedisBroker@{ shape: rectangle, label: "Redis (Streams)" }
@@ -45,6 +46,8 @@ images [docker pull (OCI)]`" .-> DestRegistries
 rebuild [buildctl]`" .-> Buildkit
   KnockKnockCliLayAdapters -. "`Queries prod usage
 (purge) [subprocess]`" .-> UsageOracle
+  KnockKnockCliLayAdapters -. "`Sends spans (optional)
+[OTLP over HTTP]`" .-> OtelCollector
   KnockKnockCliLayAdapters -. "`Signs attestations [cosign]`" .-> SigningService
   KnockKnockCliLayAdapters -. "`Records the signature
 (optional) [cosign]`" .-> TransparencyLog
@@ -60,8 +63,8 @@ optional) [redis-py 8]`" .-> RedisBroker
   classDef gray fill:#737373,stroke:#525252,color:#fafafa
   class SourceRegistries,DestRegistries,Buildkit,UsageOracle,SigningService,RedisBroker gray
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
-  class TransparencyLog green
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 stroke:#8D8D8D,stroke-dasharray:8 4
+  class OtelCollector,TransparencyLog green
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:hexagon -->
 
@@ -112,6 +115,7 @@ graph TB
   DestRegistries@{ shape: rectangle, label: "Destination Registries" }
   Buildkit@{ shape: rectangle, label: "BuildKit" }
   UsageOracle@{ shape: rectangle, label: "Usage oracle / observability" }
+  OtelCollector@{ shape: rectangle, label: "OpenTelemetry collector" }
   SigningService@{ shape: rectangle, label: "Signing / Key service" }
   TransparencyLog@{ shape: rectangle, label: "Transparency log (Rekor)" }
   PlatformEng -. "`[...]`" .-> Knock.KnockCli
@@ -123,6 +127,7 @@ graph TB
   Knock.KnockCli -. "`[...]`" .-> DestRegistries
   Knock.KnockCli -. "`[...]`" .-> Buildkit
   Knock.KnockCli -. "`[...]`" .-> UsageOracle
+  Knock.KnockCli -. "`[...]`" .-> OtelCollector
   Knock.KnockCli -. "`[...]`" .-> SigningService
   Knock.KnockCli -. "`[...]`" .-> TransparencyLog
   ProductTeam -. "`Pulls the hardened
@@ -134,8 +139,8 @@ images [docker pull (OCI)]`" .-> DestRegistries
   classDef blue fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class Knock.KnockCli blue
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
-  class TransparencyLog green
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11 stroke:#8D8D8D,stroke-dasharray:8 4
+  class OtelCollector,TransparencyLog green
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:container -->
 
@@ -192,6 +197,7 @@ graph TB
     KnockKnockCli.AdRegctl@{ shape: rectangle, label: "RegctlAdapter (regctl)" }
     KnockKnockCli.AdBuildkit@{ shape: rectangle, label: "BuildkitAdapter (buildctl)" }
     KnockKnockCli.AdReporter@{ shape: rectangle, label: "StructlogReporter (structlog)" }
+    KnockKnockCli.AdTracer@{ shape: rectangle, label: "OtelTracer (opentelemetry)" }
     KnockKnockCli.AdClock@{ shape: rectangle, label: "SystemClock (stdlib)" }
     KnockKnockCli.AdUsageOracle@{ shape: rectangle, label: "CommandUsageAdapter (subprocess)" }
     KnockKnockCli.AdCosign@{ shape: rectangle, label: "CosignAdapter (cosign)" }
@@ -204,6 +210,7 @@ graph TB
     KnockKnockCli.DomScanQueue@{ shape: rectangle, label: "scan queue logic (Pure Python)" }
     KnockKnockCli.PortBuilder@{ shape: rectangle, label: "ImageBuilderPort (typing.Protocol)" }
     KnockKnockCli.PortReporter@{ shape: rectangle, label: "Reporter (typing.Protocol)" }
+    KnockKnockCli.PortTracer@{ shape: rectangle, label: "TracerPort (typing.Protocol)" }
     KnockKnockCli.PortUsageOracle@{ shape: rectangle, label: "UsageOraclePort (typing.Protocol)" }
     KnockKnockCli.PortAttestor@{ shape: rectangle, label: "AttestorPort (typing.Protocol)" }
     KnockKnockCli.PortSbomGenerator@{ shape: rectangle, label: "SbomGeneratorPort (typing.Protocol)" }
@@ -217,6 +224,7 @@ graph TB
   end
   SourceRegistries@{ shape: rectangle, label: "Source Registries" }
   Buildkit@{ shape: rectangle, label: "BuildKit" }
+  OtelCollector@{ shape: rectangle, label: "OpenTelemetry collector" }
   UsageOracle@{ shape: rectangle, label: "Usage oracle / observability" }
   SigningService@{ shape: rectangle, label: "Signing / Key service" }
   TransparencyLog@{ shape: rectangle, label: "Transparency log (Rekor)" }
@@ -276,6 +284,7 @@ command) [Protocol]`" .-> KnockKnockCli.PortQueue
   KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdRegctl
   KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdBuildkit
   KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdReporter
+  KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdTracer
   KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdClock
   KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdUsageOracle
   KnockKnockCli.CliDi -. "`Wires [DI]`" .-> KnockKnockCli.AdCosign
@@ -313,6 +322,7 @@ annotations [Python]`" .-> KnockKnockCli.DomStamp
   KnockKnockCli.UcReconcileRegistry -. "`Uses [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcReconcileRegistry -. "`Uses [Protocol]`" .-> KnockKnockCli.PortBuilder
   KnockKnockCli.UcReconcileRegistry -. "`Uses [Protocol]`" .-> KnockKnockCli.PortReporter
+  KnockKnockCli.UcReconcileRegistry -. "`Uses [Protocol]`" .-> KnockKnockCli.PortTracer
   KnockKnockCli.UcReconcileRegistry -. "`Signs the transform + SBOM
 predicates (both paths) [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcReconcileRegistry -. "`Generates SBOM(s) after placing
@@ -326,6 +336,7 @@ per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
 the alias stamp; copies the alias
 onto the revision tag [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcReconcileGit -. "`Uses [Protocol]`" .-> KnockKnockCli.PortReporter
+  KnockKnockCli.UcReconcileGit -. "`Uses [Protocol]`" .-> KnockKnockCli.PortTracer
   KnockKnockCli.UcReconcileGit -. "`resolve(): the plan-phase
 read that keeps --dry-run
 from cloning [Protocol]`" .-> KnockKnockCli.PortSource
@@ -407,6 +418,7 @@ the new verdict [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.AdRegctl -. "`Implements [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.AdBuildkit -. "`Implements [Protocol]`" .-> KnockKnockCli.PortBuilder
   KnockKnockCli.AdReporter -. "`Implements [Protocol]`" .-> KnockKnockCli.PortReporter
+  KnockKnockCli.AdTracer -. "`Implements [Protocol]`" .-> KnockKnockCli.PortTracer
   KnockKnockCli.AdClock -. "`Implements [Protocol]`" .-> KnockKnockCli.PortClock
   KnockKnockCli.AdUsageOracle -. "`Implements [Protocol]`" .-> KnockKnockCli.PortUsageOracle
   KnockKnockCli.AdCosign -. "`Implements [Protocol]`" .-> KnockKnockCli.PortAttestor
@@ -422,6 +434,7 @@ deletes [regctl (dist-spec)]`" .-> DestRegistries
   KnockKnockCli.AdBuildkit -. "`Submits the hardening
 rebuild (internal CA trust,
 package mirror) [buildctl]`" .-> Buildkit
+  KnockKnockCli.AdTracer -. "`Sends spans [OTLP over HTTP]`" .-> OtelCollector
   KnockKnockCli.AdUsageOracle -. "`Queries prod usage
 (KNOCK_USAGE_ORACLE_CMD)
 [subprocess (stdin/stdout JSON)]`" .-> UsageOracle
@@ -443,11 +456,11 @@ images [docker pull (OCI)]`" .-> DestRegistries
   classDef muted fill:#64748b,stroke:#475569,color:#f8fafc
   class KnockKnockCli.CliMain,KnockKnockCli.UcReconcileRegistry,KnockKnockCli.UcReconcileGit,KnockKnockCli.CliReconcile,KnockKnockCli.CliPurge,KnockKnockCli.CliAudit,KnockKnockCli.CliAttach,KnockKnockCli.CliGc,KnockKnockCli.CliVerify,KnockKnockCli.CliAdmit,KnockKnockCli.CliSignVerdicts,KnockKnockCli.CliScan,KnockKnockCli.UcIntake,KnockKnockCli.CliRender,KnockKnockCli.UcLoader,KnockKnockCli.UcReconcile,KnockKnockCli.UcPurge,KnockKnockCli.UcAudit,KnockKnockCli.UcGc,KnockKnockCli.UcVerify,KnockKnockCli.UcAdmit,KnockKnockCli.UcSignVerdicts,KnockKnockCli.CliDi,KnockKnockCli.UcScanWorker,KnockKnockCli.UcPolicyPlanner,KnockKnockCli.UcReport,KnockKnockCli.UcPublisher,KnockKnockCli.Config,KnockKnockCli.UcAttach,KnockKnockCli.UcRegistrySession muted
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
-  class KnockKnockCli.DomTransform,KnockKnockCli.DomAttestation,KnockKnockCli.DomSbom,KnockKnockCli.DomStamp,KnockKnockCli.DomPackaging,KnockKnockCli.DomSchema,KnockKnockCli.DomPlanning,KnockKnockCli.DomCoverage,KnockKnockCli.DomVerify,KnockKnockCli.DomScanQueue,TransparencyLog,KnockKnockCli.DomScan green
+  class KnockKnockCli.DomTransform,KnockKnockCli.DomAttestation,KnockKnockCli.DomSbom,KnockKnockCli.DomStamp,KnockKnockCli.DomPackaging,KnockKnockCli.DomSchema,KnockKnockCli.DomPlanning,KnockKnockCli.DomCoverage,KnockKnockCli.DomVerify,KnockKnockCli.DomScanQueue,OtelCollector,TransparencyLog,KnockKnockCli.DomScan green
   classDef amber fill:#A35829,stroke:#7E451D,color:#FFE0C2
-  class KnockKnockCli.AdRegctl,KnockKnockCli.AdBuildkit,KnockKnockCli.AdReporter,KnockKnockCli.AdClock,KnockKnockCli.AdUsageOracle,KnockKnockCli.AdCosign,KnockKnockCli.AdSyft,KnockKnockCli.AdRedisStreams,KnockKnockCli.AdGit,KnockKnockCli.AdArchiver amber
+  class KnockKnockCli.AdRegctl,KnockKnockCli.AdBuildkit,KnockKnockCli.AdReporter,KnockKnockCli.AdTracer,KnockKnockCli.AdClock,KnockKnockCli.AdUsageOracle,KnockKnockCli.AdCosign,KnockKnockCli.AdSyft,KnockKnockCli.AdRedisStreams,KnockKnockCli.AdGit,KnockKnockCli.AdArchiver amber
   classDef indigo fill:#6366f1,stroke:#4f46e5,color:#eef2ff
-  class KnockKnockCli.PortBuilder,KnockKnockCli.PortReporter,KnockKnockCli.PortUsageOracle,KnockKnockCli.PortAttestor,KnockKnockCli.PortSbomGenerator,KnockKnockCli.PortQueue,KnockKnockCli.PortSource,KnockKnockCli.PortArchiver,KnockKnockCli.PortClock,KnockKnockCli.PortRegistry indigo
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128 stroke:#8D8D8D,stroke-dasharray:8 4
+  class KnockKnockCli.PortBuilder,KnockKnockCli.PortReporter,KnockKnockCli.PortTracer,KnockKnockCli.PortUsageOracle,KnockKnockCli.PortAttestor,KnockKnockCli.PortSbomGenerator,KnockKnockCli.PortQueue,KnockKnockCli.PortSource,KnockKnockCli.PortArchiver,KnockKnockCli.PortClock,KnockKnockCli.PortRegistry indigo
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:component -->

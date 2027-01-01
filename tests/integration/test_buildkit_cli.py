@@ -218,3 +218,19 @@ def test_build_without_push_exports_nothing_and_keeps_the_platforms(
     args = log.read_text()
     assert "--output" not in args
     assert "--opt=platform=linux/amd64,linux/arm64" in args
+
+
+def test_buildctl_does_not_see_the_telemetry_variables(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # buildctl would send its command line and error text to the same collector.
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4318")
+    monkeypatch.setenv("TRACEPARENT", "00-aa-bb-01")
+    monkeypatch.setenv("BUILDKIT_HOST", "tcp://buildkitd:1234")
+    seen = tmp_path / "env"
+    fake = tmp_path / "buildctl"
+    fake.write_text(f"#!/bin/sh\nenv > {seen}\n")
+    fake.chmod(0o755)
+    BuildkitAdapter(str(fake)).build_and_push(_request(tmp_path))
+    assert "BUILDKIT_HOST=tcp://buildkitd:1234" in seen.read_text()
+    assert "OTEL_" not in seen.read_text() and "TRACEPARENT" not in seen.read_text()

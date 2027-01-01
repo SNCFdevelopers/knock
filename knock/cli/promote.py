@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
-from knock.cli._di import build_container
+from knock.cli._di import build_container, build_tracer
 from knock.cli.render import render_report
 from knock.domain.gate import StagedRebuilds
 from knock.errors import ConfigError
@@ -17,10 +17,11 @@ from knock.logging import configure
 from knock.use_cases.evidence import read_report
 from knock.use_cases.loader import load_policy_dir
 from knock.use_cases.promote import promote_staged
-from knock.use_cases.report import report_exit_code
+from knock.use_cases.report import report_exit_code, run_failure
 
 
 def promote(
+    ctx: typer.Context,
     directory: Annotated[Path, typer.Argument(help="Directory of MirrorPolicy files (recursive).")],
     staged: Annotated[
         Path,
@@ -55,26 +56,32 @@ def promote(
     except (OSError, ValidationError) as exc:
         raise ConfigError(f"--staged {staged}: {exc}") from exc
 
-    report = promote_staged(
-        doc,
-        load_policy_dir(directory),
-        registry=container.registry,
-        roster=container.settings.registries,
-        label_prefix=container.settings.label_prefix,
-        sbom_formats=container.settings.sbom_formats,
-        attestor=container.attestor,
-        reporter=container.reporter,
-        max_concurrency=(
-            concurrency if concurrency is not None else container.settings.max_concurrency
-        ),
-        builder_id=container.settings.attest_builder_id,
-        now=container.clock.now(),
-        reports={
-            (e.destination, e.tag): read_report(e.evidence.report, base=staged.parent)
-            for e in doc.entries
-            if e.evidence is not None
-        },
-    )
+    tracer = build_tracer()
+    ctx.call_on_close(tracer.close)  # last: what knock writes never waits for a collector
+    with tracer.run("knock promote") as span:
+        report = promote_staged(
+            doc,
+            load_policy_dir(directory),
+            registry=container.registry,
+            roster=container.settings.registries,
+            label_prefix=container.settings.label_prefix,
+            sbom_formats=container.settings.sbom_formats,
+            attestor=container.attestor,
+            reporter=container.reporter,
+            max_concurrency=(
+                concurrency if concurrency is not None else container.settings.max_concurrency
+            ),
+            builder_id=container.settings.attest_builder_id,
+            now=container.clock.now(),
+            reports={
+                (e.destination, e.tag): read_report(e.evidence.report, base=staged.parent)
+                for e in doc.entries
+                if e.evidence is not None
+            },
+            tracer=tracer,
+        )
+        if (failure := run_failure(report)) is not None:
+            span.fail(failure)
     fmt = "json" if report_json else container.settings.log_format
     render_report(report, fmt=fmt, verbose=verbose, stream=sys.stdout, verb="promote")
     raise typer.Exit(report_exit_code(report))

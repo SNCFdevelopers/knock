@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
-from knock.cli._di import build_container
+from knock.cli._di import build_container, build_tracer
 from knock.cli.render import render_report
 from knock.domain.gate import Gate, ReconcilePlan, StagedRebuilds
 from knock.errors import ConfigError
@@ -18,10 +18,11 @@ from knock.use_cases.evidence import plan_reports
 from knock.use_cases.loader import load_policy_dir
 from knock.use_cases.reconcile import reconcile_policies
 from knock.use_cases.reconcile_registry import Staging
-from knock.use_cases.report import applied_operations, report_exit_code
+from knock.use_cases.report import applied_operations, report_exit_code, run_failure
 
 
 def reconcile(
+    ctx: typer.Context,
     directory: Annotated[Path, typer.Argument(help="Directory of MirrorPolicy files (recursive).")],
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Plan only — no copies, no deletes.")
@@ -133,36 +134,42 @@ def reconcile(
         staging = Staging(config=container.settings.registries[stage_to])
 
     policies = load_policy_dir(directory)
-    report = reconcile_policies(
-        policies,
-        registry=container.registry,
-        builder=container.builder,
-        source=container.source,
-        archiver=container.archiver,
-        roster=container.settings.registries,
-        ca_certs=container.settings.transform_ca_certs,
-        package_mirrors=container.settings.transform_package_mirrors,
-        build_platform=container.settings.build_platform,
-        now=container.clock.now(),
-        label_prefix=container.settings.label_prefix,
-        dry_run_tags=dry_run or container.settings.dry_run_tags,
-        dry_run_deletions=dry_run or container.settings.dry_run_deletions,
-        deletion_mode=container.settings.deletion_mode,
-        retention_global=container.settings.retention,
-        reporter=container.reporter,
-        work_dir=container.settings.work_dir,
-        max_concurrency=(
-            concurrency if concurrency is not None else container.settings.max_concurrency
-        ),
-        shard_index=shard_index,
-        shard_count=shard_count,
-        attestor=container.attestor,
-        attest_builder_id=container.settings.attest_builder_id,
-        sbom_generator=container.sbom_generator,
-        sbom_formats=container.settings.sbom_formats,
-        gate=gate,
-        staging=staging,
-    )
+    tracer = build_tracer()
+    ctx.call_on_close(tracer.close)  # last: what knock writes never waits for a collector
+    with tracer.run("knock reconcile") as span:
+        report = reconcile_policies(
+            policies,
+            registry=container.registry,
+            builder=container.builder,
+            source=container.source,
+            archiver=container.archiver,
+            roster=container.settings.registries,
+            ca_certs=container.settings.transform_ca_certs,
+            package_mirrors=container.settings.transform_package_mirrors,
+            build_platform=container.settings.build_platform,
+            now=container.clock.now(),
+            label_prefix=container.settings.label_prefix,
+            dry_run_tags=dry_run or container.settings.dry_run_tags,
+            dry_run_deletions=dry_run or container.settings.dry_run_deletions,
+            deletion_mode=container.settings.deletion_mode,
+            retention_global=container.settings.retention,
+            reporter=container.reporter,
+            work_dir=container.settings.work_dir,
+            max_concurrency=(
+                concurrency if concurrency is not None else container.settings.max_concurrency
+            ),
+            shard_index=shard_index,
+            shard_count=shard_count,
+            attestor=container.attestor,
+            attest_builder_id=container.settings.attest_builder_id,
+            sbom_generator=container.sbom_generator,
+            sbom_formats=container.settings.sbom_formats,
+            gate=gate,
+            staging=staging,
+            tracer=tracer,
+        )
+        if (failure := run_failure(report)) is not None:
+            span.fail(failure)
     if staging is not None and staged_out is not None:
         # Workers append in completion order: sort, so the file is stable across runs.
         entries = sorted(staging.entries, key=lambda e: (e.policy, e.destination, e.tag))

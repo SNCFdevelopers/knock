@@ -26,6 +26,7 @@ graph TB
   DestRegistries@{ shape: rectangle, label: "Destination Registries" }
   Buildkit@{ shape: rectangle, label: "BuildKit" }
   UsageOracle@{ shape: rectangle, label: "Usage oracle / observability" }
+  OtelCollector@{ shape: rectangle, label: "OpenTelemetry collector" }
   SigningService@{ shape: rectangle, label: "Signing / Key service" }
   TransparencyLog@{ shape: rectangle, label: "Transparency log (Rekor)" }
   PackageMirror@{ shape: rectangle, label: "Internal Package Mirror" }
@@ -55,6 +56,9 @@ package mirror) [buildctl]`" .-> Buildkit
   Knock -. "`Queries prod usage at purge
 time (knock purge) [subprocess
 (KNOCK_USAGE_ORACLE_CMD)]`" .-> UsageOracle
+  Knock -. "`Sends spans (optional;
+no endpoint => nothing)
+[OTLP over HTTP]`" .-> OtelCollector
   Knock -. "`Signs in-toto attestations
 (DSSE) [cosign]`" .-> SigningService
   Knock -. "`Records the signature (optional;
@@ -76,10 +80,10 @@ hardening rebuild [apt / apk]`" .-> PackageMirror
   classDef gray fill:#737373,stroke:#525252,color:#fafafa
   class UpstreamScanner,Argocd,RedisBroker,SourceRegistries,SourceRepositories,DestRegistries,Buildkit,UsageOracle,SigningService,PackageMirror gray
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
-  class Reaper,Observability,TransparencyLog green
+  class Reaper,Observability,OtelCollector,TransparencyLog green
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class Knock primary
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 stroke:#8D8D8D,stroke-dasharray:8 4
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:landscape -->
 
@@ -104,6 +108,7 @@ graph TB
   DestRegistries@{ shape: rectangle, label: "Destination Registries" }
   Buildkit@{ shape: rectangle, label: "BuildKit" }
   UsageOracle@{ shape: rectangle, label: "Usage oracle / observability" }
+  OtelCollector@{ shape: rectangle, label: "OpenTelemetry collector" }
   SigningService@{ shape: rectangle, label: "Signing / Key service" }
   TransparencyLog@{ shape: rectangle, label: "Transparency log (Rekor)" }
   PlatformEng -. "`Configures the hardening
@@ -133,6 +138,9 @@ package mirror) [buildctl]`" .-> Buildkit
   Knock -. "`Queries prod usage at purge
 time (knock purge) [subprocess
 (KNOCK_USAGE_ORACLE_CMD)]`" .-> UsageOracle
+  Knock -. "`Sends spans (optional;
+no endpoint => nothing)
+[OTLP over HTTP]`" .-> OtelCollector
   Knock -. "`Signs in-toto attestations
 (DSSE) [cosign]`" .-> SigningService
   Knock -. "`Records the signature (optional;
@@ -146,8 +154,8 @@ images [docker pull (OCI)]`" .-> DestRegistries
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class Knock primary
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
-  class TransparencyLog green
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12 stroke:#8D8D8D,stroke-dasharray:8 4
+  class OtelCollector,TransparencyLog green
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:context -->
 

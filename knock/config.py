@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -589,6 +590,35 @@ def scan_redis_from_env() -> ScanRedisConfig:
         raise ConfigError(f"{', '.join(stale)} set but ignored; use KNOCK_SCAN_REDIS (JSON)")
     raw = os.environ.get("KNOCK_SCAN_REDIS", "{}")
     return ScanRedisConfig.model_validate_json(raw)
+
+
+@dataclass(frozen=True)
+class TelemetryConfig:
+    """What the standard OpenTelemetry variables ask for. The SDK reads the others itself."""
+
+    enabled: bool
+    protocol: str
+    parent: dict[str, str]  # the caller's trace context: `traceparent`, `tracestate`
+
+
+def telemetry_from_env() -> TelemetryConfig:
+    """Spans are sent when an OTLP endpoint is set, and only then. There is no `KNOCK_*`
+    variable for telemetry. An empty variable counts as unset, as the specification asks."""
+
+    def first(*names: str) -> str:
+        return next((v for n in names if (v := os.environ.get(n, "").strip())), "")
+
+    exporters = first("OTEL_TRACES_EXPORTER") or "otlp"
+    return TelemetryConfig(
+        enabled=bool(first("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"))
+        and first("OTEL_SDK_DISABLED").lower() != "true"
+        and "otlp" in [e.strip() for e in exporters.split(",")],
+        protocol=first("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "OTEL_EXPORTER_OTLP_PROTOCOL")
+        or "http/protobuf",
+        parent={
+            name.lower(): value for name in ("TRACEPARENT", "TRACESTATE") if (value := first(name))
+        },
+    )
 
 
 def resolve_registry(

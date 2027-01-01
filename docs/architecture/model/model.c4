@@ -187,6 +187,10 @@ model {
         description "In-flight reconcile event journal."
         technology "typing.Protocol"
       }
+      portTracer = port "TracerPort (typing.Protocol)" {
+        description "One span per plan, placement and rebuild. Its status tells the tool's health, never a verdict."
+        technology "typing.Protocol"
+      }
       portClock = port "ClockPort (typing.Protocol)" {
         description "Injectable now()."
         technology "typing.Protocol"
@@ -226,6 +230,10 @@ model {
       adReporter = adapter "StructlogReporter (structlog)" {
         description "Writes the event journal to stderr."
         technology "structlog"
+      }
+      adTracer = adapter "OtelTracer (opentelemetry)" {
+        description "Sends spans over OTLP when the standard variables name an endpoint (knock-oci[otel] optional); does nothing otherwise, and never fails a run."
+        technology "opentelemetry"
       }
       adClock = adapter "SystemClock (stdlib)" {
         description "OS wall clock."
@@ -308,6 +316,9 @@ model {
   usageOracle = external "Usage oracle / observability" {
     description "Answers ’was this image’s content seen in production lately?’ (e.g. Datadog). Queried point-in-time by knock purge; never owned by knock."
   }
+  otelCollector = downstream "OpenTelemetry collector" {
+    description "The operator’s own collector, or any backend that accepts OTLP. Optional: knock neither ships nor needs one."
+  }
   signingService = external "Signing / Key service" {
     description "KMS or Fulcio (keyless CA) that knock’s attestor uses to sign in-toto attestations (DSSE), with an RFC 3161 timestamp authority when the log is a Rekor v2. Trust is org configuration, not baked in: a private instance hands knock its trusted root."
   }
@@ -333,6 +344,7 @@ model {
   incidentResponder -> observability "Queries blast-radius (at CVE time) [Query UI]"
   reaper -[data]-> destRegistries "Discovers pending-deletion referrers, verifies usage, purges [OCI referrers API]"
   knock -> usageOracle "Queries prod usage at purge time (knock purge) [subprocess (KNOCK_USAGE_ORACLE_CMD)]"
+  knock -> otelCollector "Sends spans (optional; no endpoint => nothing) [OTLP over HTTP]"
   knock -> signingService "Signs in-toto attestations (DSSE) [cosign]"
   knock -> transparencyLog "Records the signature (optional; blank => skipped) [cosign / rekor]"
   upstreamScanner -> knock "Produces scan reports ingested by [SARIF / file]"
@@ -384,6 +396,7 @@ model {
   knock.knockCli.cliDi -> knock.knockCli.adRegctl "Wires [DI]"
   knock.knockCli.cliDi -> knock.knockCli.adBuildkit "Wires [DI]"
   knock.knockCli.cliDi -> knock.knockCli.adReporter "Wires [DI]"
+  knock.knockCli.cliDi -> knock.knockCli.adTracer "Wires [DI]"
   knock.knockCli.cliDi -> knock.knockCli.adClock "Wires [DI]"
   knock.knockCli.cliDi -> knock.knockCli.adUsageOracle "Wires [DI]"
   knock.knockCli.cliDi -> knock.knockCli.adGit "Wires [DI]"
@@ -401,10 +414,12 @@ model {
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.portRegistry "Uses [Protocol]"
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.portBuilder "Uses [Protocol]"
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.portReporter "Uses [Protocol]"
+  knock.knockCli.ucReconcileRegistry -> knock.knockCli.portTracer "Uses [Protocol]"
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.portSource "resolve(): the plan-phase read that keeps --dry-run from cloning [Protocol]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.portRegistry "Lists the destination’s tags; reads the alias stamp; copies the alias onto the revision tag [Protocol]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.portReporter "Uses [Protocol]"
+  knock.knockCli.ucReconcileGit -> knock.knockCli.portTracer "Uses [Protocol]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucReconcileGit -> knock.knockCli.ucIntake "Places one revision (passes the planned revision as expected_revision) [Python]"
   knock.knockCli.ucIntake -> knock.knockCli.portSource "fetch(): materialises the tree at the ref [Protocol]"
@@ -437,6 +452,8 @@ model {
   knock.knockCli.adRegctl -> knock.knockCli.portRegistry "Implements [Protocol]"
   knock.knockCli.adBuildkit -> knock.knockCli.portBuilder "Implements [Protocol]"
   knock.knockCli.adReporter -> knock.knockCli.portReporter "Implements [Protocol]"
+  knock.knockCli.adTracer -> knock.knockCli.portTracer "Implements [Protocol]"
+  knock.knockCli.adTracer -> otelCollector "Sends spans [OTLP over HTTP]"
   knock.knockCli.adClock -> knock.knockCli.portClock "Implements [Protocol]"
   knock.knockCli.adUsageOracle -> knock.knockCli.portUsageOracle "Implements [Protocol]"
   knock.knockCli.adGit -> knock.knockCli.portSource "Implements [Protocol]"
@@ -479,6 +496,7 @@ model {
   knock.knockCli.layAdapters -> destRegistries "Copies, stamps, retags, deletes [regctl]"
   knock.knockCli.layAdapters -> buildkit "Submits the hardening rebuild [buildctl]"
   knock.knockCli.layAdapters -> usageOracle "Queries prod usage (purge) [subprocess]"
+  knock.knockCli.layAdapters -> otelCollector "Sends spans (optional) [OTLP over HTTP]"
   knock.knockCli.layAdapters -> signingService "Signs attestations [cosign]"
   knock.knockCli.layAdapters -> transparencyLog "Records the signature (optional) [cosign]"
   knock.knockCli.layAdapters -> redisBroker "Enqueues / claims scan reservations (knock-oci[scan] optional) [redis-py 8]"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -83,11 +84,22 @@ class BuildkitAdapter:
                 capture_output=True,
                 text=True,
                 timeout=1800,
+                env=_without_telemetry(),
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise BuildkitError(str(e)) from e
         if r.returncode != 0:
             raise BuildkitError(f"buildctl {' '.join(args)} failed: {r.stderr.strip()}")
+
+
+def _without_telemetry() -> dict[str, str]:
+    """buildctl reads the OpenTelemetry variables too. It would send its command line and the text
+    of its errors, and it refuses to build when it does not know the protocol they name."""
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("OTEL_") and k not in ("TRACEPARENT", "TRACESTATE")
+    }
 
 
 def _pushed_digest(metadata: Path) -> str:

@@ -2,6 +2,8 @@
 
 Each field is set as `KNOCK_<FIELD>` (the property name upper-cased). JSON-typed fields (`registries`, `transform_ca_certs`, `transform_package_mirrors`, `retention`) take a JSON value whose shape is documented in the [schemas](schemas/README.md) section. The machine-readable contract is [`config.schema.json`](config.schema.json).
 
+Telemetry has no `KNOCK_*` variable: see [Trace plans, placements and rebuilds](../how-to/trace-operations.md).
+
 | Variable | Type | Default | Description |
 | --- | --- | --- | --- |
 | `KNOCK_LABEL_PREFIX` | string | `io.knock` | Prefix for knock's own provenance annotations; empty ⇒ no knock labels (OCI-standard keys only). Refused under `io.regis`, which policies write through their template. |
