@@ -41,6 +41,7 @@ from knock.ports.archiver import ArchiverPort
 from knock.ports.registry import RegistryPort
 from knock.ports.reporter import Counts, ErrorInfo, OperationEvent, OperationKind, Reporter
 from knock.ports.source import SourcePort
+from knock.ports.tracing import NO_TRACER, SpanPort, TracerPort
 from knock.use_cases.intake import _IMPLICIT_VARIANT, IntakeRequest, intake_skill
 from knock.use_cases.registry_session import ensure_registry_session
 from knock.use_cases.report import (
@@ -51,6 +52,7 @@ from knock.use_cases.report import (
     counts_of,
     merge_counts,
     node_status,
+    trace_outcome,
 )
 
 REVISION_TAG_PREFIX = "sha-"
@@ -122,6 +124,7 @@ class GitPlanner:
     label_prefix: str
     dry_run_tags: bool
     work_dir: Path | None = None
+    tracer: TracerPort = NO_TRACER
     # Shared with the other planners by the driver — see RegistryPlanner.logged_in: a
     # per-planner set would re-login hosts a sibling planner just configured.
     logged_in: set[str] = field(default_factory=set)
@@ -145,38 +148,40 @@ class GitPlanner:
                     f"policy '{policy.metadata.name}' has a registry source; "
                     "GitPlanner only reconciles git sources"
                 )
-            # Resolve once per policy, never fetch: this is the read that makes a dry
-            # run a dry run rather than a clone of every repository.
-            revision = self.source.resolve(src.url, src.ref)
-            revision_tag = f"{REVISION_TAG_PREFIX}{revision}"
-            for resolved in resolve_imports(policy.spec):
-                for dest in resolved.destinations or []:
-                    _name, cfg = resolve_registry(dest.registry, self.roster)
-                    dest_repo = f"{cfg.host}/{dest.project}/{dest.repository}"
-                    tags = self.registry.list_tags(dest_repo)
-                    already_placed = revision_tag in tags
-                    plans.append(
-                        _GitPlan(
-                            policy=policy,
-                            source=src,
-                            import_name=resolved.name,
-                            owners=list(resolved.owners) if resolved.owners else None,
-                            vendor=resolved.vendor,
-                            annotations=resolved.annotations,
-                            dest_repo=dest_repo,
-                            config=cfg,
-                            revision=revision,
-                            ref=src.ref,
-                            already_placed=already_placed,
-                            # Short-circuited: with nothing placed the alias moves
-                            # anyway, so the read would buy an answer nobody consults.
-                            alias_current=already_placed
-                            and self._alias_designates(dest_repo, src.ref, revision, tags),
+            # Policy only: the revision is a commit, and a git URL may carry a token.
+            with self.tracer.span("knock plan", policy=policy.metadata.name):
+                # Resolve once per policy, never fetch: this is the read that makes a dry
+                # run a dry run rather than a clone of every repository.
+                revision = self.source.resolve(src.url, src.ref)
+                revision_tag = f"{REVISION_TAG_PREFIX}{revision}"
+                for resolved in resolve_imports(policy.spec):
+                    for dest in resolved.destinations or []:
+                        _name, cfg = resolve_registry(dest.registry, self.roster)
+                        dest_repo = f"{cfg.host}/{dest.project}/{dest.repository}"
+                        tags = self.registry.list_tags(dest_repo)
+                        already_placed = revision_tag in tags
+                        plans.append(
+                            _GitPlan(
+                                policy=policy,
+                                source=src,
+                                import_name=resolved.name,
+                                owners=list(resolved.owners) if resolved.owners else None,
+                                vendor=resolved.vendor,
+                                annotations=resolved.annotations,
+                                dest_repo=dest_repo,
+                                config=cfg,
+                                revision=revision,
+                                ref=src.ref,
+                                already_placed=already_placed,
+                                # Short-circuited: with nothing placed the alias moves
+                                # anyway, so the read would buy an answer nobody consults.
+                                alias_current=already_placed
+                                and self._alias_designates(dest_repo, src.ref, revision, tags),
+                            )
                         )
-                    )
-                    aliases.append(
-                        AliasTarget(dest_repo=dest_repo, alias=src.ref, target=revision_tag)
-                    )
+                        aliases.append(
+                            AliasTarget(dest_repo=dest_repo, alias=src.ref, target=revision_tag)
+                        )
         # Assign, never append: a second `plan` call replaces the batch rather than
         # silently doubling the work a later `apply` would do.
         self._plans = plans
@@ -273,6 +278,21 @@ class GitPlanner:
             planned = [] if plan.already_placed else [_operation(plan, "imported", applied=False)]
             return _target_report(plan, [*planned, _operation(plan, "aliased", applied=False)])
 
+        # A skill is judged by nobody before it is placed: its span names what was placed.
+        with self.tracer.span(
+            "knock place",
+            policy=plan.policy.metadata.name,
+            image=plan.dest_repo,
+            tag=plan.revision_tag,
+            destination=f"{plan.dest_repo}:{plan.revision_tag}",
+        ) as span:
+            operations = self._place(plan, span)
+            trace_outcome(span, operations)
+        for op in operations:
+            self._emit(plan, op, reporter=reporter)
+        return _target_report(plan, operations)
+
+    def _place(self, plan: _GitPlan, span: SpanPort) -> list[Operation]:
         ensure_registry_session(self.registry, plan.config, self.logged_in)
         revision_ref = f"{plan.dest_repo}:{plan.revision_tag}"
         operations: list[Operation] = []
@@ -305,6 +325,7 @@ class GitPlanner:
                     now=self.now,
                 )
             digest, out_digest = result.revision, result.manifest_digest
+            span.set_digest(out_digest)
             operations.append(
                 _operation(plan, "imported", applied=True, digest=digest, out_digest=out_digest)
             )
@@ -316,9 +337,7 @@ class GitPlanner:
         operations.append(
             _operation(plan, "aliased", applied=True, digest=digest, out_digest=out_digest)
         )
-        for op in operations:
-            self._emit(plan, op, reporter=reporter)
-        return _target_report(plan, operations)
+        return operations
 
     def _emit(self, plan: _GitPlan, op: Operation, *, reporter: Reporter) -> None:
         reporter.operation_applied(

@@ -30,7 +30,7 @@ views {
       knock.knockCli.layAdapters,
       knock.knockCli.config,
       platformEng, productTeam, sourceRegistries, destRegistries, buildkit,
-      usageOracle, signingService, transparencyLog, redisBroker
+      usageOracle, otelCollector, signingService, transparencyLog, redisBroker
   }
 
   view component of knock.knockCli {

@@ -35,6 +35,7 @@ from knock.ports.registry import RegistryPort
 from knock.ports.reporter import Reporter
 from knock.ports.sbom import SbomGeneratorPort
 from knock.ports.source import SourcePort
+from knock.ports.tracing import NO_TRACER, TracerPort
 from knock.use_cases.policy_planner import PolicyPlanner
 from knock.use_cases.reconcile_git import GitPlanner
 from knock.use_cases.reconcile_registry import RegistryPlanner, Staging
@@ -86,6 +87,7 @@ def reconcile_policies(
     retention_global: Archive | None = None,
     gate: Gate | None = None,
     staging: Staging | None = None,
+    tracer: TracerPort = NO_TRACER,
 ) -> RunReport:
     mode: RunMode = "dry-run" if (dry_run_tags or dry_run_deletions) else "apply"
     sbom_formats = sbom_formats or []
@@ -129,6 +131,7 @@ def reconcile_policies(
             retention_global=retention_global,
             gate=gate,
             staging=staging,
+            tracer=tracer,
         ),
         GitPlanner(
             registry=registry,
@@ -139,6 +142,7 @@ def reconcile_policies(
             label_prefix=label_prefix,
             dry_run_tags=dry_run_tags,
             work_dir=work_dir,
+            tracer=tracer,
         ),
     ]
     batches = [(pl, [p for p in policies if pl.handles(p)]) for pl in planners]

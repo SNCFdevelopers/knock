@@ -8,12 +8,14 @@ to_delete at the import/target level, not per variant). Published as JSON Schema
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, computed_field
 
+from knock.domain.admission import RefusalReason
 from knock.domain.gate import AppliedOperation, AppliedOperations
 from knock.ports.reporter import Counts, ErrorInfo, OperationKind
+from knock.ports.tracing import SpanPort
 
 PolicyStatus = Literal["ok", "partial", "failed"]
 # VariantReport/TargetReport; kept separate from PolicyStatus to allow future divergence
@@ -98,6 +100,37 @@ def node_status(operations: list[Operation]) -> NodeStatus:
     if all(op.error is None for op in operations):
         return "ok"
     return "partial" if any(op.error is None for op in operations) else "failed"
+
+
+_REFUSALS = frozenset(get_args(RefusalReason))
+
+
+def tool_failure(op: Operation) -> str | None:
+    """The error type of an operation where knock, or what it talks to, did not work. None when
+    it succeeded, and when it was refused for want of an accepted verdict: that is a decision."""
+    return op.error.type if op.error is not None and op.reason not in _REFUSALS else None
+
+
+def trace_outcome(span: SpanPort, operations: list[Operation]) -> None:
+    """End a span on its first operation, the placement; the others, its aliases, can only fail."""
+    failure = next((f for op in operations if (f := tool_failure(op)) is not None), None)
+    if failure is not None:
+        span.fail(failure)
+        return
+    placed = operations[0]
+    span.set_outcome("withheld" if placed.error is not None else placed.kind, placed.reason)
+
+
+def run_failure(report: RunReport) -> str | None:
+    """The first tool failure of a run, as `tool_failure` tells it."""
+    for p in report.policies:
+        if p.error is not None:
+            return p.error.type
+        for t in p.targets:
+            for op in [*(op for v in t.variants for op in v.operations), *t.operations]:
+                if (failure := tool_failure(op)) is not None:
+                    return failure
+    return None
 
 
 def merge_counts(parts: list[Counts]) -> Counts:

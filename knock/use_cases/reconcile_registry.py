@@ -13,6 +13,7 @@ import tempfile
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -98,6 +99,7 @@ from knock.ports.image_builder import BuildRequest, ImageBuilderPort
 from knock.ports.registry import ImageInfo, Referrer, RegistryPort
 from knock.ports.reporter import Counts, ErrorInfo, OperationEvent, OperationKind, Reporter
 from knock.ports.sbom import SbomGeneratorPort
+from knock.ports.tracing import NO_TRACER, SpanName, SpanPort, TracerPort, plan_failures
 from knock.use_cases.publisher import LandedImage, Publisher
 from knock.use_cases.registry_session import ensure_registry_session
 from knock.use_cases.report import (
@@ -108,6 +110,7 @@ from knock.use_cases.report import (
     counts_of,
     merge_counts,
     node_status,
+    trace_outcome,
 )
 
 BASE_DIGEST_KEY = "org.opencontainers.image.base.digest"
@@ -466,13 +469,22 @@ def _apply_plan(
     retention_global: Archive | None = None,
     gate: Gate | None = None,
     staging: Staging | None = None,
+    tracer: TracerPort = NO_TRACER,
 ) -> TargetReport:
     registry_source = _require_registry_source(plan.policy)
     src_repo = f"{registry_source.registry}/{registry_source.repository}"
     selected = sorted({tag for v in plan.expanded.variants for tag in v.tags})
-    source: dict[str, SourceArtifact] = {
-        tag: to_source_artifact(registry.inspect(f"{src_repo}:{tag}"), now=now) for tag in selected
-    }
+    source: dict[str, SourceArtifact] = {}
+    for tag in selected:
+        with tracer.span(
+            "knock plan",
+            policy=policy_name,
+            image=src_repo,
+            tag=tag,
+            destination=plan.dest_repo,
+        ) as span:
+            source[tag] = to_source_artifact(registry.inspect(f"{src_repo}:{tag}"), now=now)
+            span.set_digest(source[tag].digest)
     # A rebuilt variant's index must carry these platforms, in this order; a copied one
     # is not checked (absent from the map).
     variant_platforms: dict[str, tuple[str, ...]] = {
@@ -503,44 +515,45 @@ def _apply_plan(
     # Registries without the referrers API store referrer manifests under a
     # `sha256-<digest>` tag in the SUBJECT's repo, so knock's own referrers surface in this
     # listing. They are not images (`inspect` fails on them) and are never mirror state.
-    for out_tag in registry.list_tags(plan.dest_repo):
-        if is_referrers_fallback_tag(out_tag):
-            continue
-        info = registry.inspect(f"{plan.dest_repo}:{out_tag}")
-        if remediation_key is not None and remediation_key in info.annotations:
-            remediated_tags.add(out_tag)
-        refs = registry.list_referrers(f"{plan.dest_repo}:{out_tag}") if need_probe else []
-        attested = attestor is None or any(
-            r.artifact_type == COSIGN_ATTESTATION_ARTIFACT_TYPE for r in refs
-        )
-        # A rebuild owes one SBOM per platform of its index; a copy, one per format.
-        absent = missing_sboms(
-            ((r.artifact_type, r.annotations) for r in refs),
-            sbom_formats,
-            info.platforms if out_tag in rebuilt_tags or out_tag in remediated_tags else (),
-            prefix=label_prefix,
-        )
-        ma = to_mirror_artifact(
-            info,
-            transform_version_key=tv_key,
-            attested=attested,
-            sbom_covered=not absent,
-            stamped=is_stamped(info.annotations, prefix=label_prefix),
-        )
-        if ma is not None:
-            mirror[out_tag] = ma
-            mirror_digests[out_tag] = info.digest
-            may_carry[out_tag] = may_carry_declarations([r.annotations for r in refs])
-            if absent:
-                missing_sbom[out_tag] = absent
-
     marked_referrers: dict[str, list[Referrer]] = {}
-    for out_tag in mirror:
-        refs = registry.list_referrers(
-            f"{plan.dest_repo}:{out_tag}", PENDING_DELETION_ARTIFACT_TYPE
-        )
-        if refs:
-            marked_referrers[out_tag] = refs
+    with plan_failures(tracer, policy=policy_name, image=src_repo, destination=plan.dest_repo):
+        for out_tag in registry.list_tags(plan.dest_repo):
+            if is_referrers_fallback_tag(out_tag):
+                continue
+            info = registry.inspect(f"{plan.dest_repo}:{out_tag}")
+            if remediation_key is not None and remediation_key in info.annotations:
+                remediated_tags.add(out_tag)
+            refs = registry.list_referrers(f"{plan.dest_repo}:{out_tag}") if need_probe else []
+            attested = attestor is None or any(
+                r.artifact_type == COSIGN_ATTESTATION_ARTIFACT_TYPE for r in refs
+            )
+            # A rebuild owes one SBOM per platform of its index; a copy, one per format.
+            absent = missing_sboms(
+                ((r.artifact_type, r.annotations) for r in refs),
+                sbom_formats,
+                info.platforms if out_tag in rebuilt_tags or out_tag in remediated_tags else (),
+                prefix=label_prefix,
+            )
+            ma = to_mirror_artifact(
+                info,
+                transform_version_key=tv_key,
+                attested=attested,
+                sbom_covered=not absent,
+                stamped=is_stamped(info.annotations, prefix=label_prefix),
+            )
+            if ma is not None:
+                mirror[out_tag] = ma
+                mirror_digests[out_tag] = info.digest
+                may_carry[out_tag] = may_carry_declarations([r.annotations for r in refs])
+                if absent:
+                    missing_sbom[out_tag] = absent
+
+        for out_tag in mirror:
+            refs = registry.list_referrers(
+                f"{plan.dest_repo}:{out_tag}", PENDING_DELETION_ARTIFACT_TYPE
+            )
+            if refs:
+                marked_referrers[out_tag] = refs
 
     marked_selection: set[str] = set()
     marked_retention: set[str] = set()
@@ -744,13 +757,41 @@ def _apply_plan(
             return "import"
         return "rebuild" if (w.variant, w.out_tag) in rebuilds else "update"
 
-    def _do_import(w: _ImportWork) -> Operation:
+    def _placement(
+        src_tag: str, out_tag: str, *, builds: bool, held: bool = False
+    ) -> AbstractContextManager[SpanPort]:
+        """The span of one import or update. Its digest is the source's, which was judged."""
+        name: SpanName = "knock rebuild" if builds else "knock place"
+        return tracer.span(
+            name,
+            policy=policy_name,
+            image=src_repo,
+            digest=source[src_tag].digest,
+            tag=src_tag,
+            destination=f"{stage_repo if held else dest_repo}:{out_tag}",
+        )
+
+    def _repair(w: _ImportWork) -> tuple[list[ResolvedStep], list[SkippedStep]]:
         order = orders.get((w.variant, w.out_tag))
         remediation = (
             _with_epoch(plan.remediations[w.vplan.name], order.epoch) if order is not None else []
         )
         # `setUser` under `remediate:` repairs a root source only; another user is kept
-        remediation, skipped = without_set_user_on_non_root(remediation, source[w.src_tag].user)
+        return without_set_user_on_non_root(remediation, source[w.src_tag].user)
+
+    def _do_import(w: _ImportWork) -> Operation:
+        if dry_run_tags:
+            return _import(w)
+        with _placement(
+            w.src_tag, w.out_tag, builds=bool(w.vplan.transform or _repair(w)[0]), held=_held(w)
+        ) as span:
+            op = _import(w)
+            trace_outcome(span, [op])
+            return op
+
+    def _import(w: _ImportWork) -> Operation:
+        order = orders.get((w.variant, w.out_tag))
+        remediation, skipped = _repair(w)
         steps = (
             [s.name for s in w.vplan.transform] + [rs.step.name for rs in remediation]
         ) or None  # applied steps; None on a copy
@@ -1258,6 +1299,10 @@ def _apply_plan(
             )
             emit_applied(op, w.variant)
             withheld_ops.append((w.variant, op))
+            if gate.approved is not None and not dry_run_tags:
+                builds = bool(w.vplan.transform) or gate.order(planned) is not None
+                with _placement(w.src_tag, w.out_tag, builds=builds) as span:
+                    trace_outcome(span, [op])
         import_items = admitted
     # A withheld import does not exist in the destination: an alias must not move onto it.
     # Neither does a held one, until promote places it and replays the alias.
@@ -1368,6 +1413,9 @@ def _apply_plan(
                 )
                 ops.append(fop)
                 emit_failed(fop, vr.variant, einfo)
+                if not dry_run_tags:
+                    with _placement(tag, out_tag, builds=True) as span:
+                        trace_outcome(span, [fop])
             elif out_tag in withheld:
                 pop = Operation(
                     kind="pin_mismatch",
@@ -1446,6 +1494,7 @@ class RegistryPlanner:
     retention_global: Archive | None = None
     gate: Gate | None = None  # None ⇒ ungated reconcile (see knock.domain.gate)
     staging: Staging | None = None  # None ⇒ rebuilds go straight to their destination
+    tracer: TracerPort = NO_TRACER
     # A field rather than a local because `plan` and `apply` must share ONE session
     # set: `plan` logs into the source registries, `apply` into the destinations, and
     # a second set would re-login hosts already configured. Public so a driver can
@@ -1500,13 +1549,14 @@ class RegistryPlanner:
             # Sources not in the roster (public upstreams like docker.io) keep ambient HTTPS config.
             src_repo = _source_repo(policy)
             src_match = match_registry_by_host(src_repo, self.roster)
-            if src_match is not None:
-                ensure_registry_session(self.registry, src_match[1], self.logged_in)
-            # Drop the referrers-tag-schema fallbacks the same way (see the destination walk):
-            # a `sha256-<digest>` tag is a referrer manifest, never an image to mirror.
-            src_tags = [
-                t for t in self.registry.list_tags(src_repo) if not is_referrers_fallback_tag(t)
-            ]
+            with plan_failures(self.tracer, policy=policy.metadata.name, image=src_repo):
+                if src_match is not None:
+                    ensure_registry_session(self.registry, src_match[1], self.logged_in)
+                # Drop the referrers-tag-schema fallbacks the same way (see the destination walk):
+                # a `sha256-<digest>` tag is a referrer manifest, never an image to mirror.
+                src_tags = [
+                    t for t in self.registry.list_tags(src_repo) if not is_referrers_fallback_tag(t)
+                ]
             policy_plans: list[_Plan] = []
             for resolved in resolve_imports(policy.spec):
                 expanded = expand_import(resolved, src_tags)
@@ -1590,9 +1640,17 @@ class RegistryPlanner:
                 targets: list[TargetReport] = []
                 for plan in policy_plans:
                     cfg = plan.config
-                    ensure_registry_session(self.registry, cfg, self.logged_in)
-                    if self.staging is not None:
-                        ensure_registry_session(self.registry, self.staging.config, self.logged_in)
+                    with plan_failures(
+                        self.tracer,
+                        policy=policy.metadata.name,
+                        image=source_ref,
+                        destination=plan.dest_repo,
+                    ):
+                        ensure_registry_session(self.registry, cfg, self.logged_in)
+                        if self.staging is not None:
+                            ensure_registry_session(
+                                self.registry, self.staging.config, self.logged_in
+                            )
                     targets.append(
                         _apply_plan(
                             plan,
@@ -1615,6 +1673,7 @@ class RegistryPlanner:
                             retention_global=self.retention_global,
                             gate=self.gate,
                             staging=self.staging,
+                            tracer=self.tracer,
                         )
                     )
                 all_ops = [op for t in targets for v in t.variants for op in v.operations] + [
