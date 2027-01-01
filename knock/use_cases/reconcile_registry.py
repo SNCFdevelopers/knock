@@ -26,7 +26,7 @@ from knock.config import (
     resolve_mirror,
     resolve_registry,
 )
-from knock.domain.admission import JudgedReport, ReportRefusedError
+from knock.domain.admission import AcceptedReport, JudgedReport, ReportRefusedError
 from knock.domain.attestation import (
     COSIGN_ATTESTATION_ARTIFACT_TYPE,
     build_lineage_statement,
@@ -730,7 +730,7 @@ def _apply_plan(
     # (variant, out_tag) → the remediation the approved plan orders for that import
     orders: dict[tuple[str, str], RemediationOrder] = {}
     # (variant, out_tag) → the report the approved plan hands for an import the policy admits
-    judged: dict[tuple[str, str], JudgedReport] = {}
+    judged: dict[tuple[str, str], AcceptedReport] = {}
     # (variant, out_tag) → the exception a person took on that import, in place of a report
     exceptions: dict[tuple[str, str], PlacementException] = {}
 
@@ -1215,12 +1215,22 @@ def _apply_plan(
                     exceptions[(w.variant, w.out_tag)] = exception
             # an applying gate (`--apply-plan`), not the recording one of `--plan-out`
             elif admitted_op and gate.approved is not None and plan.policy.spec.admit:
-                # Admission signs what the image was judged on: no report, or one that
-                # judged another digest, and the operation is withheld (fail closed, #376).
+                # Admission signs what the image was judged on: no report, one that judged
+                # another digest, or one that does not accept the image, and the operation is
+                # withheld (fail closed, #376, #427).
+                report = gate.report(planned)
                 try:
-                    judged[(w.variant, w.out_tag)] = JudgedReport.accept(
-                        gate.report(planned), planned.source_digest
-                    )
+                    if stages(
+                        remediated=gate.order(planned) is not None,
+                        alters_behavior=_alters_behavior(w.vplan),
+                    ):
+                        # The source may be refused: that is what a repair is ordered for. The
+                        # image inherits nothing from it, `promote` reads the report of its own.
+                        JudgedReport.read(report, planned.source_digest)
+                    else:
+                        judged[(w.variant, w.out_tag)] = AcceptedReport.accept(
+                            report, planned.source_digest
+                        )
                 except ReportRefusedError as exc:
                     withheld_reason = exc.reason
             if withheld_reason is None and admitted_op:

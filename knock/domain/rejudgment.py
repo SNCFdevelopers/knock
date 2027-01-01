@@ -36,7 +36,11 @@ class Rejudgment(_CamelModel):
         pattern=r"^sha256:[0-9a-f]{64}$",
     )
     result: VerdictResult = Field(
-        description="What the orchestrator decided on the report. knock judges nothing."
+        description=(
+            "What the orchestrator decided on the report. knock judges nothing, and refuses a "
+            "result that the report does not conclude: `PASSED` needs `accepted`, `FAILED` needs "
+            "`refused`."
+        )
     )
     evidence: Evidence = Field(
         description=(
@@ -88,7 +92,8 @@ class SignedVerdict(_CamelModel):
         default=None,
         description=(
             "Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back "
-            "a verdict on this image; `not-admitted`: the entry says `PASSED`, and the image "
+            "a verdict on this image; `conclusion-mismatch`: the report concludes otherwise, or "
+            "carries no conclusion; `not-admitted`: the entry says `PASSED`, and the image "
             "carries no signature of the admission signer."
         ),
     )

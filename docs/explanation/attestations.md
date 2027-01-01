@@ -94,12 +94,17 @@ standard predicate, not a knock schema.
 | `resourceUri` | `oci://<destination>@<digest>` |
 | `policy` | the `source` URI and digest of the report's first playbook (`playbooks[0]`), else its `ruleset_hash` |
 | `inputAttestations` | the signed report: its predicate type and the digest of its canonical JSON |
-| `verificationResult` | `PASSED`: knock only places what the orchestrator approved |
+| `verificationResult` | `PASSED`: the orchestrator approved the image and its report concludes `accepted` |
 | `verifiedLevels` | `REGIS_TIER_<tier>` when the report earned a tier |
 
 A report that names no playbook cannot back a verdict, so the operation is withheld
 (`report-mismatch`). So is a report judged on several playbooks: the verdict names only one, and
-would hide what the others said. The verdict has no expiry field: the reader refuses one older than it
+would hide what the others said.
+
+knock signs `PASSED` only when the report concludes `accepted`. It reads that conclusion and derives
+none from the tier or the rules: knock judges nothing. A report that concludes otherwise, or carries
+no conclusion, is withheld (`conclusion-mismatch`)
+([ADR 0077](../architecture/decisions/0077-sign-only-what-the-report-concludes.md)). The verdict has no expiry field: the reader refuses one older than it
 tolerates (`knock verify --require verdict --max-age`). See the
 [schema](../reference/schemas/verification-summary.md),
 [the Kyverno example](../reference/examples/admission.md) and
@@ -122,6 +127,8 @@ not change.
   key (`KNOCK_ATTEST_VERDICT_SIGNERS`, or an attestor in Kyverno). The key never counts as an
   admission: a reader also requires the image signature, as `knock verify` does by default
   ([ADR 0076](../architecture/decisions/0076-require-the-admission-with-the-verdict.md)).
+- **The report must conclude the same**: `accepted` for `PASSED`, `refused` for `FAILED`. An
+  inconclusive report changes nothing, and the last verdict signed stays in force.
 - **The report must be about the image**, or about the source whose verdict it inherits. knock reads
   that link in the lineage signed at placement.
 

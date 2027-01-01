@@ -3,7 +3,8 @@
 Each verdict is a new SLSA VSA next to the ones the digest carries, and the last one signed
 holds (ADR 0075). The report it rests on is attested first. Nothing else is written: no copy, no
 tag, no stamp, no image signature. A re-judgment confirms or withdraws an admission and never
-replaces one: `PASSED` is signed only on an image that carries the admission signature.
+replaces one: `PASSED` is signed only on an image that carries the admission signature. Neither
+result is signed against the conclusion of its report (ADR 0077).
 """
 
 from __future__ import annotations
@@ -97,7 +98,8 @@ def sign_verdicts(
             if match is not None:
                 ensure_registry_session(registry, match[1], logged_in)
             registry.get_annotations(image)  # cosign does not tell an absent image from a bare one
-            judged = _accept(signer, image, entry, reports.get(entry.key))
+            judged = _read_report(signer, image, entry, reports.get(entry.key))
+            judged.must_conclude(entry.result)
             if entry.result == PASSED and not signer.verify_signature(image):
                 return outcome(
                     "refused",
@@ -163,7 +165,9 @@ def _attest_report(attestor: AttestorPort, image: str, digest: str, judged: Judg
     ).referrer_digest
 
 
-def _accept(attestor: AttestorPort, image: str, entry: Rejudgment, report: Any) -> JudgedReport:
+def _read_report(
+    attestor: AttestorPort, image: str, entry: Rejudgment, report: Any
+) -> JudgedReport:
     """Check that `report` is about the placed image, or about a source it inherits from.
 
     The link to the source is read in the image's signed lineage, never in its annotations:
@@ -171,7 +175,7 @@ def _accept(attestor: AttestorPort, image: str, entry: Rejudgment, report: Any) 
     """
     judged = analyzed_digest(report) if isinstance(report, Mapping) else None
     if judged is None or judged == entry.digest:
-        return JudgedReport.accept(report, entry.digest)
+        return JudgedReport.read(report, entry.digest)
     sources = inherited_sources(
         copies=attestor.trusted_predicates(image, DEPENDENCY_PREDICATE_TYPE),
         rebuilds=attestor.trusted_predicates(image, PROVENANCE_PREDICATE_TYPE),
@@ -182,4 +186,4 @@ def _accept(attestor: AttestorPort, image: str, entry: Rejudgment, report: Any) 
             f"the report judged {judged}, which is neither {entry.digest} nor a source whose "
             "verdict it inherits by a lineage signed by a trusted key",
         )
-    return JudgedReport.accept(report, judged)
+    return JudgedReport.read(report, judged)

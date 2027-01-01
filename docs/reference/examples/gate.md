@@ -8,12 +8,17 @@ entries**, and runs `reconcile --apply-plan` on what remains. Absence is refusal
 
 On each entry it keeps, the orchestrator writes `evidence.report`: the path of the regis report
 the verdict was reached on, relative to the plan. With `admit: true`, knock checks that the
-report judged the entry's source digest, and signs it on the placed digest as
+report judged the entry's source digest and concludes that the image is accepted, and signs it on the placed digest as
 `https://regis.dev/predicate/report/v1`. It then signs the verdict reached on it, a SLSA VSA
 that names the playbook the report applied, and signs the image last. A new playbook then re-judges
 the placed image with `regis evaluate` on that report, without a new scan. An entry without a
 report, or with one that judged another digest, or does not name exactly one playbook, is
 `withheld` (`report-missing`, `report-mismatch`).
+
+knock reads the conclusion in `playbooks[0].conclusion` and derives none from the tier or the rules.
+Only `accepted` admits. `refused`, `inconclusive` or no conclusion is `withheld`
+(`conclusion-mismatch`). regis writes one since `schemaVersion` 9, when the playbook marks the
+tiers that accept an image with `accepts: true`.
 
 Each entry also says whether the policy **builds** an image (`transformed: true`, it resolves a
 transform onto the entry) or copies the source, and whether its transform alone sends the image
@@ -23,7 +28,8 @@ The orchestrator can also order a repair, by writing `remediate: {epoch}` on an 
 knock then applies the import's `remediate:` steps to that operation, and builds and stages the
 image even when the policy only copies. The order is withheld when the import declares no
 `remediate:` (`remediation-undeclared`) or the run has no `--stage-to` (`remediation-unstaged`).
-See the [repair example](repaired.md).
+See the [repair example](repaired.md). The report of a source to repair may conclude `refused`: the
+repaired image inherits nothing from it, and is judged on its own report before `promote`.
 
 [`docs/examples/gate/redis.yml`](../../examples/gate/redis.yml)
 
@@ -84,7 +90,7 @@ knock promote policies/ --staged staged.json
 
 The orchestrator hands the report of the second verdict the same way, in `evidence.report` of each
 staged entry it keeps. With `admit: true`, `promote` refuses an entry without one, or with one that
-judged another digest than `stagedDigest`, before it copies anything.
+judged another digest than `stagedDigest` or does not conclude `accepted`, before it copies anything.
 
 What the two commands guarantee:
 

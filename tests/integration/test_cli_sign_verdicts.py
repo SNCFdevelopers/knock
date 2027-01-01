@@ -14,7 +14,7 @@ from knock.errors import ConfigError
 D = "sha256:" + "a" * 64
 REPORT = {
     "request": {"digest": D, "timestamp": "2026-12-30T12:00:00+00:00"},
-    "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64}],
+    "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64, "conclusion": "refused"}],
 }
 ENTRY = {
     "destination": "harbor.corp/lib/redis",
@@ -27,12 +27,15 @@ ENTRY = {
 NOT_ADMITTED = "the image carries no admission signature: only an admission can accept it"
 
 
-def _invoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: object):
+def _invoke(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: object, conclusion: str = "refused"
+):
+    playbook = {**REPORT["playbooks"][0], "conclusion": conclusion}
     monkeypatch.setenv("KNOCK_ATTEST_SIGNER", "key")
     monkeypatch.setenv("KNOCK_ATTEST_KEY_REF", "/keys/judge.pub")
     monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "none")
     (tmp_path / "reports").mkdir()
-    (tmp_path / "reports" / "r.json").write_text(json.dumps(REPORT))
+    (tmp_path / "reports" / "r.json").write_text(json.dumps({**REPORT, "playbooks": [playbook]}))
     (tmp_path / "in.json").write_text(json.dumps(doc))
     args = ["--rejudgments", str(tmp_path / "in.json"), "--out", str(tmp_path / "out.json")]
     return CliRunner().invoke(app, ["sign-verdicts", *args])
@@ -60,7 +63,8 @@ def test_signs_and_writes_what_it_did(tmp_path, monkeypatch, fake_bin_path) -> N
 
 def test_says_why_a_pass_is_refused(tmp_path, monkeypatch, fake_bin_path) -> None:
     monkeypatch.setenv("FAKE_COSIGN_SIGVERIFY_SCENARIO", "none")
-    result = _invoke(tmp_path, monkeypatch, {"entries": [{**ENTRY, "result": "PASSED"}]})
+    doc = {"entries": [{**ENTRY, "result": "PASSED"}]}
+    result = _invoke(tmp_path, monkeypatch, doc, conclusion="accepted")
     assert result.exit_code == 1
     (entry,) = json.loads((tmp_path / "out.json").read_text())["entries"]
     assert (entry["status"], entry["reason"], entry["message"]) == (

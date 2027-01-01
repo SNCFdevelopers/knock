@@ -190,7 +190,8 @@ def test_a_staged_image_is_attested_and_not_signed() -> None:
         op.model_copy(update={"remediate": RemediationOrder(epoch="e1")})
         for op in recording.planned
     ]
-    playbook = {"ruleset_hash": "sha256:" + "f" * 64}
+    # refused: what the repair is ordered for. The repaired image is judged on its own report.
+    playbook = {"ruleset_hash": "sha256:" + "f" * 64, "conclusion": "refused"}
     judged = {
         op.key(): {"request": {"digest": op.source_digest}, "playbooks": [playbook]}
         for op in ordered

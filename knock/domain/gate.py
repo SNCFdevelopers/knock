@@ -228,8 +228,8 @@ class AppliedOperation(_CamelModel):
     source_digest: str
     # what knock wrote, at the destination or in staging; absent when withheld or failed
     written_digest: str | None = None
-    # why an approved operation was withheld anyway (`remediation-undeclared`,
-    # `exception-staged`, ...)
+    # why an approved operation was withheld anyway (`conclusion-mismatch`,
+    # `remediation-undeclared`, `exception-staged`, ...)
     reason: str | None = None
 
 

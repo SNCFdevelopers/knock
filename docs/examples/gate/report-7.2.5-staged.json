@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 7,
-  "version": "0.45.0",
+  "schemaVersion": 9,
+  "version": "0.48.0",
   "request": {
     "url": "staging.example/hub/redis@sha256:1111111111111111111111111111111111111111111111111111111111111111",
     "registry": "staging.example",
@@ -26,7 +26,8 @@
           "key": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         }
       },
-      "tier": "Gold"
+      "tier": "Gold",
+      "conclusion": "accepted"
     }
   ],
   "producers": {
