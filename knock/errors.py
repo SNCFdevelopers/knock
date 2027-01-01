@@ -185,6 +185,11 @@ class RegctlError(AdapterError):
     """`regctl` invocation error (tag ls, inspect, copy, mod, rm)."""
 
 
+class ImageNotFoundError(RegctlError):
+    """The registry answered that it holds no such image: its manifest or its repository is
+    unknown. Not an outage, so a caller may go on without the image."""
+
+
 class BuildkitError(AdapterError):
     """`buildctl` invocation error (image build and push)."""
 

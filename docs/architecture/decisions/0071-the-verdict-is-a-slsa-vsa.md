@@ -10,6 +10,8 @@ Builds on [70. knock attests the regis report an admission was judged on](0070-a
 Supersedes the `scan/v1` predicate of `knock attach`.
 Amended by [72. Only a judged artifact is admitted](0072-only-a-judged-artifact-is-admitted.md):
 a severity threshold is read as `scan-threshold`, not as a verdict.
+Amended by [75. The last verdict signed wins](0075-the-last-verdict-signed-wins.md): readers order
+verdicts by the time they were signed, not by `timeVerified`.
 
 ## Context
 

@@ -61,7 +61,7 @@ def verify_image(
             raise ConfigError(
                 f"knock verify --require {','.join(reads_vsa)} needs KNOCK_ATTEST_SIGNER configured"
             )
-        verdicts = read_verdicts(attestor.predicates(subject, VSA_PREDICATE_TYPE))
+        verdicts = read_verdicts(attestor.trusted_predicates(subject, VSA_PREDICATE_TYPE))
 
     image_signed = False
     if Requirement.image_signature in requirements:

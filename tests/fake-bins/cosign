@@ -30,6 +30,7 @@ print(base64.b64encode(json.dumps(stmt).encode()).decode())
             echo "Verification succeeded" >&2
             ;;
         none) echo "no matching attestations" >&2; exit 1 ;;
+        other-type) echo "none of the attestations matched the predicate type: x, found: y" >&2; exit 1 ;;
         verifyfail) echo "signature verification failed" >&2; exit 1 ;;
         *) echo "fake-cosign: unknown verify scenario" >&2; exit 99 ;;
     esac

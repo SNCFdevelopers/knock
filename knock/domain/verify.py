@@ -3,8 +3,9 @@
 No I/O, no config, no clock of its own: the use case resolves facts (annotations,
 referrers, verified VSAs) and the clock, and passes them in. Two requirements read SLSA
 VSAs (#389), each its own kind: `verdict` the ones that rest on a regis report,
-`scan-threshold` the ones `knock attach --fail-on` signs. The newest of the kind must say
-`PASSED`, and be younger than `--max-age` (a VSA has no expiry field: its reader decides).
+`scan-threshold` the ones `knock attach --fail-on` signs. The last one signed of the kind must
+say `PASSED`, and its findings be younger than `--max-age` (a VSA has no expiry field: its reader
+decides).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from knock.domain.verdict import PASSED, ReadVerdict
+from knock.domain.verdict import PASSED, ReadVerdict, latest_verdict
 from knock.errors import ConfigError
 
 
@@ -96,12 +97,12 @@ def _signature_outcome(signed: bool) -> RequirementOutcome:
 def _vsa_outcome(
     requirement: Requirement, verdicts: list[ReadVerdict], max_age: timedelta, now: datetime
 ) -> RequirementOutcome:
-    """The newest VSA of one kind; `verdicts` holds no other."""
+    """The last VSA signed of one kind; `verdicts` holds no other."""
     label = requirement.value
-    if not verdicts:
+    # A re-judgment writes a new VSA and keeps the old one.
+    newest = latest_verdict(verdicts)
+    if newest is None:
         return RequirementOutcome(requirement, False, f"no verifiable {label} (VSA)")
-    # A re-judgment writes a new VSA and keeps the old one: the newest is the verdict.
-    newest = max(verdicts, key=lambda v: v.time_verified)
     age = now - newest.time_verified
     if newest.verification_result != PASSED:
         return RequirementOutcome(requirement, False, f"{label} {newest.verification_result}")

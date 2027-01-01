@@ -36,6 +36,7 @@ from knock.domain.gate import (
     staged_rebuilds_json_schema,
 )
 from knock.domain.mirror_policy import mirror_policy_json_schema
+from knock.domain.rejudgment import rejudgments_json_schema, signed_verdicts_json_schema
 from knock.domain.verdict import verdict_json_schema
 from knock.use_cases.audit import coverage_report_json_schema
 from knock.use_cases.lint import lint_report_json_schema
@@ -68,6 +69,14 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
     "applied-operations": (
         applied_operations_json_schema,
         "AppliedOperations (what --apply-plan did with each operation)",
+    ),
+    "rejudgments": (
+        rejudgments_json_schema,
+        "Rejudgments (the verdicts knock sign-verdicts signs)",
+    ),
+    "signed-verdicts": (
+        signed_verdicts_json_schema,
+        "SignedVerdicts (what sign-verdicts did with each verdict)",
     ),
     "coverage-report": (coverage_report_json_schema, "CoverageReport (knock audit JSON output)"),
     "lint-report": (lint_report_json_schema, "LintReport (knock lint output)"),

@@ -1,64 +1,83 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Needs Kyverno 1.20 or later. Of several attestations of one type, it keeps the last one signed,
+# whoever signed it among the attestors a check names. Earlier versions keep one in no useful
+# order: an old PASSED could hide the FAILED of a re-judgment (ADR 0075).
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: require-fresh-knock-verdict
   annotations:
-    policies.kyverno.io/title: Require a fresh, passed admission verdict
+    policies.kyverno.io/title: Require a fresh, passed verdict
     policies.kyverno.io/category: Supply Chain Security
     policies.kyverno.io/description: >-
-      Admit a Pod only if every image carries a verdict signed by knock's admission key
-      (a SLSA Verification Summary Attestation, predicate
-      https://slsa.dev/verification_summary/v1) that says PASSED and whose timeVerified is
-      within the configured max-age. A verdict has no expiry field: the reader decides how
-      old is too old (knock #389).
+      Admit a Pod only if the last verdict signed on every image says PASSED, and if the findings
+      it rests on are recent enough. A verdict is a SLSA Verification Summary Attestation, signed
+      by knock at admission or by the orchestrator that judged the image again. It has no expiry
+      field: the reader decides how old is too old.
 spec:
-  validationFailureAction: Enforce
-  background: false  # image verification needs the admission/pull context; it cannot run on background scans
-  rules:
-    - name: verdict-passed-and-fresh
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      verifyImages:
-        # Scope to your front-door registry — images that entered through knock.
-        - imageReferences:
-            - "registry.example.internal/*"
-          attestations:
-            - type: https://slsa.dev/verification_summary/v1
-              attestors:
-                - entries:
-                    - keys:
-                        # Replace with the public key of the admission signer (KNOCK_ATTEST_SIGNER).
-                        publicKeys: |-
-                          -----BEGIN PUBLIC KEY-----
-                          REPLACE_WITH_KNOCK_COSIGN_PUBLIC_KEY
-                          -----END PUBLIC KEY-----
-              conditions:
-                - all:
-                    - key: "{{ verificationResult }}"
-                      operator: Equals
-                      value: PASSED
-                    # A verdict rests on a regis report. `knock attach --fail-on` signs the same
-                    # predicate type for a severity threshold, which is not one (ADR 0072).
-                    - key: "{{ contains(inputAttestations[].name, 'https://regis.dev/predicate/report/v1') }}"
-                      operator: Equals
-                      value: true
-                    # The name alone is not enough: `attach` takes it from the SARIF's tool.
-                    - key: "{{ starts_with(policy.uri || '', 'https://knock.dev/policies/fail-on/v1') }}"
-                      operator: Equals
-                      value: false
-                    # Admit only if timeVerified is newer than (now - 720h = 30 days).
-                    # Kyverno time filters — VALIDATE both against your Kyverno version:
-                    #   (a) only the whole key is wrapped in {{ }} — field names within the
-                    #       expression are bare JMESPath identifiers (e.g. timeVerified), NOT each
-                    #       wrapped in its own nested {{ }};
-                    #   (b) time_add with a negative Go duration ('-720h') — some versions instead
-                    #       want time_since(timeVerified) <= '720h0m0s'.
-                    # Docs: https://kyverno.io/docs/writing-policies/jmespath/
-                    - key: "{{ time_after(timeVerified, time_add(time_now_utc(), '-720h')) }}"
-                      operator: Equals
-                      value: true
-                    # To require a minimum regis tier, add a condition on verifiedLevels, e.g.
-                    #   key: "{{ contains(verifiedLevels, 'REGIS_TIER_GOLD') }}"
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  # Scope to your front-door registry: images that entered through knock.
+  matchImageReferences:
+    - glob: "registry.example.internal/*"
+  attestors:
+    # The key that signs at admission (KNOCK_ATTEST_KEY_REF of `reconcile` and `promote`).
+    - name: admission
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            REPLACE_WITH_THE_ADMISSION_PUBLIC_KEY
+            -----END PUBLIC KEY-----
+        # Without a log, Kyverno orders the verdicts by the `timestamp` knock signs in each.
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+    # The key that signs re-judgments (KNOCK_ATTEST_KEY_REF of `sign-verdicts`).
+    - name: orchestrator
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            REPLACE_WITH_THE_ORCHESTRATOR_PUBLIC_KEY
+            -----END PUBLIC KEY-----
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  attestations:
+    - name: verdict
+      intoto:
+        type: https://slsa.dev/verification_summary/v1
+  variables:
+    # Name every trusted signer in this one check: a signer left out is a refusal nobody reads.
+    - name: signed
+      expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.verdict,
+        [attestors.admission, attestors.orchestrator]))
+    # The last VSA signed on each image.
+    - name: verdicts
+      expression: >-
+        images.containers.map(image, extractPayload(image, attestations.verdict).predicate)
+  validations:
+    - expression: variables.signed.all(count, count > 0)
+      message: an image carries no verdict signed by a trusted key
+    # A verdict rests on a regis report. `knock attach --fail-on` signs the same predicate type
+    # for a severity threshold, which is not one (ADR 0072). Its name alone is not enough:
+    # `attach` takes it from the SARIF's tool.
+    - expression: >-
+        variables.verdicts.all(v,
+        v.inputAttestations.exists(i, has(i.name) && i.name == 'https://regis.dev/predicate/report/v1')
+        && !(has(v.policy.uri) && v.policy.uri.startsWith('https://knock.dev/policies/fail-on/v1')))
+      message: the last attestation signed on an image is not a verdict
+    - expression: variables.verdicts.all(v, v.verificationResult == 'PASSED')
+      message: the last verdict signed on an image is not PASSED
+    # timeVerified is the time of the analysis, which judging again does not change.
+    - expression: >-
+        variables.verdicts.all(v, time.now() - timestamp(v.timeVerified) < duration('720h'))
+      message: an image was analyzed more than 30 days ago
+    # To require a minimum regis tier, add:
+    #   variables.verdicts.all(v, 'REGIS_TIER_GOLD' in v.verifiedLevels)

@@ -10,10 +10,19 @@ Pure: the caller reads the report and knows which digest it must have judged, th
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from pydantic import ValidationError
+
+from knock.domain.attestation import (
+    SOURCE_DEPENDENCY_NAME,
+    TRANSFORM_BUILD_TYPE,
+    DependencyPredicate,
+    TransformProvenance,
+)
+from knock.domain.transforms.registry import DEFAULT_REGISTRY
 from knock.domain.verdict import admission_mismatch
 from knock.errors import DomainError
 
@@ -50,3 +59,41 @@ class JudgedReport:
                 f"the report was judged on {len(playbooks)} playbooks, a verdict names only one",
             )
         return cls(content=report)
+
+
+def _adds_only(provenance: TransformProvenance) -> bool:
+    """Whether a rebuild only added to its source. An unknown step is not known to."""
+    asked = provenance.build_definition.external_parameters
+    known = set(DEFAULT_REGISTRY.names())
+    return asked.remediation is None and all(
+        step.name in known and not DEFAULT_REGISTRY.get(step.name).alters_behavior
+        for step in asked.steps
+    )
+
+
+def inherited_sources(*, copies: Iterable[Any], rebuilds: Iterable[Any]) -> frozenset[str]:
+    """The source digests whose verdict a placed image inherits (ADR 0072).
+
+    `copies` and `rebuilds` are the image's verified lineage predicates (`dependency/v1` and SLSA
+    Provenance). A copy inherits, and so does a rebuild that only adds. A remediated rebuild, or
+    one whose transform alters behavior, does not. A predicate knock did not write says nothing.
+    """
+    digests: list[dict[str, str]] = []
+    for predicate in copies:
+        try:
+            digests.append(DependencyPredicate.model_validate(predicate).upstream.digest)
+        except ValidationError:
+            continue
+    for predicate in rebuilds:
+        try:
+            provenance = TransformProvenance.model_validate(predicate)
+        except ValidationError:
+            continue
+        definition = provenance.build_definition
+        if definition.build_type == TRANSFORM_BUILD_TYPE and _adds_only(provenance):
+            digests += [
+                d.digest
+                for d in definition.resolved_dependencies
+                if d.name == SOURCE_DEPENDENCY_NAME
+            ]
+    return frozenset(f"{algo}:{value}" for d in digests for algo, value in d.items())

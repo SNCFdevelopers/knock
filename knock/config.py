@@ -180,6 +180,31 @@ class PackageMirror(BaseModel):
         return self
 
 
+class VerdictSigner(BaseModel):
+    """A signer whose verdicts and lineage knock trusts next to its own: a key, or an identity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str | None = Field(
+        default=None, description="Public key file or KMS URI (exactly one of `key` | `identity`)."
+    )
+    identity: str | None = Field(
+        default=None,
+        description="Keyless: cosign --certificate-identity-regexp; needs `oidc_issuer`.",
+    )
+    oidc_issuer: str | None = Field(
+        default=None, description="Keyless: cosign --certificate-oidc-issuer."
+    )
+
+    @model_validator(mode="after")
+    def _key_or_identity(self) -> VerdictSigner:
+        if bool(self.key) == bool(self.identity):
+            raise ValueError("a verdict signer needs exactly one of key | identity")
+        if bool(self.identity) != bool(self.oidc_issuer):
+            raise ValueError("identity and oidc_issuer must be set together")
+        return self
+
+
 class AttestSettings(BaseModel):
     """SLSA/in-toto signing config — the typed view of the flat KNOCK_ATTEST_* vars.
 
@@ -249,6 +274,11 @@ class AttestSettings(BaseModel):
     )
     verify_oidc_issuer: str = Field(
         default="", description="Keyless verify: cosign --certificate-oidc-issuer."
+    )
+    verdict_signers: list[VerdictSigner] = Field(
+        default_factory=list,
+        description="Signers trusted next to this one for verdicts and lineage, never for the "
+        "image signature.",
     )
 
     @model_validator(mode="after")
@@ -403,6 +433,16 @@ class Settings(BaseSettings):
         default="", description="Keyless verify OIDC issuer (KNOCK_ATTEST_VERIFY_OIDC_ISSUER)."
     )
 
+    attest_verdict_signers: list[VerdictSigner] = Field(
+        default_factory=list,
+        description=(
+            "JSON list of the signers trusted next to `KNOCK_ATTEST_SIGNER`, each "
+            '`{"key": "<public key file or KMS URI>"}` or `{"identity": "<regexp>", '
+            '"oidc_issuer": "<URL>"}`. `knock verify` reads their verdicts, and `knock '
+            "sign-verdicts` the lineage they signed. Never used for the image signature."
+        ),
+    )
+
     @property
     def attest(self) -> AttestSettings:
         return AttestSettings(
@@ -417,6 +457,7 @@ class Settings(BaseSettings):
             builder_id=self.attest_builder_id,
             verify_identity=self.attest_verify_identity,
             verify_oidc_issuer=self.attest_verify_oidc_issuer,
+            verdict_signers=self.attest_verdict_signers,
         )
 
     @field_validator("label_prefix")

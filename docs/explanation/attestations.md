@@ -86,6 +86,7 @@ standard predicate, not a knock schema.
 | `verifier.id` | `KNOCK_ATTEST_BUILDER_ID` |
 | `verifier.version` | regis and each analyzer tool, from the report's `producers` |
 | `timeVerified` | the report's `request.timestamp`: a verdict is never younger than its findings |
+| `timestamp` | when knock signed the verdict, which orders the verdicts of one digest (not a SLSA field) |
 | `resourceUri` | `oci://<destination>@<digest>` |
 | `policy` | the `source` URI and digest of the report's first playbook (`playbooks[0]`), else its `ruleset_hash` |
 | `inputAttestations` | the signed report: its predicate type and the digest of its canonical JSON |
@@ -95,8 +96,27 @@ standard predicate, not a knock schema.
 A report that names no playbook cannot back a verdict, so the operation is withheld
 (`report-mismatch`). So is a report judged on several playbooks: the verdict names only one, and
 would hide what the others said. The verdict has no expiry field: the reader refuses one older than it
-tolerates (`knock verify --require verdict --max-age`). A re-judgment writes a new verdict with
-its own `policy.digest`; the reader takes the newest. See the
+tolerates (`knock verify --require verdict --max-age`). See the
 [schema](../reference/schemas/verification-summary.md),
 [the Kyverno example](../reference/examples/admission.md) and
 [ADR 0071](../architecture/decisions/0071-the-verdict-is-a-slsa-vsa.md).
+
+### The verdict of a re-judgment
+
+An orchestrator can judge a placed image again, for example when a playbook changed. It hands knock
+the placed digest, the report and the result, and `knock sign-verdicts` signs a new verdict,
+`PASSED` or `FAILED`, next to the ones the digest carries. The image, its tag and its signature do
+not change.
+
+- **The last verdict signed wins**, by `timestamp`. `timeVerified` cannot order them: a playbook
+  replayed on the report of the admission gives the same one.
+- **The age is still the age of the findings.** Judging again without a new analysis does not make a
+  verdict fresh for `--max-age`.
+- **The orchestrator signs with its own key.** A reader that must see its refusals has to trust that
+  key (`KNOCK_ATTEST_VERDICT_SIGNERS`, or an attestor in Kyverno). The key never counts as an
+  admission.
+- **The report must be about the image**, or about the source whose verdict it inherits. knock reads
+  that link in the lineage signed at placement.
+
+See [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md) and
+[ADR 0075](../architecture/decisions/0075-the-last-verdict-signed-wins.md).

@@ -14,7 +14,7 @@ from datetime import datetime
 from knock.domain.admission import JudgedReport
 from knock.domain.admission_report import build_report_statement
 from knock.domain.attestation import DEFAULT_BUILDER_ID
-from knock.domain.verdict import admission_verdict, build_verdict_statement
+from knock.domain.verdict import PASSED, build_verdict_statement, report_verdict
 from knock.errors import InternalError
 from knock.ports.attestor import AttestorPort
 from knock.ports.registry import RegistryPort
@@ -75,8 +75,9 @@ class Publisher:
             build_verdict_statement(
                 subject_name=image.by_tag,
                 subject_digest=image.digest,
-                verdict=admission_verdict(
+                verdict=report_verdict(
                     report=judged.content,
+                    result=PASSED,
                     repository=image.repository,
                     digest=image.digest,
                     verifier_id=self.verifier_id or DEFAULT_BUILDER_ID,

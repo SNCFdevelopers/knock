@@ -118,7 +118,7 @@ unconditional; trust rides the signer. See [transforms & signed attestations](at
 
 ## Enforcement — the front door can say *no*
 
-Three features turn knock from observation into a gate:
+Four features turn knock from observation into a gate:
 
 - **`knock attach`** ingests an upstream scanner's report (SARIF today) and attaches it to the
   image as a **signed OCI referrer** — provenance that *this digest came through the front door*.
@@ -128,10 +128,13 @@ Three features turn knock from observation into a gate:
   [the verify gate](../how-to/verify-gate.md).
 - **`knock verify`** is the **decision** verb: read-only, it evaluates the facts `attach` and
   `reconcile` already placed on a digest and returns a single answer — exit 0 = pass,
-  exit 1 = fail. `--require` selects which facts must hold (`verdict`, the newest
-  *signature-verified* verdict, plus `stamp`, `sbom` and `image-signature`); `--max-age` bounds
+  exit 1 = fail. `--require` selects which facts must hold (`verdict`, the last
+  *signature-verified* verdict signed, plus `stamp`, `sbom` and `image-signature`); `--max-age` bounds
   the age of the verdict's signed `timeVerified`. It never scans and never writes.
   See [Gate a promotion or CI step](../how-to/verify-gate.md).
+- **`knock sign-verdicts`** records a re-judgment: an orchestrator judged placed images again, and
+  knock signs each new verdict, `PASSED` or `FAILED`, on the placed digest. It places nothing. See
+  [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md).
 - **`knock audit`** is the coverage gate: it walks the registries and reports which images do
   **not** carry the stamp — the verifiable front door. Three tiers stack on one read:
   coverage (`--fail-on-uncovered`), **signed** vs merely stamped (`--signed` /

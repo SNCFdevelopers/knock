@@ -125,6 +125,14 @@ case "$cmd" in
         printf 'sha256:abc123\n'
         ;;
     "manifest get")
+        case "$scenario" in
+            manifest-unknown)
+                echo "failed to get manifest $3: request failed: not found [http 404]: {\"errors\":[{\"code\":\"MANIFEST_UNKNOWN\",\"message\":\"manifest unknown to registry\"}]}" >&2
+                exit 1 ;;
+            manifest-gateway-404)
+                echo "failed to get manifest $3: request failed: not found [http 404]: <html>404 page not found</html>" >&2
+                exit 1 ;;
+        esac
         # get_annotations asks for the digest and the manifest in one call.
         case "$*" in
             *GetDescriptor.Digest*)

@@ -10,6 +10,7 @@ from knock.errors import (
     ArtifactAnnotationError,
     ArtifactBlobPathError,
     ConfigError,
+    ImageNotFoundError,
     RegctlError,
     exit_code_for,
 )
@@ -961,3 +962,16 @@ def test_brackets_inside_json_strings_do_not_count_as_nesting() -> None:
     label = '\\"' + "[{" * 500
     payload = {"config": {"Labels": {"x": label}}}
     assert RegctlAdapter._parse_object(json.dumps(payload), []) == payload
+
+
+def test_get_annotations_tells_an_absent_image_from_an_outage(
+    fake_bin_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref = f"harbor.example/lib/redis@sha256:{'a' * 64}"
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "manifest-unknown")
+    with pytest.raises(ImageNotFoundError):
+        RegctlAdapter().get_annotations(ref)
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "manifest-gateway-404")
+    with pytest.raises(RegctlError) as outage:
+        RegctlAdapter().get_annotations(ref)
+    assert not isinstance(outage.value, ImageNotFoundError)

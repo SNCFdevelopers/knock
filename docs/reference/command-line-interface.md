@@ -14,6 +14,7 @@ $ knock [OPTIONS] COMMAND [ARGS]...
 
 * `reconcile`: Reconcile all MirrorPolicy files under...
 * `promote`: Promote staged rebuilds to their...
+* `sign-verdicts`: Sign the verdict of a re-judgment on...
 * `purge`: Reap pending-deletion marks: purge tags...
 * `attach`: Ingest a scan report produced upstream and...
 * `audit`: Walk the registry and report images that...
@@ -73,6 +74,25 @@ $ knock promote [OPTIONS] {directory}
 * `-v, --verbose`: Unfold per-operation detail in text output.
 * `-j, --concurrency <int range>`: Max parallel entries (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
 * `--report-json`: Emit the report as JSON to stdout.
+* `--help`: Show this message and exit.
+
+## `knock sign-verdicts`
+
+Sign the verdict of a re-judgment on images already placed, PASSED or FAILED.
+
+Nothing is copied, tagged or stamped, and the image itself is not signed.
+
+**Usage**:
+
+```console
+$ knock sign-verdicts [OPTIONS]
+```
+
+**Options**:
+
+* `--rejudgments <path>`: A Rejudgments file: each placed digest, its regis report, PASSED or FAILED.  [required]
+* `--out <path>`: Write what was done with each entry here (SignedVerdicts JSON).
+* `-j, --concurrency <int range>`: Max parallel entries (overrides KNOCK_MAX_CONCURRENCY; 1 = sequential).  [x>=1]
 * `--help`: Show this message and exit.
 
 ## `knock purge`

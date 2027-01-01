@@ -29,6 +29,13 @@ class AttestorPort(Protocol):
         Raises only when cosign cannot run."""
         ...
 
+    def trusted_predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
+        """`predicates`, signed by this signer or by a configured verdict signer.
+
+        Raises when the attestations of one signer could not be read: what it says may
+        overrule the others, so an unread signer is never an absent one."""
+        ...
+
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         """Whether a signature-verified attestation of `predicate_type` is attached to the
         subject. It reads nothing from the predicate."""

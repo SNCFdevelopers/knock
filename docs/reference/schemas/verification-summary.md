@@ -5,23 +5,24 @@
   - [1.2. Property `version`](#verifier_version)
     - [1.2.1. Property `additionalProperties`](#verifier_version_additionalProperties)
 - [2. Property `timeVerified`](#timeVerified)
-- [3. Property `resourceUri`](#resourceUri)
-- [4. Property `policy`](#policy)
-  - [4.1. Property `uri`](#policy_uri)
-    - [4.1.1. Property `item 0`](#policy_uri_anyOf_i0)
-    - [4.1.2. Property `item 1`](#policy_uri_anyOf_i1)
-  - [4.2. Property `digest`](#policy_digest)
-    - [4.2.1. Property `item 0`](#policy_digest_anyOf_i0)
-      - [4.2.1.1. Property `additionalProperties`](#policy_digest_anyOf_i0_additionalProperties)
-    - [4.2.2. Property `item 1`](#policy_digest_anyOf_i1)
-  - [4.3. Property `name`](#policy_name)
-    - [4.3.1. Property `item 0`](#policy_name_anyOf_i0)
-    - [4.3.2. Property `item 1`](#policy_name_anyOf_i1)
-- [5. Property `inputAttestations`](#inputAttestations)
-  - [5.1. VerdictDescriptor](#inputAttestations_items)
-- [6. Property `verificationResult`](#verificationResult)
-- [7. Property `verifiedLevels`](#verifiedLevels)
-  - [7.1. verifiedLevels items](#verifiedLevels_items)
+- [3. Property `timestamp`](#timestamp)
+- [4. Property `resourceUri`](#resourceUri)
+- [5. Property `policy`](#policy)
+  - [5.1. Property `uri`](#policy_uri)
+    - [5.1.1. Property `item 0`](#policy_uri_anyOf_i0)
+    - [5.1.2. Property `item 1`](#policy_uri_anyOf_i1)
+  - [5.2. Property `digest`](#policy_digest)
+    - [5.2.1. Property `item 0`](#policy_digest_anyOf_i0)
+      - [5.2.1.1. Property `additionalProperties`](#policy_digest_anyOf_i0_additionalProperties)
+    - [5.2.2. Property `item 1`](#policy_digest_anyOf_i1)
+  - [5.3. Property `name`](#policy_name)
+    - [5.3.1. Property `item 0`](#policy_name_anyOf_i0)
+    - [5.3.2. Property `item 1`](#policy_name_anyOf_i1)
+- [6. Property `inputAttestations`](#inputAttestations)
+  - [6.1. VerdictDescriptor](#inputAttestations_items)
+- [7. Property `verificationResult`](#verificationResult)
+- [8. Property `verifiedLevels`](#verifiedLevels)
+  - [8.1. verifiedLevels items](#verifiedLevels_items)
 
 **Title:** Verdict (SLSA Verification Summary Attestation v1, as knock writes it)
 
@@ -37,6 +38,7 @@
 | -------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------- | ------------------ |
 | + [verifier](#verifier )                     | No      | object           | No         | In #/$defs/Verifier          | Verifier           |
 | + [timeVerified](#timeVerified )             | No      | string           | No         | -                            | Timeverified       |
+| + [timestamp](#timestamp )                   | No      | string           | No         | -                            | Timestamp          |
 | + [resourceUri](#resourceUri )               | No      | string           | No         | -                            | Resourceuri        |
 | + [policy](#policy )                         | No      | object           | No         | In #/$defs/VerdictDescriptor | VerdictDescriptor  |
 | - [inputAttestations](#inputAttestations )   | No      | array            | No         | -                            | Inputattestations  |
@@ -102,9 +104,20 @@
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-**Description:** When the artifact was judged. The verdict has no expiry field: a reader refuses one older than it tolerates (knock verify --max-age).
+**Description:** When the artifact was analyzed: the age of the findings, which judging them again does not change. The verdict has no expiry field: a reader refuses one older than it tolerates (knock verify --max-age).
 
-## <a name="resourceUri"></a>3. Property `resourceUri`
+## <a name="timestamp"></a>3. Property `timestamp`
+
+**Title:** Timestamp
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** When knock signed this verdict. Not a SLSA field: it orders the verdicts of one digest, and the last one signed wins. Kyverno reads it by this name.
+
+## <a name="resourceUri"></a>4. Property `resourceUri`
 
 **Title:** Resourceuri
 
@@ -113,7 +126,7 @@
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-## <a name="policy"></a>4. Property `policy`
+## <a name="policy"></a>5. Property `policy`
 
 **Title:** VerdictDescriptor
 
@@ -132,7 +145,7 @@
 | - [digest](#policy_digest ) | No      | Combination | No         | -          | Digest            |
 | - [name](#policy_name )     | No      | Combination | No         | -          | Name              |
 
-### <a name="policy_uri"></a>4.1. Property `uri`
+### <a name="policy_uri"></a>5.1. Property `uri`
 
 **Title:** Uri
 
@@ -148,21 +161,21 @@
 | [item 0](#policy_uri_anyOf_i0) |
 | [item 1](#policy_uri_anyOf_i1) |
 
-#### <a name="policy_uri_anyOf_i0"></a>4.1.1. Property `item 0`
+#### <a name="policy_uri_anyOf_i0"></a>5.1.1. Property `item 0`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="policy_uri_anyOf_i1"></a>4.1.2. Property `item 1`
+#### <a name="policy_uri_anyOf_i1"></a>5.1.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-### <a name="policy_digest"></a>4.2. Property `digest`
+### <a name="policy_digest"></a>5.2. Property `digest`
 
 **Title:** Digest
 
@@ -178,7 +191,7 @@
 | [item 0](#policy_digest_anyOf_i0) |
 | [item 1](#policy_digest_anyOf_i1) |
 
-#### <a name="policy_digest_anyOf_i0"></a>4.2.1. Property `item 0`
+#### <a name="policy_digest_anyOf_i0"></a>5.2.1. Property `item 0`
 
 |                           |                                                                                                     |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -190,21 +203,21 @@
 | --------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#policy_digest_anyOf_i0_additionalProperties ) | No      | string | No         | -          | -                 |
 
-##### <a name="policy_digest_anyOf_i0_additionalProperties"></a>4.2.1.1. Property `additionalProperties`
+##### <a name="policy_digest_anyOf_i0_additionalProperties"></a>5.2.1.1. Property `additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="policy_digest_anyOf_i1"></a>4.2.2. Property `item 1`
+#### <a name="policy_digest_anyOf_i1"></a>5.2.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-### <a name="policy_name"></a>4.3. Property `name`
+### <a name="policy_name"></a>5.3. Property `name`
 
 **Title:** Name
 
@@ -220,21 +233,21 @@
 | [item 0](#policy_name_anyOf_i0) |
 | [item 1](#policy_name_anyOf_i1) |
 
-#### <a name="policy_name_anyOf_i0"></a>4.3.1. Property `item 0`
+#### <a name="policy_name_anyOf_i0"></a>5.3.1. Property `item 0`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="policy_name_anyOf_i1"></a>4.3.2. Property `item 1`
+#### <a name="policy_name_anyOf_i1"></a>5.3.2. Property `item 1`
 
 |              |        |
 | ------------ | ------ |
 | **Type**     | `null` |
 | **Required** | No     |
 
-## <a name="inputAttestations"></a>5. Property `inputAttestations`
+## <a name="inputAttestations"></a>6. Property `inputAttestations`
 
 **Title:** Inputattestations
 
@@ -255,7 +268,7 @@
 | --------------------------------------------- | ------------------------------------------------------------------ |
 | [VerdictDescriptor](#inputAttestations_items) | An in-toto ResourceDescriptor: at least one of 'uri' and 'digest'. |
 
-### <a name="inputAttestations_items"></a>5.1. VerdictDescriptor
+### <a name="inputAttestations_items"></a>6.1. VerdictDescriptor
 
 **Title:** VerdictDescriptor
 
@@ -268,7 +281,7 @@
 
 **Description:** An in-toto ResourceDescriptor: at least one of `uri` and `digest`.
 
-## <a name="verificationResult"></a>6. Property `verificationResult`
+## <a name="verificationResult"></a>7. Property `verificationResult`
 
 **Title:** Verificationresult
 
@@ -281,7 +294,7 @@ Must be one of:
 * "PASSED"
 * "FAILED"
 
-## <a name="verifiedLevels"></a>7. Property `verifiedLevels`
+## <a name="verifiedLevels"></a>8. Property `verifiedLevels`
 
 **Title:** Verifiedlevels
 
@@ -302,7 +315,7 @@ Must be one of:
 | --------------------------------------------- | ----------- |
 | [verifiedLevels items](#verifiedLevels_items) | -           |
 
-### <a name="verifiedLevels_items"></a>7.1. verifiedLevels items
+### <a name="verifiedLevels_items"></a>8.1. verifiedLevels items
 
 |              |          |
 | ------------ | -------- |

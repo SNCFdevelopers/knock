@@ -14,9 +14,12 @@ class FakeAttestor:
         image_signed: bool = False,
         attestation_verifies: bool = True,
         statements: dict[str, list[dict[str, Any]]] | None = None,
+        others: dict[str, list[dict[str, Any]]] | None = None,
     ) -> None:
         # subject ref -> statements already attached before the run (seeded)
         self._statements = statements or {}
+        # the same, signed by the other configured signers: only `trusted_predicates` reads them
+        self._others = others or {}
         self.predicates_read: list[tuple[str, str]] = []
         self.attested_checks: list[tuple[str, str]] = []
         self._attestation_verifies = attestation_verifies
@@ -44,6 +47,13 @@ class FakeAttestor:
             *(s for r, s in self.attested if r == subject_ref),
         ]
         return [s["predicate"] for s in attached if s.get("predicateType") == predicate_type]
+
+    def trusted_predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
+        return self.predicates(subject_ref, predicate_type) + [
+            s["predicate"]
+            for s in self._others.get(subject_ref, [])
+            if s.get("predicateType") == predicate_type
+        ]
 
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         if self._fail:

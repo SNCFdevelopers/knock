@@ -9,12 +9,14 @@ from knock.domain.verdict import (
     VSA_PREDICATE_TYPE,
     VerdictDescriptor,
     admission_mismatch,
-    admission_verdict,
     build_verdict_statement,
     canonical_digest,
+    cites,
+    latest_verdict,
     read_verdicts,
     report_policy,
     report_tier,
+    report_verdict,
     report_versions,
     resource_uri,
     scan_verdict,
@@ -48,13 +50,14 @@ REPORT = {
 def _verdict(report=REPORT, **over):
     kw = dict(
         report=report,
+        result="PASSED",
         repository="reg.local/team/app",
         digest=DIGEST,
         verifier_id="knock://admission",
         now=NOW,
     )
     kw.update(over)
-    return admission_verdict(**kw)
+    return report_verdict(**kw)
 
 
 def test_admission_verdict_maps_the_report_onto_vsa_fields() -> None:
@@ -163,6 +166,43 @@ def test_scan_verdict_judges_the_threshold() -> None:
     assert vsa.policy.uri == "https://knock.dev/policies/fail-on/v1#high"
     assert vsa.verifier.version == {}
     assert vsa.input_attestations[0].name is None
+    assert vsa.verified_levels == ["FAILED"]
+    assert vsa.timestamp == NOW.isoformat()  # Kyverno orders every VSA of a digest together
+
+
+def test_a_failed_verdict_claims_no_tier_and_keeps_the_age_of_its_findings() -> None:
+    vsa = _verdict(result="FAILED")
+    assert vsa.verification_result == "FAILED"
+    assert vsa.verified_levels == ["FAILED"]
+    assert vsa.time_verified == "2026-12-19T23:00:00+00:00"
+    assert vsa.timestamp == NOW.isoformat()
+
+
+def _read(result, timestamp=None, time_verified="2026-12-19T23:00:00+00:00"):
+    vsa = {"timeVerified": time_verified, "verificationResult": result}
+    (verdict,) = read_verdicts([vsa | ({"timestamp": timestamp} if timestamp else {})])
+    return verdict
+
+
+def test_the_last_verdict_signed_holds_whatever_the_age_of_its_findings() -> None:
+    first = _read("PASSED", "2026-12-20T01:00:00+00:00", "2026-12-20T00:00:00+00:00")
+    last = _read("FAILED", "2026-12-20T02:00:00")  # a naive time is read as UTC
+    for order in ([first, last], [last, first]):
+        assert latest_verdict(order) is last
+    assert latest_verdict([]) is None
+
+
+def test_a_refusal_holds_on_a_tie() -> None:
+    passed, failed = (_read(r, "2026-12-20T01:00:00+00:00") for r in ("PASSED", "FAILED"))
+    assert latest_verdict([failed, passed]) is failed
+    assert latest_verdict([passed, failed]) is failed
+
+
+def test_a_verdict_cites_its_report_with_the_playbook_it_applied() -> None:
+    (verdict,) = read_verdicts([_verdict().model_dump(by_alias=True, exclude_none=True)])
+    assert cites(verdict, REPORT)
+    replayed = {**REPORT, "playbooks": [{**REPORT["playbooks"][0], "ruleset_hash": SOURCE}]}
+    assert not cites(verdict, replayed)
 
 
 def test_a_descriptor_names_something() -> None:
