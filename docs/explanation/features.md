@@ -130,7 +130,7 @@ Four features turn knock from observation into a gate:
 - **`knock verify`** is the **decision** verb: read-only, it evaluates the facts `attach` and
   `reconcile` already placed on a digest and returns a single answer — exit 0 = pass,
   exit 1 = fail. `--require` selects which facts must hold (`verdict`, the last
-  *signature-verified* verdict signed, plus `stamp`, `sbom` and `image-signature`); `--max-age` bounds
+  *signature-verified* verdict signed, plus `stamp`, `sbom`, `image-signature` and `exception`); `--max-age` bounds
   the age of the verdict's signed `timeVerified`. It never scans and never writes.
   See [Gate a promotion or CI step](../how-to/verify-gate.md).
 - **`knock sign-verdicts`** records a re-judgment: an orchestrator judged placed images again, and

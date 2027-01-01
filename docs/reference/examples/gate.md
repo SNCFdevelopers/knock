@@ -40,6 +40,26 @@ What `--apply-plan` guarantees:
 
 See the [design](../../../openspec/changes/archive/2026-09-19-gate-between-plan-and-apply/design.md).
 
+## Placing an image by exception
+
+A person may decide to place an image the verdict refuses. The orchestrator keeps its entry in the
+plan and writes `exception` on it, in place of `evidence`:
+
+[`docs/examples/gate/plan-exception.json`](../../examples/gate/plan-exception.json)
+
+knock places, stamps and scans the image as usual, then signs the exception on the placed digest. It
+does not sign the image, nor a verdict: the image is placed, not admitted. See
+[An image placed by exception](../../explanation/attestations.md#an-image-placed-by-exception).
+
+- `by`, `why` and `at` are required. When one is missing or empty, knock refuses the whole plan
+  (exit 3) and places nothing. So it does when no `KNOCK_ATTEST_SIGNER` is configured.
+- `exception` excludes `evidence` and `remediate` on the same entry: the plan is refused too.
+- The exception holds for the entry's source digest. An upstream re-push is withheld, as for any
+  other entry.
+- A rebuild that only hardens is placed under the exception of its source. One whose transform
+  changes what the image does is `withheld` (`exception-staged`): it is judged by its own digest, which
+  the exception does not name.
+
 ## Judging what a rebuild produced
 
 The plan lets an evaluator judge a **source** digest. For a policy that declares a `transform`,

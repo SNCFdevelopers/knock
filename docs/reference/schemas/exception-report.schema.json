@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "ExceptionAttribute": {
+      "additionalProperties": false,
+      "description": "The SCAI attribute assertion knock writes.",
+      "properties": {
+        "attribute": {
+          "const": "PLACED_BY_EXCEPTION",
+          "default": "PLACED_BY_EXCEPTION",
+          "title": "Attribute",
+          "type": "string"
+        },
+        "conditions": {
+          "$ref": "#/$defs/PlacementException"
+        }
+      },
+      "required": [
+        "conditions"
+      ],
+      "title": "ExceptionAttribute",
+      "type": "object"
+    },
+    "PlacementException": {
+      "additionalProperties": false,
+      "description": "The decision of a person to place an image despite its verdict.",
+      "properties": {
+        "by": {
+          "description": "The person who decided.",
+          "minLength": 1,
+          "title": "By",
+          "type": "string"
+        },
+        "why": {
+          "description": "The rationale of the decision.",
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        },
+        "at": {
+          "description": "When the person decided: an RFC 3339 date and time, with its time zone.",
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "why",
+        "at"
+      ],
+      "title": "PlacementException",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A SCAI v0.3 attribute report, as knock writes it on an image placed by exception.",
+  "properties": {
+    "attributes": {
+      "items": {
+        "$ref": "#/$defs/ExceptionAttribute"
+      },
+      "title": "Attributes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "attributes"
+  ],
+  "title": "Exception attestation predicate (in-toto SCAI v0.3)",
+  "type": "object"
+}

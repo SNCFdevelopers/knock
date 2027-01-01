@@ -6,15 +6,19 @@ VSAs (#389), each its own kind: `verdict` the ones that rest on a regis report,
 `scan-threshold` the ones `knock attach --fail-on` signs. The last one signed of the kind must
 say `PASSED`, and its findings be younger than `--max-age` (a VSA has no expiry field: its reader
 decides).
+`exception` reads another statement: a person placed the image despite its verdict (#421). It
+says that somebody decided, never that the image is admitted.
 """
 
 from __future__ import annotations
 
 import enum
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from knock.domain.placement_exception import PlacementException
 from knock.domain.verdict import PASSED, ReadVerdict, latest_verdict
 from knock.errors import ConfigError
 
@@ -25,6 +29,7 @@ class Requirement(enum.StrEnum):
     scan_threshold = "scan-threshold"
     sbom = "sbom"
     image_signature = "image-signature"
+    exception = "exception"
 
 
 _DURATION_RE = re.compile(r"^(\d+)([dhms])$")
@@ -94,6 +99,19 @@ def _signature_outcome(signed: bool) -> RequirementOutcome:
     )
 
 
+def _exception_outcome(exceptions: Sequence[PlacementException]) -> RequirementOutcome:
+    if not exceptions:
+        return RequirementOutcome(Requirement.exception, False, "no verifiable exception")
+    newest = max(exceptions, key=lambda e: e.at)
+    # One line whatever the person wrote: the text output is one line per requirement.
+    by, why = (" ".join(text.split()) for text in (newest.by, newest.why))
+    return RequirementOutcome(
+        Requirement.exception,
+        True,
+        f"placed by exception, not admitted: {by} on {newest.at.isoformat()}: {why}",
+    )
+
+
 def _vsa_outcome(
     requirement: Requirement, verdicts: list[ReadVerdict], max_age: timedelta, now: datetime
 ) -> RequirementOutcome:
@@ -130,6 +148,7 @@ def evaluate(
     max_age: timedelta,
     now: datetime,
     image_signed: bool = False,
+    exceptions: Sequence[PlacementException] = (),
 ) -> VerifyReport:
     outcomes: list[RequirementOutcome] = []
     if Requirement.stamp in requirements:
@@ -144,4 +163,6 @@ def evaluate(
         outcomes.append(_sbom_outcome(sbom_present))
     if Requirement.image_signature in requirements:
         outcomes.append(_signature_outcome(image_signed))
+    if Requirement.exception in requirements:
+        outcomes.append(_exception_outcome(exceptions))
     return VerifyReport(outcomes=tuple(outcomes))

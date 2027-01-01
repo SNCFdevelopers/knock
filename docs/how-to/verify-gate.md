@@ -24,12 +24,26 @@ does not. It never scans, never writes, and never mutates the registry.
 | `stamp` | manifest annotations | **presence** of `{KNOCK_LABEL_PREFIX}.artifact.type` |
 | `sbom` | OCI referrers | **presence** of an SPDX or CycloneDX referrer |
 | `image-signature` | the artifact's own cosign signature, placed by `reconcile --apply-plan` or `promote` for `admit: true` policies | **signature-verified** via `cosign verify`; the claim type must be `https://sigstore.dev/cosign/sign/v1` |
+| `exception` | the signed exception of a person who placed the image despite its verdict, an in-toto SCAI report (`https://in-toto.io/attestation/scai/v0.3`) | **signature-verified** via cosign; it must say who decided, why and when. `--max-age` does not apply |
 
 A scan threshold is not a verdict: a VSA counts as `verdict` only when `inputAttestations` names a
 regis report (`https://regis.dev/predicate/report/v1`). Neither kind can hide or replace the other.
 
-Use `--require verdict,scan-threshold,stamp,sbom,image-signature` to require all five; any comma-separated
+Use `--require verdict,scan-threshold,stamp,sbom,image-signature` to require these five; any comma-separated
 subset is valid.
+
+`exception` answers another question: did a person decide to place this image? An image placed by
+exception is not admitted, so `verdict` and `image-signature` fail on it. Run `exception` alone to
+tell it from an image placed without any decision:
+
+```bash
+knock verify registry.example.com/lib/redis@sha256:abc… --require exception
+```
+
+```text
+✓ exception: placed by exception, not admitted: jane.doe@example.com on 2026-10-10T16:13:29+00:00: Blocking an incident; the fixed release is due next week.
+verify PASS
+```
 
 > [!CAUTION]
 > **An attestation is not an admission**
@@ -245,7 +259,7 @@ or unverifiable attestation is a gate failure (exit 1), not an error (exit 2).
 
 ## 8. Limiting scope
 
-`--require verdict` and `--require scan-threshold` need `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
+`--require verdict`, `scan-threshold`, `image-signature` and `exception` need `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
 `--require sbom` do not (they are presence checks, not signature verifications).
 
 `--require stamp` also needs a non-empty `KNOCK_LABEL_PREFIX` (the default is `io.knock`).

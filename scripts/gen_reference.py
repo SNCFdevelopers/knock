@@ -36,6 +36,7 @@ from knock.domain.gate import (
     staged_rebuilds_json_schema,
 )
 from knock.domain.mirror_policy import mirror_policy_json_schema
+from knock.domain.placement_exception import exception_report_json_schema
 from knock.domain.rejudgment import rejudgments_json_schema, signed_verdicts_json_schema
 from knock.domain.verdict import verdict_json_schema
 from knock.use_cases.audit import coverage_report_json_schema
@@ -60,6 +61,10 @@ SCHEMAS: dict[str, tuple[Any, str]] = {
     "verification-summary": (
         verdict_json_schema,
         "Verdict (SLSA Verification Summary Attestation v1, as knock writes it)",
+    ),
+    "exception-report": (
+        exception_report_json_schema,
+        "Exception attestation predicate (in-toto SCAI v0.3)",
     ),
     "reconcile-plan": (reconcile_plan_json_schema, "ReconcilePlan (the gate's plan file)"),
     "staged-rebuilds": (

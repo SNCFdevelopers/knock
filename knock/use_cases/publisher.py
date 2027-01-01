@@ -1,4 +1,4 @@
-"""The last step of every placement: write the tag, after admission when the policy admits.
+"""The last step of every placement: write the tag, after admission or the exception, if any.
 
 `reconcile` and `promote` each bring an image to its repository by digest, with its stamp, SBOM
 and attestations. They hand it here, the only module that writes a version's tag, so one place
@@ -14,6 +14,7 @@ from datetime import datetime
 from knock.domain.admission import JudgedReport
 from knock.domain.admission_report import build_report_statement
 from knock.domain.attestation import DEFAULT_BUILDER_ID
+from knock.domain.placement_exception import PlacementException, build_exception_statement
 from knock.domain.verdict import PASSED, build_verdict_statement, report_verdict
 from knock.errors import InternalError
 from knock.ports.attestor import AttestorPort
@@ -47,6 +48,20 @@ class Publisher:
     def place(self, image: LandedImage) -> None:
         """Write the tag. The image is placed, not admitted: nothing says it was judged."""
         self.registry.copy(image.by_digest, image.by_tag)
+
+    def place_by_exception(self, image: LandedImage, exception: PlacementException) -> None:
+        """Attest the exception, write the tag. The image is placed, not admitted: neither it
+        nor a verdict is signed."""
+        if self.attestor is None:
+            # `plan` refuses an exception without a signer up front.
+            raise InternalError(f"{image.by_digest} is placed by exception without a signer")
+        self.attestor.attest(
+            image.by_digest,
+            build_exception_statement(
+                subject_name=image.by_tag, subject_digest=image.digest, exception=exception
+            ),
+        )
+        self.place(image)
 
     def admit(self, image: LandedImage, judged: JudgedReport) -> None:
         """Attest the report and the verdict reached on it, sign the image, write the tag.

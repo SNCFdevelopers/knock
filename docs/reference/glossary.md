@@ -7,7 +7,7 @@ knock's vocabulary is precise: words like *stamp*, *front door*, and *blast-radi
 
 ### admission
 
-The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in [staging](#staging). An image knock places without an accepted verdict is *placed*, not *admitted*. So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in [staging](#staging). An image knock places without an accepted verdict is *placed*, not *admitted*, even when a person decided it by [exception](#exception). So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
 
 ### alias
 
@@ -40,6 +40,10 @@ The share of the fleet that carries the stamp, signature, or SBOM. knock's value
 ### deletion mode (mark / purge)
 
 How knock removes a tag that falls out of selection. `purge` hard-deletes immediately; `mark` attaches a pending-deletion referrer for an external, usage-gated reaper to act on later. `mark` is the safe default when production usage is not yet observable. See [Deletion and retention](../explanation/deletion-and-retention.md).
+
+### exception
+
+The decision of a person to place one image despite its verdict. An approved plan carries it, with the person, the rationale and the date. knock places and stamps the image, and signs the exception on it. The image is *placed*, not *admitted*: knock signs neither the image nor a verdict. Not to be confused with a derogation in `uske`, a lighter track on which the image is still judged. See [An image placed by exception](../explanation/attestations.md#an-image-placed-by-exception).
 
 ### front door (stamper)
 

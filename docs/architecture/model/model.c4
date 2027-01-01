@@ -116,7 +116,7 @@ model {
         technology "Python"
       }
       ucPublisher = component "publisher (Python)" {
-        description "The last step of a placement, shared by reconcile and promote: places an image (writes its tag), or admits it (signs the report, the verdict and the image, then writes the tag)."
+        description "The last step of a placement, shared by reconcile and promote: places an image (writes its tag), places it by exception (signs the exception, then writes the tag), or admits it (signs the report, the verdict and the image, then writes the tag)."
         technology "Python"
       }
       ucSignVerdicts = component "sign_verdicts (Python)" {
@@ -405,9 +405,9 @@ model {
   knock.knockCli.ucPurge -> knock.knockCli.portClock "Computes idle window [Protocol]"
   knock.knockCli.ucGc -> knock.knockCli.portRegistry "Lists repos + scan referrers; deletes superseded ones [Protocol]"
   knock.knockCli.ucGc -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
-  knock.knockCli.ucVerify -> knock.knockCli.domVerify "Evaluates stamp / sbom / verdict outcomes [Python]"
+  knock.knockCli.ucVerify -> knock.knockCli.domVerify "Evaluates stamp / sbom / verdict / exception outcomes [Python]"
   knock.knockCli.ucVerify -> knock.knockCli.portRegistry "Reads annotations + lists SBOM referrers [Protocol]"
-  knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns the verified VSA predicates [Protocol]"
+  knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns the verified VSA and exception predicates [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.portClock "Reads now() for freshness [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucSignVerdicts -> knock.knockCli.portRegistry "Checks that the digest is still there [Protocol]"
@@ -416,7 +416,7 @@ model {
   knock.knockCli.ucSignVerdicts -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucPublisher "Hands over each landed image [Python]"
   knock.knockCli.ucPublisher -> knock.knockCli.portRegistry "Writes the tag, last [Protocol]"
-  knock.knockCli.ucPublisher -> knock.knockCli.portAttestor "Signs the report, the verdict and the image [Protocol]"
+  knock.knockCli.ucPublisher -> knock.knockCli.portAttestor "Signs the report, the verdict and the image, or the exception [Protocol]"
   knock.knockCli.ucRegistrySession -> knock.knockCli.portRegistry "Calls configure_registry + login [Protocol]"
   knock.knockCli.adRegctl -> knock.knockCli.portRegistry "Implements [Protocol]"
   knock.knockCli.adBuildkit -> knock.knockCli.portBuilder "Implements [Protocol]"

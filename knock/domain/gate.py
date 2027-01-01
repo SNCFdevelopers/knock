@@ -19,18 +19,23 @@ invariant nobody judges again.
 A plan operation may carry a remediation order (`remediate: {epoch}`), added by the
 orchestrator: knock then applies the import's `remediate:` steps to that operation only. The
 order is outside the key, like `transformed`: knock learns WHAT to repair, never who decided.
+
+A plan operation may instead carry an exception (`exception: {by, why, at}`): a person places the
+image despite its verdict. It stands in for the report, and the image is placed, not admitted.
+It holds for the source digest only, so an image held in staging is withheld.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import AliasChoices, ConfigDict, Field
+from pydantic import AliasChoices, ConfigDict, Field, model_validator
 
 from knock.domain.expand import ExpandedImport
 from knock.domain.mirror_policy import _CamelModel
+from knock.domain.placement_exception import PlacementException
 from knock.domain.transforms.registry import DEFAULT_REGISTRY
 from knock.domain.transforms.steps import EPOCH_PATTERN
 
@@ -84,6 +89,16 @@ class PlannedOperation(_CamelModel):
             "judged another digest, the operation is withheld."
         ),
     )
+    exception: PlacementException | None = Field(
+        default=None,
+        description=(
+            "Written by the orchestrator: a person places this image despite its verdict. Not "
+            "part of the key. knock places and stamps the image without admitting it, even when "
+            "the policy admits, and signs the exception on the placed digest. Exclusive with "
+            "`evidence` and `remediate`. An image that staging would hold is withheld "
+            "(`exception-staged`): the exception names the source digest, not the built one."
+        ),
+    )
     # Informative: the destination tag this operation replaces carries a remediation, so an
     # orchestrator can renew the order instead of letting a rebuild undo the repair.
     remediated: bool = False
@@ -92,6 +107,15 @@ class PlannedOperation(_CamelModel):
     staged: bool = False
     # The transform version knock annotates on the image it builds; absent on a copy.
     transform_version: str | None = None
+
+    @model_validator(mode="after")
+    def _one_ground(self) -> Self:
+        if self.exception is not None and (self.evidence or self.remediate):
+            raise ValueError(
+                "`exception` excludes `evidence` and `remediate`: an operation is judged, "
+                "repaired, or placed by exception"
+            )
+        return self
 
     def key(self) -> GateKey:
         return (self.policy, self.destination, self.tag, self.kind, self.source_digest)
@@ -118,6 +142,7 @@ class Gate:
     # the reports the orchestrator handed for each approved key, already read (the caller
     # reads the files: the domain does no I/O)
     reports: dict[GateKey, Any] = field(default_factory=dict)
+    exceptions: dict[GateKey, PlacementException] = field(default_factory=dict)
     # the approved plan's operations, as read (`--apply-plan`); empty for a recording gate
     operations: tuple[PlannedOperation, ...] = ()
 
@@ -127,12 +152,17 @@ class Gate:
             approved=frozenset(op.key() for op in plan.operations),
             orders={op.key(): op.remediate for op in plan.operations if op.remediate},
             reports=dict(reports or {}),
+            exceptions={op.key(): op.exception for op in plan.operations if op.exception},
             operations=tuple(plan.operations),
         )
 
     def report(self, op: PlannedOperation) -> Any:
         """The report the approved plan hands for `op`, or None."""
         return self.reports.get(op.key())
+
+    def exception(self, op: PlannedOperation) -> PlacementException | None:
+        """The exception the approved plan marks `op` with, if any."""
+        return self.exceptions.get(op.key())
 
     def order(self, op: PlannedOperation) -> RemediationOrder | None:
         """The remediation the approved plan orders for `op`, if any."""
@@ -198,7 +228,8 @@ class AppliedOperation(_CamelModel):
     source_digest: str
     # what knock wrote, at the destination or in staging; absent when withheld or failed
     written_digest: str | None = None
-    # why an approved operation was withheld anyway (`remediation-undeclared`, ...)
+    # why an approved operation was withheld anyway (`remediation-undeclared`,
+    # `exception-staged`, ...)
     reason: str | None = None
 
 

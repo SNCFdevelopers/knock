@@ -1,0 +1,21 @@
+{
+  "apiVersion": "knock.io/v1alpha1",
+  "kind": "ReconcilePlan",
+  "operations": [
+    {
+      "policy": "redis-gated",
+      "kind": "import",
+      "destination": "harbor.example/hub/redis",
+      "tag": "7.2.5",
+      "source": "docker.io/library/redis",
+      "sourceTag": "7.2.5",
+      "sourceDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "transformed": false,
+      "exception": {
+        "by": "jane.doe@example.com",
+        "why": "Blocking an incident; the fixed release is due next week.",
+        "at": "2026-10-10T16:13:29Z"
+      }
+    }
+  ]
+}

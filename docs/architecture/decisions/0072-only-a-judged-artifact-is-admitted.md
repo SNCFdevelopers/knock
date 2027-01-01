@@ -6,6 +6,9 @@ Date: 2027-01-01
 
 Proposed.
 
+Completed by [74. Place an image by exception](0074-place-by-exception.md), which says how an image
+is placed despite its verdict.
+
 Amends [50. knock signs the image at admission](0050-knock-signs-the-image-at-admission.md):
 `admit: true` stops being an assertion about everything a policy places. Supersedes
 [53. knock signs a standalone artifact at admission](0053-knock-signs-a-standalone-artifact-at-admission.md):

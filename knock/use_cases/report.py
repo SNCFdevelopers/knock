@@ -33,7 +33,8 @@ class Operation(BaseModel):
     out_digest: str | None = None  # produced (post-annotate) digest; None unless applied
     pinned_digest: str | None = None  # the pin, set on a pin_mismatch (`digest` = observed)
     # why an approved operation was withheld anyway: `remediation-undeclared` (the plan orders
-    # a remediation the import does not declare) or `remediation-unstaged` (no `--stage-to`)
+    # a remediation the import does not declare), `remediation-unstaged` (no `--stage-to`) or
+    # `exception-staged` (the exception names the source digest, not the image staging holds)
     reason: str | None = None
 
 

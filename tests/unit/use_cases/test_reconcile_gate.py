@@ -4,19 +4,27 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import CACertSource, PackageMirror, RegistryConfig
 from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.gate import Gate, PlannedOperation, ReconcilePlan
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
+from knock.domain.placement_exception import SCAI_PREDICATE_TYPE
 from knock.domain.verdict import VSA_PREDICATE_TYPE
+from knock.errors import ConfigError, CosignError
+from knock.ports.attestor import AttestationRef
 from knock.ports.registry import ImageInfo
+from knock.use_cases.reconcile_registry import Staging
 from knock.use_cases.report import Operation, RunReport
 from tests.fakes.attestor import FakeAttestor
 from tests.fakes.image_builder import FakeImageBuilder
 from tests.fakes.registry import FakeRegistryPort
 from tests.fakes.reporter import FakeReporter
+from tests.fakes.sbom_generator import FakeSbomGenerator
 from tests.fakes.source import FakeSourcePort
 
 NOW = datetime(2026, 6, 11, tzinfo=UTC)
@@ -258,3 +266,98 @@ def test_backfill_under_the_gate_attests_without_signing() -> None:
     _run(_policy(admit=True), registry, _approve(), attestor=attestor)
     assert len(attestor.attested) == 2
     assert attestor.signed == []
+
+
+TAKEN = {"by": "jane.doe", "why": "fix due next week", "at": "2026-06-10T09:00:00Z"}
+
+
+def _excepted(tag: str = "1.36.0", digest: str = "sha256:s36") -> Gate:
+    op = PlannedOperation.model_validate(
+        _entry(tag, digest).model_dump(by_alias=True, exclude_none=True) | {"exception": TAKEN}
+    )
+    return Gate.from_plan(ReconcilePlan(operations=[op]))
+
+
+def test_an_exception_places_an_admitting_policys_image_without_admitting_it() -> None:
+    attestor, registry = FakeAttestor(), _registry()
+    report = _run(
+        _policy(admit=True),
+        registry,
+        _excepted(),
+        attestor=attestor,
+        sbom_generator=FakeSbomGenerator(),
+        sbom_formats=["spdx-json"],
+    )
+    [op] = [o for o in _ops(report) if o.out_tag == "1.36.0"]
+    assert (op.kind, op.applied, op.reason) == ("imported", True, None)
+    placed = f"{DEST}@{op.out_digest}"
+    assert registry.copied[-1] == (placed, f"{DEST}:1.36.0")
+    assert registry.annotated  # stamped
+    assert registry.artifact_referrers  # SBOM attached
+    assert attestor.attested[-1][0] == placed
+    exception = attestor.attested[-1][1]
+    assert exception["predicateType"] == SCAI_PREDICATE_TYPE
+    assert exception["predicate"]["attributes"] == [
+        {"attribute": "PLACED_BY_EXCEPTION", "conditions": TAKEN}
+    ]
+    # neither signed nor judged
+    assert attestor.signed == []
+    types = {s["predicateType"] for _r, s in attestor.attested}
+    assert not types & {VSA_PREDICATE_TYPE, REPORT_PREDICATE_TYPE}
+
+
+def test_an_exception_holds_for_its_digest_only() -> None:
+    registry = _registry()
+    report = _run(
+        _policy(admit=True),
+        registry,
+        _excepted(digest="sha256:earlier"),
+        attestor=FakeAttestor(),
+    )
+    assert registry.copied == []
+    assert {op.kind for op in _ops(report)} == {"withheld"}
+
+
+def test_an_exception_on_an_ordinary_policy_is_attested_too() -> None:
+    attestor = FakeAttestor()
+    _run(_policy(), _registry(), _excepted(), attestor=attestor)
+    assert attestor.attested[-1][1]["predicateType"] == SCAI_PREDICATE_TYPE
+
+
+def test_an_exception_without_a_signer_is_refused_before_anything_is_placed() -> None:
+    registry = _registry()
+    with pytest.raises(ConfigError, match="KNOCK_ATTEST_SIGNER"):
+        _run(_policy(), registry, _excepted())
+    assert registry.copied == []
+
+
+def test_an_exception_that_cannot_be_attested_leaves_no_tag() -> None:
+    class _NoException(FakeAttestor):
+        def attest(self, subject_ref: str, statement: dict[str, Any]) -> AttestationRef:
+            if statement["predicateType"] == SCAI_PREDICATE_TYPE:
+                raise CosignError("down")
+            return super().attest(subject_ref, statement)
+
+    registry = _registry()
+    report = _run(_policy(admit=True), registry, _excepted(), attestor=_NoException())
+    assert report.totals.failed == 1
+    assert not any(dst == f"{DEST}:1.36.0" for _src, dst in registry.copied)
+
+
+def test_an_exception_on_an_image_held_in_staging_is_withheld() -> None:
+    # The exception names the source digest; the image to place would be another one.
+    policy = parse_mirror_policy(
+        POLICY.replace("{admit}", "true").replace(
+            "      destinations",
+            "      transform: [ { setUser: { user: '1000:1000' } } ]\n"
+            "      probe: { command: [busybox] }\n      destinations",
+        )
+    )
+    attestor, builder = FakeAttestor(), FakeImageBuilder()
+    staging = Staging(config=RegistryConfig(host="stage.local"))
+    report = _run(
+        policy, _registry(), _excepted(), attestor=attestor, builder=builder, staging=staging
+    )
+    [op] = [o for o in _ops(report) if o.out_tag == "1.36.0"]
+    assert (op.kind, op.reason) == ("withheld", "exception-staged")
+    assert staging.entries == [] and builder.requests == [] and attestor.attested == []

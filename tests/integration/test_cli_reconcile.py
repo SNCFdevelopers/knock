@@ -315,6 +315,35 @@ def test_invalid_plan_file_is_refused_before_placing(
     assert not log.exists() or _copies(log) == []
 
 
+@pytest.mark.parametrize("missing", ["by", "why", "at"])
+def test_an_incomplete_exception_is_refused_before_placing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_bin_path: Path, missing: str
+) -> None:
+    import json
+
+    _env(monkeypatch)
+    monkeypatch.setenv("FAKE_REGCTL_SCENARIO", "tags-redis")
+    log = tmp_path / "regctl.log"
+    monkeypatch.setenv("FAKE_REGCTL_LOG", str(log))
+    policies = tmp_path / "policies"
+    policies.mkdir()
+    (policies / "redis.yml").write_text(POLICY)
+    plan = tmp_path / "plan.json"
+    run = CliRunner().invoke(app, ["reconcile", str(policies), "--plan-out", str(plan)])
+    assert run.exit_code == 0, run.stdout
+    doc = json.loads(plan.read_text())
+    taken = {"by": "jane.doe", "why": "fix due next week", "at": "2026-10-10T16:13:29Z"}
+    del taken[missing]
+    doc["operations"][0]["exception"] = taken  # the other operation is complete
+    plan.write_text(json.dumps(doc))
+
+    result = CliRunner().invoke(app, ["reconcile", str(policies), "--apply-plan", str(plan)])
+
+    assert isinstance(result.exception, ConfigError)  # exit 3 through knock.cli.main
+    assert f"exception.{missing}" in str(result.exception)
+    assert _copies(log) == []
+
+
 # --- staging: --stage-to / --staged-out ---
 
 STAGE_ENV = (
