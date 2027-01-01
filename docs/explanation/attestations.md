@@ -87,7 +87,7 @@ standard predicate, not a knock schema.
 | `verifier.version` | regis and each analyzer tool, from the report's `producers` |
 | `timeVerified` | the report's `request.timestamp`: a verdict is never younger than its findings |
 | `resourceUri` | `oci://<destination>@<digest>` |
-| `policy` | the playbook's `source` URI and digest, else its `ruleset_hash` |
+| `policy` | the `source` URI and digest of the report's first playbook (`playbooks[0]`), else its `ruleset_hash` |
 | `inputAttestations` | the signed report: its predicate type and the digest of its canonical JSON |
 | `verificationResult` | `PASSED`: knock only places what the orchestrator approved |
 | `verifiedLevels` | `REGIS_TIER_<tier>` when the report earned a tier |
