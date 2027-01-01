@@ -9,8 +9,8 @@ metadata:
     policies.kyverno.io/title: Require an admission and a passed verdict
     policies.kyverno.io/category: Supply Chain Security
     policies.kyverno.io/description: >-
-      Admit a Pod only if knock admitted the image of every container, if the last verdict signed on
-      it says PASSED, and if the findings that verdict rests on are recent enough. The admission is
+      Admit a Pod only if knock admitted each of its images, if the last verdict signed on
+      them says PASSED, and if the findings that verdict rests on are recent enough. The admission is
       the image signature, from the admission key only. A verdict is a SLSA Verification Summary
       Attestation, signed by knock at admission or by the orchestrator that judged the image again.
       It has no expiry field: the reader decides how old is too old.
@@ -21,7 +21,19 @@ spec:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
+        # `kubectl debug` adds a container through this subresource.
+        resources: ["pods", "pods/ephemeralcontainers"]
+  # An update that changes no image is not judged. Otherwise a running Pod whose verdict has since
+  # failed or aged could not even lose a finalizer: Kubernetes could no longer clean it up.
+  matchConditions:
+    - name: an-image-is-new
+      expression: >-
+        request.operation == 'CREATE'
+        || object.spec.containers.map(c, c.image) != oldObject.spec.containers.map(c, c.image)
+        || object.spec.?initContainers.orValue([]).map(c, c.image)
+        != oldObject.spec.?initContainers.orValue([]).map(c, c.image)
+        || object.spec.?ephemeralContainers.orValue([]).map(c, c.image)
+        != oldObject.spec.?ephemeralContainers.orValue([]).map(c, c.image)
   # Scope to your front-door registry: images that entered through knock.
   matchImageReferences:
     - glob: "registry.example.internal/*"
@@ -60,20 +72,24 @@ spec:
       intoto:
         type: https://slsa.dev/verification_summary/v1
   variables:
+    # Every image the Pod runs. Kyverno refuses a covered image that no expression checks, without
+    # saying which proof is missing.
+    - name: all
+      expression: images.containers + images.initContainers + images.ephemeralContainers
     # The admission key only: whoever judges an image again does not admit it.
     - name: admitted
       expression: >-
-        images.containers.map(image, verifyAttestationSignatures(image, attestations.signature,
+        variables.all.map(image, verifyAttestationSignatures(image, attestations.signature,
         [attestors.admission]))
     # Name every trusted signer in this one check: a signer left out is a refusal nobody reads.
     - name: signed
       expression: >-
-        images.containers.map(image, verifyAttestationSignatures(image, attestations.verdict,
+        variables.all.map(image, verifyAttestationSignatures(image, attestations.verdict,
         [attestors.admission, attestors.orchestrator]))
     # The last VSA signed on each image.
     - name: verdicts
       expression: >-
-        images.containers.map(image, extractPayload(image, attestations.verdict).predicate)
+        variables.all.map(image, extractPayload(image, attestations.verdict).predicate)
   validations:
     - expression: variables.admitted.all(count, count > 0)
       message: an image carries no signature of the admission key, so knock did not admit it

@@ -1,6 +1,6 @@
 # Admission gate (Kyverno)
 
-The consumer side of the [verdict](../../explanation/attestations.md#the-admission-verdict): a Kyverno `ImageValidatingPolicy` that admits a Pod only if knock admitted the image of every container, and if the last verdict signed on it says `PASSED`, on recent findings.
+The consumer side of the [verdict](../../explanation/attestations.md#the-admission-verdict): a Kyverno `ImageValidatingPolicy` that admits a Pod only if knock admitted each of its images, and if the last verdict signed on them says `PASSED`, on recent findings.
 
 | Check | What it reads | Key | What it proves |
 |---|---|---|---|
@@ -21,9 +21,21 @@ Neither check is enough alone. Without the first, an image that never went throu
 
 Adapt four things to your environment: `matchImageReferences` (your front-door registry), the two public keys, and the `720h` window (your max-age). If nobody judges your images again, remove the `orchestrator` attestor from both places. Never add it to the admission check.
 
-Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It needs images admitted by knock (`admit: true` with `evidence.report` in the plan). The result of `knock attach --fail-on` is not a verdict: when it is the last one signed on an image, this policy refuses the image. It also refuses an image [placed by exception](../../explanation/attestations.md#an-image-placed-by-exception), which carries neither an image signature nor a verdict. To let such an image run, add an exception on the cluster side, with a Kyverno `PolicyException`.
+Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It needs images admitted by knock (`admit: true` with `evidence.report` in the plan). The result of `knock attach --fail-on` is not a verdict: when it is the last one signed on an image, this policy refuses the image. It also refuses an image [placed by exception](../../explanation/attestations.md#an-image-placed-by-exception), which carries neither an image signature nor a verdict. To let such an image run, add an exception on the cluster side, with a Kyverno `PolicyException` (off by default: `--enablePolicyException`).
 
-> [!NOTE]
-> The policy checks the images of `containers` only. Kyverno refuses a Pod with an `initContainers` or `ephemeralContainers` image that `matchImageReferences` covers, even an admitted one, because no expression checked it. It says nothing of images from another registry.
+## What it checks, and when
+
+- **Every image of the Pod**: `containers`, `initContainers`, and the `ephemeralContainers` that `kubectl debug` adds.
+- **When a Pod is created, or when one of its images changes.** Any other update passes, so that a running Pod whose verdict has since failed or aged can still be cleaned up.
+- **Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs and CronJobs too**: Kyverno applies the policy to their Pod template.
+
+## What it does not cover
+
+- **Images from another registry.** An image that `matchImageReferences` does not cover starts without any check, even next to an admitted one. Restrict the registries with another policy.
+- **Pods already running.** A `FAILED` stops no Pod: it refuses the next one.
+- **The namespaces Kyverno leaves out**: `kube-system` and its own, with the default values of its Helm chart.
+- **The `FAILED` of a key it does not name.** With the admission key alone, the policy keeps reading the older `PASSED`, until the age limit.
+
+The kind bench of `uske` [checks these cases in a cluster](https://github.com/SNCFdevelopers/uske/blob/main/docs/how-to/refuse-without-proof.md).
 
 [`docs/examples/admission/rejudgments.json`](../../examples/admission/rejudgments.json) is what an orchestrator hands [`knock sign-verdicts`](../../how-to/sign-a-rejudgment.md) to sign a re-judgment.
