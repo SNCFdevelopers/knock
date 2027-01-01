@@ -1,0 +1,12 @@
+{
+  "apiVersion": "knock.io/v1alpha1",
+  "kind": "Rejudgments",
+  "entries": [
+    {
+      "destination": "registry.example.internal/hub/redis",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": "FAILED",
+      "evidence": { "report": "reports/redis.json" }
+    }
+  ]
+}

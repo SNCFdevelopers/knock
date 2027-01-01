@@ -20,6 +20,7 @@ from knock.cli.promote import promote as promote_cmd
 from knock.cli.purge import purge as purge_cmd
 from knock.cli.reconcile import reconcile as reconcile_cmd
 from knock.cli.scan import scan_app
+from knock.cli.sign_verdicts import sign_verdicts as sign_verdicts_cmd
 from knock.cli.verify import verify as verify_cmd
 from knock.errors import KnockError, exit_code_for
 
@@ -28,6 +29,7 @@ app = typer.Typer(name="knock", no_args_is_help=True, add_completion=False)
 
 app.command(name="reconcile")(reconcile_cmd)
 app.command(name="promote")(promote_cmd)
+app.command(name="sign-verdicts")(sign_verdicts_cmd)
 app.command(name="purge")(purge_cmd)
 app.command(name="attach")(attach_cmd)
 app.command(name="audit")(audit_cmd)

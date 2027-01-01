@@ -210,6 +210,53 @@
       ],
       "title": "RegistryConfig",
       "type": "object"
+    },
+    "VerdictSigner": {
+      "additionalProperties": false,
+      "description": "A signer whose verdicts and lineage knock trusts next to its own: a key, or an identity.",
+      "properties": {
+        "key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Public key file or KMS URI (exactly one of `key` | `identity`).",
+          "title": "Key"
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keyless: cosign --certificate-identity-regexp; needs `oidc_issuer`.",
+          "title": "Identity"
+        },
+        "oidc_issuer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keyless: cosign --certificate-oidc-issuer.",
+          "title": "Oidc Issuer"
+        }
+      },
+      "title": "VerdictSigner",
+      "type": "object"
     }
   },
   "properties": {
@@ -396,6 +443,14 @@
       "description": "Keyless verify OIDC issuer (KNOCK_ATTEST_VERIFY_OIDC_ISSUER).",
       "title": "Attest Verify Oidc Issuer",
       "type": "string"
+    },
+    "attest_verdict_signers": {
+      "description": "JSON list of the signers trusted next to `KNOCK_ATTEST_SIGNER`, each `{\"key\": \"<public key file or KMS URI>\"}` or `{\"identity\": \"<regexp>\", \"oidc_issuer\": \"<URL>\"}`. `knock verify` reads their verdicts, and `knock sign-verdicts` the lineage they signed. Never used for the image signature.",
+      "items": {
+        "$ref": "#/$defs/VerdictSigner"
+      },
+      "title": "Attest Verdict Signers",
+      "type": "array"
     },
     "usage_oracle_cmd": {
       "anyOf": [

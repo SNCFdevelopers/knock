@@ -137,6 +137,16 @@ def test_verdict_newest_wins_both_ways():
     assert _eval({Requirement.verdict}, verdicts=[old_passed, new_failed]).passed is False
 
 
+def test_a_replayed_verdict_replaces_one_of_the_same_age_and_keeps_that_age():
+    at = "2026-06-20T12:00:00+00:00"
+    birth = _vsa(at, kind={**REGIS, "timestamp": "2026-06-20T12:05:00+00:00"})
+    failed = _vsa(at, result="FAILED", kind={**REGIS, "timestamp": "2026-06-24T11:00:00+00:00"})
+    passed = _vsa(at, kind={**REGIS, "timestamp": "2026-06-24T11:30:00+00:00"})
+    assert _eval({Requirement.verdict}, verdicts=[failed, birth]).passed is False
+    again = _eval({Requirement.verdict}, verdicts=[passed, failed, birth]).outcomes[0]
+    assert again.passed is True and f"reached {4 * 24 * 3600}s ago" in again.detail
+
+
 def test_parse_requirements_accepts_image_signature():
     assert parse_requirements("image-signature,stamp") == {
         Requirement.image_signature,

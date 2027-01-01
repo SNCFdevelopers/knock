@@ -1,0 +1,66 @@
+# 75. The last verdict signed wins
+
+Date: 2027-01-01
+
+## Status
+
+Proposed.
+
+Amends [71. The verdict is a SLSA Verification Summary Attestation](0071-the-verdict-is-a-slsa-vsa.md):
+readers no longer order verdicts by `timeVerified`.
+
+## Context
+
+ADR 0071 lets an orchestrator judge a placed image again and sign a new VSA, with its own key. It
+says that the newest wins, by `timeVerified`. No command signed one (issue #420, the verdict of a re-judgment).
+
+`timeVerified` is the time of the analysis, so that a verdict is never younger than its findings. A
+changed playbook is replayed on the report of the admission, without a new scan. The new verdict
+then has the same `timeVerified` as the first one, and nothing says which holds.
+
+Kyverno meets the same question. Since 1.20 it keeps the newest attestation of a type across the
+signers a policy names. It reads the time of the signature in a transparency log or a timestamp
+authority. Without one, it reads a field of the predicate, from a fixed list of names that holds
+neither `timeVerified` nor any URI.
+
+## Decision
+
+- **The last verdict signed wins.** Each VSA knock writes carries `timestamp`, the time of the
+  signature, and readers order by it. A `FAILED` wins a tie. A VSA without `timestamp` is ordered by
+  its `timeVerified`.
+- **`timeVerified` stays the time of the analysis.** `--max-age` reads it on the verdict that wins: a
+  replayed playbook never makes findings younger.
+- **knock gives the time, not the orchestrator**, which cannot date a decision before another.
+- **`knock sign-verdicts` signs re-judgments**, in a batch, on digests already placed. It copies,
+  tags and stamps nothing, and does not sign the image.
+- **The report must be about the image**: about its digest, or about a source whose verdict it
+  inherits (ADR 0072). That link is read in the signed lineage, not in the annotations, which whoever
+  can push an image can write.
+- **A reader trusts a set of signers** (`KNOCK_ATTEST_VERDICT_SIGNERS`), next to its own. The set
+  never counts for the image signature: who judges again does not admit.
+- **A signer that cannot be read is an error**, not an absence: its verdict may be the refusal.
+
+Set aside:
+
+- `timeVerified` as the time of the judgment, which is what SLSA means by it. The age of the findings
+  would need a field of its own, and a reader that knows only SLSA would take old findings for new.
+- A field named by a URI, as the VSA specification asks of an extension. Kyverno 1.20 does not read
+  it. With keys and no log it then kept the admission's `PASSED` and let in an image whose last
+  verdict was `FAILED`: we tried it.
+- A timestamp authority for every deployment. It gives the same order, but needs one more service
+  where knock signs with a key and no log.
+- A `FAILED` that always wins. A corrected playbook could then never accept the image again.
+
+## Consequences
+
+- A refusal reaches every reader that trusts the orchestrator's key. A reader that does not still
+  sees the verdict of the admission: the key must be deployed before the first re-judgment.
+- `timestamp` is not a SLSA field. Consumers of a VSA must ignore fields they do not know.
+- The clocks of the signers decide the order: they must agree to less than the time between an
+  admission and a re-judgment.
+- The Kyverno example needs 1.20, and becomes an `ImageValidatingPolicy`.
+- The result of `knock attach --fail-on` has the same predicate type. Signed last, it makes that
+  Kyverno policy refuse the image, never accept it. `knock verify` tells the two apart.
+- The report of a re-judgment is cited by its digest and is not attested: the orchestrator keeps it.
+
+Full change: [openspec/changes/sign-a-rejudgment](../../../openspec/changes/sign-a-rejudgment/proposal.md).

@@ -8,6 +8,7 @@ import pytest
 
 from knock.adapters.cosign_cli import CosignAdapter
 from knock.config import AttestSettings
+from knock.errors import CosignError
 
 SUBJECT = "reg.example/app@sha256:" + "c" * 64
 STATEMENT = {
@@ -351,3 +352,43 @@ def test_roster_credentials_reach_cosign_through_a_private_docker_config(monkeyp
     # No roster credentials: cosign keeps its ambient registry config.
     assert calls[1]["env"] is None
     assert calls[2]["env"] is None
+
+
+def _trusting_adapter():
+    from knock.config import VerdictSigner
+
+    return CosignAdapter(
+        AttestSettings(
+            signer="key",
+            key_ref="/tmp/cosign.pub",
+            verdict_signers=[
+                VerdictSigner(key="/tmp/judge.pub"),
+                VerdictSigner(identity="^https://ci/", oidc_issuer="https://issuer"),
+            ],
+        )
+    )
+
+
+def test_trusted_predicates_reads_each_configured_signer(fake_bin_path, tmp_path, monkeypatch):
+    log = tmp_path / "cosign.log"
+    monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
+    monkeypatch.setenv("FAKE_COSIGN_PRED", '{"a": 1}')
+    assert _trusting_adapter().trusted_predicates(SUBJECT, DECLARATIONS) == [{"a": 1}] * 3
+    own, key, identity = log.read_text().splitlines()
+    assert "--key /tmp/cosign.pub" in own
+    assert "--key /tmp/judge.pub --insecure-ignore-tlog=true" in key
+    assert "--certificate-identity-regexp ^https://ci/" in identity
+    assert "--certificate-oidc-issuer https://issuer" in identity and "--key" not in identity
+
+
+@pytest.mark.parametrize("scenario", ["none", "other-type"])
+def test_trusted_predicates_is_empty_when_no_signer_attested(fake_bin_path, monkeypatch, scenario):
+    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", scenario)
+    assert _trusting_adapter().trusted_predicates(SUBJECT, DECLARATIONS) == []
+
+
+def test_trusted_predicates_raises_when_a_signer_cannot_be_read(fake_bin_path, monkeypatch):
+    # its verdict may overrule the others: unread is not absent
+    monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verifyfail")
+    with pytest.raises(CosignError, match="verify-attestation failed"):
+        _trusting_adapter().trusted_predicates(SUBJECT, DECLARATIONS)

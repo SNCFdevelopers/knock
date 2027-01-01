@@ -3,7 +3,12 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from knock.errors import ArtifactAnnotationError, ArtifactBlobPathError, RegctlError
+from knock.errors import (
+    ArtifactAnnotationError,
+    ArtifactBlobPathError,
+    ImageNotFoundError,
+    RegctlError,
+)
 from knock.ports.registry import ImageInfo, Referrer
 
 
@@ -24,6 +29,7 @@ class FakeRegistryPort:
         digests: dict[str, str] | None = None,
         lose_referrers: bool = False,
         fail_annotate: set[str] | None = None,
+        absent: set[str] | None = None,
     ) -> None:
         self._tags = tags or {}
         self._infos = infos or {}
@@ -38,6 +44,7 @@ class FakeRegistryPort:
         self._fail_get = fail_get or set()
         self._fail_annotate = fail_annotate or set()
         self._digests = digests or {}
+        self._absent = absent or set()
         self.listed_tags: list[str] = []
         self.listed_referrers: list[tuple[str, str | None]] = []
         # Journalled like `listed_tags`, and for the same reason: on the git path this
@@ -85,6 +92,8 @@ class FakeRegistryPort:
         self.got_annotations.append(image_ref)
         if image_ref in self._fail_get:
             raise RegctlError(f"fake get_annotations failure for {image_ref}")
+        if image_ref in self._absent:
+            raise ImageNotFoundError(f"fake registry holds no {image_ref}")
         digest = self._digests.get(image_ref) or (
             f"sha256:{hashlib.sha256(image_ref.encode()).hexdigest()}"
         )

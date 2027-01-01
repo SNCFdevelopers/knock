@@ -43,6 +43,10 @@ model {
         description "The verify command: reads knock’s facts for a digest (signed scan attestation, stamp, SBOM referrer) and produces a single exit-0/1 gate verdict."
         technology "Typer"
       }
+      cliSignVerdicts = component "sign-verdicts (Typer)" {
+        description "Thin entrypoint: reads the Rejudgments document and its reports, writes SignedVerdicts."
+        technology "Typer"
+      }
       cliScan = component "scan (Typer)" {
         description "The scan command group (knock-oci[scan] optional extra): reserve, attach, enqueue, reaper sub-commands for the incremental scan pipeline."
         technology "Typer"
@@ -113,6 +117,10 @@ model {
       }
       ucPublisher = component "publisher (Python)" {
         description "The last step of a placement, shared by reconcile and promote: places an image (writes its tag), or admits it (signs the report, the verdict and the image, then writes the tag)."
+        technology "Python"
+      }
+      ucSignVerdicts = component "sign_verdicts (Python)" {
+        description "Signs the verdict of a re-judgment on digests already placed (ADR 0075): checks that the report is about the image or the source it inherits from, then attests one VSA. No copy, no tag, no image signature."
         technology "Python"
       }
       domSchema = domain "policy schema (Pydantic)" {
@@ -330,6 +338,7 @@ model {
   knock.knockCli.cliMain -> knock.knockCli.cliAttach "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliGc "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliVerify "Registers the command [Typer]"
+  knock.knockCli.cliMain -> knock.knockCli.cliSignVerdicts "Registers the command [Typer]"
   knock.knockCli.cliMain -> knock.knockCli.cliScan "Registers the command group (knock-oci[scan]) [Typer]"
   knock.knockCli.cliAudit -> knock.knockCli.cliDi "Builds the composition root [Python]"
   knock.knockCli.cliAudit -> knock.knockCli.ucAudit "Runs the audit [Python]"
@@ -350,7 +359,9 @@ model {
   knock.knockCli.cliGc -> knock.knockCli.ucGc "Runs the gc [Python]"
   knock.knockCli.cliGc -> knock.knockCli.portClock "Reads now() [Protocol]"
   knock.knockCli.cliVerify -> knock.knockCli.cliDi "Builds the composition root [Python]"
+  knock.knockCli.cliSignVerdicts -> knock.knockCli.cliDi "Builds the composition root [Python]"
   knock.knockCli.cliVerify -> knock.knockCli.ucVerify "Runs the gate evaluation [Python]"
+  knock.knockCli.cliSignVerdicts -> knock.knockCli.ucSignVerdicts "Runs the signing [Python]"
   knock.knockCli.cliVerify -> knock.knockCli.portClock "Reads now() [Protocol]"
   knock.knockCli.cliReconcile -> knock.knockCli.cliDi "Builds the composition root [Python]"
   knock.knockCli.cliReconcile -> knock.knockCli.ucLoader "Loads policies [Python]"
@@ -399,6 +410,10 @@ model {
   knock.knockCli.ucVerify -> knock.knockCli.portAttestor "verify-attestation: returns the verified VSA predicates [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.portClock "Reads now() for freshness [Protocol]"
   knock.knockCli.ucVerify -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
+  knock.knockCli.ucSignVerdicts -> knock.knockCli.portRegistry "Checks that the digest is still there [Protocol]"
+  knock.knockCli.ucSignVerdicts -> knock.knockCli.portAttestor "Reads the signed lineage and verdicts, signs the new one [Protocol]"
+  knock.knockCli.ucSignVerdicts -> knock.knockCli.portClock "Dates the signature [Protocol]"
+  knock.knockCli.ucSignVerdicts -> knock.knockCli.ucRegistrySession "Configures TLS/CA + login per registry [Python]"
   knock.knockCli.ucReconcileRegistry -> knock.knockCli.ucPublisher "Hands over each landed image [Python]"
   knock.knockCli.ucPublisher -> knock.knockCli.portRegistry "Writes the tag, last [Protocol]"
   knock.knockCli.ucPublisher -> knock.knockCli.portAttestor "Signs the report, the verdict and the image [Protocol]"

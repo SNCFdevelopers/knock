@@ -4,17 +4,23 @@ A VSA says "this verifier checked this artifact against this policy, at this tim
 this result". It is the one verdict a reader (Kyverno at the cluster, a deployment tool,
 `knock verify --require verdict`) has to know: no knock schema.
 
-Two writers in knock:
+Three writers in knock:
 
 - admission (`reconcile --apply-plan`, `promote`): the orchestrator approved the digest
   on a regis report (`evidence.report`, #376); knock writes a `PASSED` VSA whose policy is
   the playbook the report names, and whose input is the attested report;
+- `knock sign-verdicts`: the orchestrator judged a placed digest again, on a report it kept or
+  on a new one. The VSA says `PASSED` or `FAILED` (#420);
 - `knock attach --fail-on`: the severity threshold is the policy, the attached scan
   report is the input, the result is `PASSED` or `FAILED`. It is no verdict: nobody but
   regis judges (ADR 0072). A reader tells the two apart with `ReadVerdict`.
 
 No expiry field: a reader refuses a VSA whose `timeVerified` is older than it tolerates
-(decided on #389). A re-judgment writes a new VSA; the reader takes the newest.
+(decided on #389).
+
+A re-judgment writes a new VSA next to the old ones, and the last one signed is the verdict.
+`timeVerified` cannot say which: it is the age of the findings, and a playbook replayed on the
+same report does not change them. `timestamp` does (ADR 0071).
 
 Pure: no I/O, no clock. The caller passes the time and the facts.
 """
@@ -43,6 +49,7 @@ TIER_LEVEL_PREFIX = "REGIS_TIER_"
 
 PASSED: Final = "PASSED"
 FAILED: Final = "FAILED"
+VerdictResult = Literal["PASSED", "FAILED"]
 
 
 class VerdictDescriptor(BaseModel):
@@ -80,8 +87,15 @@ class VerificationSummary(BaseModel):
     time_verified: str = Field(
         alias="timeVerified",
         description=(
-            "When the artifact was judged. The verdict has no expiry field: a reader "
-            "refuses one older than it tolerates (knock verify --max-age)."
+            "When the artifact was analyzed: the age of the findings, which judging them again "
+            "does not change. The verdict has no expiry field: a reader refuses one older than "
+            "it tolerates (knock verify --max-age)."
+        ),
+    )
+    timestamp: str = Field(
+        description=(
+            "When knock signed this verdict. Not a SLSA field: it orders the verdicts of one "
+            "digest, and the last one signed wins. Kyverno reads it by this name."
         ),
     )
     resource_uri: str = Field(alias="resourceUri")
@@ -89,7 +103,7 @@ class VerificationSummary(BaseModel):
     input_attestations: list[VerdictDescriptor] = Field(
         default_factory=list, alias="inputAttestations"
     )
-    verification_result: Literal["PASSED", "FAILED"] = Field(alias="verificationResult")
+    verification_result: VerdictResult = Field(alias="verificationResult")
     verified_levels: list[str] = Field(default_factory=list, alias="verifiedLevels")
 
 
@@ -98,6 +112,7 @@ class ReadDescriptor(BaseModel):
 
     uri: str = ""
     name: str = ""
+    digest: dict[str, str] = Field(default_factory=dict)
 
 
 class ReadVerdict(BaseModel):
@@ -109,9 +124,18 @@ class ReadVerdict(BaseModel):
     input_attestations: list[ReadDescriptor] = Field(default=[], alias="inputAttestations")
 
     time_verified: datetime = Field(alias="timeVerified")
-    verification_result: Literal["PASSED", "FAILED"] = Field(alias="verificationResult")
+    signed_at: datetime | None = Field(default=None, alias="timestamp")
+    verification_result: VerdictResult = Field(alias="verificationResult")
     resource_uri: str = Field(default="", alias="resourceUri")
     verified_levels: list[str] = Field(default_factory=list, alias="verifiedLevels")
+
+    @property
+    def order(self) -> tuple[datetime, bool]:
+        """What ranks two verdicts of one digest: the last one signed wins, a refusal on a tie.
+
+        A VSA that does not say when it was signed ranks by its `timeVerified`.
+        """
+        return self.signed_at or self.time_verified, self.verification_result == FAILED
 
     @property
     def rests_on_regis(self) -> bool:
@@ -128,6 +152,11 @@ class ReadVerdict(BaseModel):
     def is_scan_threshold(self) -> bool:
         """The result of `knock attach --fail-on`: a scan compared with a severity."""
         return self.policy.uri.partition("#")[0] == FAIL_ON_POLICY_URI
+
+
+def latest_verdict(verdicts: Iterable[ReadVerdict]) -> ReadVerdict | None:
+    """The verdict that holds: the last one signed (`ReadVerdict.order`)."""
+    return max(verdicts, key=lambda v: v.order, default=None)
 
 
 def resource_uri(repository: str, digest: str) -> str:
@@ -231,20 +260,21 @@ def _report_time(report: Mapping[str, Any], fallback: datetime) -> str:
     return fallback.isoformat()
 
 
-def admission_verdict(
+def report_verdict(
     *,
     report: Mapping[str, Any],
+    result: VerdictResult,
     repository: str,
     digest: str,
     verifier_id: str,
     now: datetime,
     report_attestation: str = "",
 ) -> VerificationSummary:
-    """The `PASSED` VSA of an admission: the orchestrator approved `digest` on `report`.
+    """The VSA of a judgment: the orchestrator accepted or refused `digest` on `report`.
 
-    knock only places what was approved, so it never writes a `FAILED` admission
-    verdict: a refusal leaves no subject in the destination. `report_attestation` is the
-    digest of the report's attestation manifest, when the signer reported it.
+    An admission is always `PASSED`: a refusal leaves no subject in the destination. Only a
+    re-judgment says `FAILED`. `report_attestation` is the digest of the report's attestation
+    manifest, when the signer reported it.
     """
     policy = report_policy(report)
     if policy is None:
@@ -258,11 +288,28 @@ def admission_verdict(
     return VerificationSummary(
         verifier=Verifier(id=verifier_id, version=report_versions(report)),
         timeVerified=_report_time(report, now),
+        timestamp=now.isoformat(),
         resourceUri=resource_uri(repository, digest),
         policy=policy,
         inputAttestations=[report_input],
-        verificationResult=PASSED,
-        verifiedLevels=[tier_level(tier)] if tier else [],
+        verificationResult=result,
+        verifiedLevels=_levels(result, tier),
+    )
+
+
+def _levels(result: VerdictResult, tier: str | None = None) -> list[str]:
+    """`verifiedLevels`: the tier of a passed verdict, `FAILED` for a failed one (VSA v1)."""
+    if result == FAILED:
+        return [FAILED]
+    return [tier_level(tier)] if tier else []
+
+
+def cites(verdict: ReadVerdict, report: Mapping[str, Any]) -> bool:
+    """Whether `verdict` was reached on `report`, playbook included: the digest covers both."""
+    digest = canonical_digest(dict(report))
+    return any(
+        i.name == REPORT_PREDICATE_TYPE and i.digest.get("sha256") == digest
+        for i in verdict.input_attestations
     )
 
 
@@ -279,12 +326,14 @@ def scan_verdict(
     now: datetime,
 ) -> VerificationSummary:
     """The VSA of `knock attach --fail-on`: the scan report judged against a threshold."""
+    result: VerdictResult = PASSED if passed else FAILED
     return VerificationSummary(
         verifier=Verifier(
             id=verifier_id,
             version={scanner_name: scanner_version} if scanner_name and scanner_version else {},
         ),
         timeVerified=now.isoformat(),
+        timestamp=now.isoformat(),
         resourceUri=resource_uri(repository, digest),
         policy=VerdictDescriptor(uri=f"{FAIL_ON_POLICY_URI}#{fail_on}", name=f"fail-on {fail_on}"),
         inputAttestations=[
@@ -294,7 +343,8 @@ def scan_verdict(
                 name=scanner_name or None,
             )
         ],
-        verificationResult=PASSED if passed else FAILED,
+        verificationResult=result,
+        verifiedLevels=_levels(result),
     )
 
 
@@ -321,11 +371,12 @@ def read_verdicts(predicates: Iterable[Any]) -> list[ReadVerdict]:
             verdict = ReadVerdict.model_validate(predicate)
         except ValidationError:
             continue
-        if verdict.time_verified.tzinfo is None:
-            verdict = verdict.model_copy(
-                update={"time_verified": verdict.time_verified.replace(tzinfo=UTC)}
-            )
-        out.append(verdict)
+        naive = {
+            name: moment.replace(tzinfo=UTC)
+            for name in ("time_verified", "signed_at")
+            if (moment := getattr(verdict, name)) is not None and moment.tzinfo is None
+        }
+        out.append(verdict.model_copy(update=naive) if naive else verdict)
     return out
 
 

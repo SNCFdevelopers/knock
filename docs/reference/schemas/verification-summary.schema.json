@@ -78,8 +78,13 @@
       "$ref": "#/$defs/Verifier"
     },
     "timeVerified": {
-      "description": "When the artifact was judged. The verdict has no expiry field: a reader refuses one older than it tolerates (knock verify --max-age).",
+      "description": "When the artifact was analyzed: the age of the findings, which judging them again does not change. The verdict has no expiry field: a reader refuses one older than it tolerates (knock verify --max-age).",
       "title": "Timeverified",
+      "type": "string"
+    },
+    "timestamp": {
+      "description": "When knock signed this verdict. Not a SLSA field: it orders the verdicts of one digest, and the last one signed wins. Kyverno reads it by this name.",
+      "title": "Timestamp",
       "type": "string"
     },
     "resourceUri": {
@@ -115,6 +120,7 @@
   "required": [
     "verifier",
     "timeVerified",
+    "timestamp",
     "resourceUri",
     "policy",
     "verificationResult"

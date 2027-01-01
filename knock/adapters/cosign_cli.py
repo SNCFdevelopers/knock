@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from knock.config import AttestSettings, RegistryConfig, match_registry_by_host
+from knock.config import AttestSettings, RegistryConfig, VerdictSigner, match_registry_by_host
 from knock.domain.attestation import build_signing_config
 from knock.errors import CosignError
 from knock.ports.attestor import AttestationRef
@@ -221,16 +221,29 @@ class CosignAdapter:
             *self._trust_args(),
         ]
 
+    def _signer_args(self, signer: VerdictSigner) -> list[str]:
+        """Verify as another configured signer, by its public key or its identity."""
+        if signer.key:
+            return ["--key", signer.key, "--insecure-ignore-tlog=true"]
+        return [
+            "--certificate-identity-regexp",
+            signer.identity or "",
+            "--certificate-oidc-issuer",
+            signer.oidc_issuer or "",
+            *self._trust_args(),
+        ]
+
     def _verify_attestation(
-        self, subject_ref: str, predicate_type: str
+        self, subject_ref: str, predicate_type: str, signer: VerdictSigner | None = None
     ) -> subprocess.CompletedProcess[str]:
+        """`signer=None`: this adapter's own signer."""
         with tempfile.TemporaryDirectory(prefix="knock-verify-") as tmp:
             return self._run(
                 [
                     "verify-attestation",
                     "--type",
                     predicate_type,
-                    *self._verify_args(tmp),
+                    *(self._signer_args(signer) if signer else self._verify_args(tmp)),
                     *self._registry_args(subject_ref),
                     subject_ref,
                 ],
@@ -242,6 +255,17 @@ class CosignAdapter:
         if r.returncode != 0:
             return []
         return _parse_predicates(r.stdout)
+
+    def trusted_predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for signer in (None, *self._config.verdict_signers):
+            r = self._verify_attestation(subject_ref, predicate_type, signer)
+            if r.returncode == 0:
+                out += _parse_predicates(r.stdout)
+            elif not any(said in r.stderr for said in _NOTHING_VERIFIED):
+                # A missing key or a registry fault: this signer may have refused the image.
+                raise CosignError(f"cosign verify-attestation failed: {r.stderr.strip()}")
+        return out
 
     def has_attestation(self, subject_ref: str, predicate_type: str) -> bool:
         # cosign prints one DSSE envelope per verified attestation.
@@ -261,6 +285,13 @@ class CosignAdapter:
             )
         return r.returncode == 0 and _has_image_signature_claim(r.stdout)
 
+
+# How cosign v3 says that it read the attestations and that none is the signer's, or none has the
+# type. Checked against v3.1.3; any other failure leaves the question open.
+_NOTHING_VERIFIED = (
+    "no matching attestations",
+    "none of the attestations matched the predicate type",
+)
 
 # cosign v3 `verify` also accepts an attestation-only image (both are sigstore bundles);
 # only the claim type tells an image signature from an attestation.

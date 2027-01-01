@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from knock.domain.admission import JudgedReport, ReportRefusedError
+from knock.domain.admission import JudgedReport, ReportRefusedError, inherited_sources
+from knock.domain.attestation import build_lineage_statement
 
 D = "sha256:" + "a" * 64
 PLAYBOOK = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
@@ -39,3 +40,54 @@ def test_a_report_that_cannot_back_an_admission_is_refused(
     with pytest.raises(ReportRefusedError, match=message) as refused:
         JudgedReport.accept(report, D)
     assert refused.value.reason == reason
+
+
+SOURCE = "sha256:" + "b" * 64
+
+
+def _lineage(steps: list[str], *, transformed: bool = True, remediated: bool = False) -> Any:
+    return build_lineage_statement(
+        subject_name="reg/app:1",
+        subject_digest=D,
+        policy="p",
+        import_name="i",
+        variant="default",
+        source="docker.io/library/app",
+        source_digest=SOURCE,
+        source_tag="1",
+        builder_id="",
+        created="2027-01-01T00:00:00+00:00",
+        transform_version="v",
+        steps=[(s, {}) for s in steps],
+        transformed=transformed,
+        remediation=([("upgradePackages", {})], "1") if remediated else None,
+    )["predicate"]
+
+
+def test_a_copy_inherits_from_its_source() -> None:
+    copy = _lineage([], transformed=False)
+    assert inherited_sources(copies=[copy], rebuilds=[]) == {SOURCE}
+
+
+@pytest.mark.parametrize(
+    ("steps", "remediated", "inherits"),
+    [
+        (["injectCA", "setTimezone"], False, True),
+        (["injectCA", "setUser"], False, False),
+        (["stepOfALaterVersion"], False, False),
+        (["injectCA"], True, False),
+    ],
+    ids=["adds-only", "alters-behavior", "unknown-step", "remediated"],
+)
+def test_only_a_rebuild_that_adds_inherits(
+    steps: list[str], remediated: bool, inherits: bool
+) -> None:
+    rebuild = _lineage(steps, remediated=remediated)
+    expected = {SOURCE} if inherits else set()
+    assert inherited_sources(copies=[], rebuilds=[rebuild]) == expected
+
+
+def test_a_provenance_knock_did_not_write_says_nothing() -> None:
+    other = _lineage(["injectCA"])
+    other["buildDefinition"]["buildType"] = "https://mobyproject.org/buildkit@v1"
+    assert inherited_sources(copies=[{}], rebuilds=[other, {"x": 1}]) == frozenset()

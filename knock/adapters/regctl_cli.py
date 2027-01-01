@@ -11,7 +11,13 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from knock.errors import ArtifactAnnotationError, ArtifactBlobPathError, ConfigError, RegctlError
+from knock.errors import (
+    ArtifactAnnotationError,
+    ArtifactBlobPathError,
+    ConfigError,
+    ImageNotFoundError,
+    RegctlError,
+)
 from knock.ports.registry import ImageInfo, Referrer
 
 # What a resolved manifest digest looks like on stdout. Used by both put_artifact and
@@ -72,6 +78,16 @@ def _says_unknown(error: RegctlError) -> bool:
     """
     said = str(error)
     return "NAME_UNKNOWN" in said or "not known to registry" in said
+
+
+def _says_no_image(error: RegctlError) -> bool:
+    """True when the registry answered that the manifest, or its repository, is unknown.
+
+    On the registry's error code, not the HTTP status: a proxy's 404 page says nothing of the
+    image. Harbor's code is NOT_FOUND.
+    """
+    said = str(error)
+    return _says_unknown(error) or "MANIFEST_UNKNOWN" in said or '"code":"NOT_FOUND"' in said
 
 
 class RegctlAdapter:
@@ -199,7 +215,13 @@ class RegctlAdapter:
             "--format",
             _DIGEST_AND_ANNOTATIONS,
         ]
-        digest, _, body = self._run(args).partition(" ")
+        try:
+            out = self._run(args)
+        except RegctlError as e:
+            if _says_no_image(e):
+                raise ImageNotFoundError(str(e)) from e
+            raise
+        digest, _, body = out.partition(" ")
         if not _DIGEST_RE.fullmatch(digest):
             raise RegctlError(f"regctl manifest get returned no digest for {image_ref}")
         try:

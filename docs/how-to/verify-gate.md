@@ -19,8 +19,8 @@ does not. It never scans, never writes, and never mutates the registry.
 
 | `--require` value | Source | Trust |
 |---|---|---|
-| `verdict` | the **signed** regis verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the newest by `timeVerified` must say `PASSED` and be younger than `--max-age` |
-| `scan-threshold` | the signed result of `knock attach --fail-on`, a SLSA VSA whose policy is the severity | as `verdict`: the newest of its kind must say `PASSED` and be younger than `--max-age` |
+| `verdict` | the **signed** regis verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the last one signed must say `PASSED`, on findings (`timeVerified`) younger than `--max-age` |
+| `scan-threshold` | the signed result of `knock attach --fail-on`, a SLSA VSA whose policy is the severity | as `verdict`: the last one signed of its kind must say `PASSED` and be younger than `--max-age` |
 | `stamp` | manifest annotations | **presence** of `{KNOCK_LABEL_PREFIX}.artifact.type` |
 | `sbom` | OCI referrers | **presence** of an SPDX or CycloneDX referrer |
 | `image-signature` | the artifact's own cosign signature, placed by `reconcile --apply-plan` or `promote` for `admit: true` policies | **signature-verified** via `cosign verify`; the claim type must be `https://sigstore.dev/cosign/sign/v1` |
@@ -69,7 +69,7 @@ knock verify registry.example.com/lib/redis@sha256:abc… \
 ```
 
 The gate fails closed on anything missing or unverifiable: no result, an unverifiable
-signature, a result older than `--max-age`, or a newest result that says `FAILED` all produce
+signature, a result older than `--max-age`, or a last result that says `FAILED` all produce
 exit 1. Neither a verdict nor a scan result has an expiry field: `--max-age` is the reader's rule.
 
 ## 3. Wire it as a Kargo `AnalysisTemplate`
@@ -168,6 +168,21 @@ In key mode, `KNOCK_ATTEST_KEY_REF` points at the public key (file path or KMS r
 understood by cosign). The transparency-log check is skipped automatically when using a key
 (`--insecure-ignore-tlog` is set internally), so air-gapped setups work without a Rekor instance.
 
+### Trust the key that signs re-judgments
+
+An orchestrator that judges placed images again signs with its own key (see
+[Sign the verdict of a re-judgment](sign-a-rejudgment.md)). Name it, or `verify` does not see its
+refusals:
+
+```bash
+export KNOCK_ATTEST_VERDICT_SIGNERS='[{"key": "/etc/knock/orchestrator.pub"}]'
+# keyless: [{"identity": "^https://github.com/your-org/", "oidc_issuer": "https://token.actions.githubusercontent.com"}]
+```
+
+The list adds to `KNOCK_ATTEST_SIGNER` for `verdict` and `scan-threshold`. It never counts for
+`image-signature`. A listed signer that cannot be read, such as a missing key file, is an error
+(exit 2): its verdict may be the refusal.
+
 ## 5. Roster-driven authentication
 
 `knock verify` uses the same `KNOCK_REGISTRIES` roster as all other commands.
@@ -222,7 +237,7 @@ when any fails.
 |------|---------|
 | `0`  | all required facts pass |
 | `1`  | at least one required fact breached, or fail-closed (attestation missing, unverifiable, stale, or unparseable) |
-| `2`  | operational failure (registry unreachable, cosign binary absent, auth error) |
+| `2`  | operational failure (registry unreachable, cosign binary absent, verification key missing, auth error) |
 | `3`  | invalid config (`--require` value unknown, `--max-age` unparseable, roster entry not found) |
 
 Gate-1 is always a clean answer, never an unexpected crash. The tool is fail-closed: a missing

@@ -450,6 +450,7 @@ def test_attest_schema_is_serializable_and_lists_fields() -> None:
         "builder_id",
         "verify_identity",
         "verify_oidc_issuer",
+        "verdict_signers",
     }
 
 
@@ -691,3 +692,24 @@ def test_host_rejects_embedded_whitespace() -> None:
 def test_host_rejects_an_empty_path_segment() -> None:
     with pytest.raises(ValidationError, match="empty path segment"):
         RegistryConfig(host="ghcr.io//acme")
+
+
+@pytest.mark.parametrize(
+    "signer",
+    [
+        {},
+        {"key": "k", "identity": "i", "oidc_issuer": "o"},
+        {"identity": "i"},
+        {"key": "k", "oidc_issuer": "o"},
+    ],
+)
+def test_a_verdict_signer_is_a_key_or_an_identity(signer):
+    from knock.config import VerdictSigner
+
+    with pytest.raises(ValidationError):
+        VerdictSigner.model_validate(signer)
+
+
+def test_verdict_signers_come_from_one_json_var(monkeypatch):
+    monkeypatch.setenv("KNOCK_ATTEST_VERDICT_SIGNERS", '[{"key": "judge.pub"}]')
+    assert [s.key for s in Settings().attest.verdict_signers] == ["judge.pub"]
