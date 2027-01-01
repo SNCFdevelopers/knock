@@ -5,6 +5,7 @@ Read-only: no copy / annotate / put / delete.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import timedelta
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
@@ -13,9 +14,15 @@ from knock.domain.placement_exception import (
     PlacementException,
     read_exceptions,
 )
-from knock.domain.scan.refs import pin_to_digest
+from knock.domain.scan.refs import pin_to_digest, repository_of
 from knock.domain.verdict import VSA_PREDICATE_TYPE, ReadVerdict, read_verdicts
-from knock.domain.verify import Requirement, VerifyReport, evaluate
+from knock.domain.verify import (
+    IdentityRemap,
+    Requirement,
+    VerifyReport,
+    accepted_repositories,
+    evaluate,
+)
 from knock.errors import ConfigError
 from knock.ports.attestor import AttestorPort
 from knock.ports.clock import ClockPort
@@ -50,6 +57,7 @@ def verify_image(
     max_age: timedelta,
     roster: dict[str, RegistryConfig] | None = None,
     registry_override: str | None = None,
+    remap_identity: Sequence[IdentityRemap] = (),
 ) -> VerifyReport:
     roster = roster or {}
     if registry_override is not None:
@@ -93,6 +101,7 @@ def verify_image(
         verdicts=verdicts,
         max_age=max_age,
         now=clock.now(),
+        repositories=accepted_repositories(repository_of(image_ref), remap_identity),
         image_signed=image_signed,
         exceptions=exceptions,
     )

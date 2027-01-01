@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 import re
+from typing import Annotated
+
+from pydantic import Field
+
+# A host, a namespace or a repository: no tag, no trailing slash.
+RepositoryPrefix = Annotated[str, Field(pattern=r"^[^/:@\s]+(:\d+)?(/[^/:@\s]+)*$")]
 
 # The OCI distribution spec's *referrers tag schema*: the fallback a registry without the
 # referrers API uses to store a referrer manifest — tag `<algorithm>-<hex-digest>` derived
@@ -27,12 +33,17 @@ def pin_to_digest(ref: str, digest: str) -> str:
     Handles a registry host with a port (the colon before the last `/` is not a tag
     separator) and an already-digest-pinned ref.
     """
+    return f"{repository_of(ref)}@{digest}"
+
+
+def repository_of(ref: str) -> str:
+    """`ref` without its tag or digest: `host:5000/lib/redis:7` -> `host:5000/lib/redis`."""
     base = ref.split("@", 1)[0]
     slash = base.rfind("/")
     colon = base.rfind(":")
     if colon > slash:  # a `:tag` after the last path separator
         base = base[:colon]
-    return f"{base}@{digest}"
+    return base
 
 
 def registry_host(ref: str) -> str | None:

@@ -1,10 +1,18 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from pydantic import ValidationError
 
 from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.verdict import FAIL_ON_POLICY_URI, read_verdicts
-from knock.domain.verify import Requirement, evaluate, parse_duration, parse_requirements
+from knock.domain.verify import (
+    IdentityRemap,
+    Requirement,
+    accepted_repositories,
+    evaluate,
+    parse_duration,
+    parse_requirements,
+)
 from knock.errors import ConfigError
 
 
@@ -44,6 +52,9 @@ def test_parse_requirements_rejects_unknown():
 NOW = datetime(2026, 6, 24, 12, 0, 0, tzinfo=UTC)
 
 
+REPOSITORY = "reg.example/team/app"
+
+
 def _eval(reqs, **kw):
     base = dict(
         stamp_present=False,
@@ -51,6 +62,7 @@ def _eval(reqs, **kw):
         verdicts=[],
         max_age=timedelta(days=7),
         now=NOW,
+        repositories=(REPOSITORY,),
     )
     base.update(kw)
     return evaluate(requirements=reqs, **base)
@@ -87,10 +99,11 @@ SCAN = {
 }
 
 
-def _vsa(at, result="PASSED", levels=None, kind=REGIS):
+def _vsa(at, result="PASSED", levels=None, kind=REGIS, repository=REPOSITORY):
     (verdict,) = read_verdicts(
         [
             {
+                "resourceUri": f"oci://{repository}@sha256:{'a' * 64}",
                 "timeVerified": at,
                 "verificationResult": result,
                 "verifiedLevels": levels or [],
@@ -215,3 +228,68 @@ def test_a_vsa_of_neither_kind_answers_neither(kind):
     vsa = _vsa("2026-06-24T11:00:00+00:00", kind=kind)
     report = _eval({Requirement.verdict, Requirement.scan_threshold}, verdicts=[vsa])
     assert [o.passed for o in report.outcomes] == [False, False]
+
+
+# --- the repository a verdict names (#439) ---
+
+OTHER = "reg.example/team/redis"
+
+
+def test_a_verdict_that_names_another_repository_is_refused_with_both_names():
+    for requirement, kind in (
+        (Requirement.verdict, REGIS),
+        (Requirement.scan_threshold, SCAN),
+    ):
+        v = _vsa("2026-06-24T11:00:00+00:00", kind=kind, repository=OTHER)
+        out = _eval({requirement}, verdicts=[v]).outcomes[0]
+        assert out.passed is False
+        assert OTHER in out.detail and REPOSITORY in out.detail
+
+
+def test_only_the_verdict_that_wins_has_to_name_the_repository():
+    here = _vsa("2026-06-24T11:00:00+00:00")
+    earlier = _vsa("2026-06-24T10:00:00+00:00", repository=OTHER)
+    later = _vsa("2026-06-24T11:30:00+00:00", repository=OTHER)
+    assert _eval({Requirement.verdict}, verdicts=[here, earlier]).passed is True
+    assert _eval({Requirement.verdict}, verdicts=[here, later]).passed is False
+
+
+def test_a_repository_whose_name_starts_the_same_is_another_one():
+    v = _vsa("2026-06-24T11:00:00+00:00", repository=REPOSITORY + "-debug")
+    assert _eval({Requirement.verdict}, verdicts=[v]).passed is False
+
+
+@pytest.mark.parametrize("uri", [None, "", "reg.example/team/app@sha256:aa", "https://x/y@z"])
+def test_a_verdict_that_names_no_repository_is_refused(uri):
+    vsa = {"timeVerified": "2026-06-24T11:00:00Z", "verificationResult": "PASSED", **REGIS}
+    (v,) = read_verdicts([vsa if uri is None else {**vsa, "resourceUri": uri}])
+    out = _eval({Requirement.verdict}, verdicts=[v]).outcomes[0]
+    assert out.passed is False and "names no repository" in out.detail
+
+
+def test_without_a_remap_only_the_name_read_is_accepted():
+    assert accepted_repositories(REPOSITORY, []) == (REPOSITORY,)
+
+
+def test_a_replica_also_accepts_the_name_its_prefix_stands_for():
+    remaps = [IdentityRemap(prefix="mirror.example:5000/cache", signed_prefix="reg.example")]
+    assert accepted_repositories("mirror.example:5000/cache/team/app", remaps) == (
+        "mirror.example:5000/cache/team/app",
+        "reg.example/team/app",
+    )
+    # A prefix stops at a `/`, and may be the whole repository.
+    assert accepted_repositories("mirror.example:5000/cached/app", remaps) == (
+        "mirror.example:5000/cached/app",
+    )
+    whole = [IdentityRemap(prefix="mirror.example/redis", signed_prefix="reg.example/lib/redis")]
+    assert "reg.example/lib/redis" in accepted_repositories("mirror.example/redis", whole)
+
+
+@pytest.mark.parametrize(
+    "bad", ["", "reg.example/", "oci://reg.example", "reg.example/app:1", "reg.example/a@sha256:b"]
+)
+def test_a_remap_takes_repository_prefixes_only(bad):
+    with pytest.raises(ValidationError):
+        IdentityRemap(prefix=bad, signed_prefix="reg.example")
+    with pytest.raises(ValidationError):
+        IdentityRemap(prefix="reg.example", signed_prefix=bad)

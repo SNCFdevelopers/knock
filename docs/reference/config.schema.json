@@ -75,6 +75,30 @@
       "title": "DeletionMode",
       "type": "string"
     },
+    "IdentityRemap": {
+      "additionalProperties": false,
+      "description": "A replica, and the name its verdicts were signed under. Same meaning as `remapIdentity` in\ncontainers-policy.json(5): both are a host, a namespace or a repository.",
+      "properties": {
+        "prefix": {
+          "description": "Where images are read, e.g. `mirror.example`.",
+          "pattern": "^[^/:@\\s]+(:\\d+)?(/[^/:@\\s]+)*$",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "signed_prefix": {
+          "description": "What the verdicts name instead, e.g. `registry.example/prod`.",
+          "pattern": "^[^/:@\\s]+(:\\d+)?(/[^/:@\\s]+)*$",
+          "title": "Signed Prefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prefix",
+        "signed_prefix"
+      ],
+      "title": "IdentityRemap",
+      "type": "object"
+    },
     "PackageMirror": {
       "additionalProperties": false,
       "description": "Override URLs for one or more OS package managers during image hardening.",
@@ -471,6 +495,14 @@
         "type": "string"
       },
       "title": "Admit In Place",
+      "type": "array"
+    },
+    "verify_remap_identity": {
+      "description": "JSON list of the replicas `knock verify` reads, each `{\"prefix\": \"<where images are read>\", \"signed_prefix\": \"<what their verdicts name>\"}`. A verdict must name the repository it is read in: name here a registry that replicates another one. Each value is a host, a namespace or a repository. Same meaning as `remapIdentity` in containers-policy.json(5).",
+      "items": {
+        "$ref": "#/$defs/IdentityRemap"
+      },
+      "title": "Verify Remap Identity",
       "type": "array"
     },
     "usage_oracle_cmd": {
