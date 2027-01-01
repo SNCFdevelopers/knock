@@ -18,6 +18,8 @@ summary: >-
 - **BREAKING** `reconcile` refuses an `admit: true` policy without `--plan-out` or `--apply-plan`
   (`ConfigError`, exit 3), dry run included.
 - **BREAKING** `admit: true` on a git source is a validation error.
+- **BREAKING** `knock verify --require verdict` reads only a regis verdict. The VSA of `knock attach
+  --fail-on` moves to `--require scan-threshold`.
 - The attestation backfill attests and never signs.
 
 ## Not in this change

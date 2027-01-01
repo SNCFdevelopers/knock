@@ -30,6 +30,8 @@ exists: under `--apply-plan` and `promote`, knock admits nothing without a repor
   The attestation backfill never signs.
 - **A git-sourced skill is placed, not admitted.** Nothing judges a skill today, so `admit: true`
   on a git source is a validation error, which `knock lint` reports.
+- **A severity threshold is not a verdict.** `knock verify --require verdict` reads only a VSA that
+  names a regis report. The VSA of `knock attach --fail-on` answers `--require scan-threshold`.
 
 Two alternatives were set aside. "Admitted" could mean "placed and signed by knock", as the code
 does today: the signature then proves the passage through knock, not a judgment. It could also mean
@@ -41,6 +43,7 @@ would then again mean two things.
 
 - The image signature alone proves that a verdict exists. Its content is in the SLSA VSA.
 - A registry policy with `admit: true` needs an orchestrator that hands over a report.
+- A re-judgment must name its regis report in `inputAttestations`, or `verdict` ignores it.
 - Turning `admit` on does not sign what is already placed: each image must be judged again.
 - An enforcer that requires knock's signature refuses a knock-placed skill. This reopens when a
   judge for skills exists.

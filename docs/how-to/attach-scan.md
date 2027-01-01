@@ -31,11 +31,11 @@ SARIF as its blob. Re-running `attach` after a fresh scan adds a new referrer (h
 
 ## 3. Sign it (verifiable scan provenance)
 
-With a signer configured and a threshold (`--fail-on`), `knock attach` also signs its verdict
-over the image digest. The verdict is a SLSA Verification Summary Attestation
+With a signer configured and a threshold (`--fail-on`), `knock attach` also signs the result
+over the image digest. The result is a SLSA Verification Summary Attestation
 (`https://slsa.dev/verification_summary/v1`): the threshold is its policy, the raw report referrer
 its input, `PASSED` or `FAILED` its result. This is what lets an admission controller *require* a
-passed verdict. Without `--fail-on` nothing was judged, so nothing is signed.
+passed scan (`knock verify --require scan-threshold`). Without `--fail-on` nothing is signed.
 
 ```bash
 export KNOCK_ATTEST_SIGNER=keyless          # or kms | key
@@ -68,7 +68,7 @@ knock attach registry.example.com/lib/redis:7.2.0 --report scan.sarif.json --fai
 ```
 
 The raw referrer is always attached first. The gate controls the exit code and, with a signer,
-the result of the signed verdict: a breached threshold is signed `FAILED`. With no
+the signed result: a breached threshold is signed `FAILED`. With no
 findings at or above the threshold the command exits 0 (gate passes). Use `--fail-on low` or
 `--fail-on unknown` to catch every finding including unknowns.
 

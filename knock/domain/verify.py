@@ -1,9 +1,10 @@
 """Pure decision logic for `knock verify` — the read-side gate over knock's referrers.
 
 No I/O, no config, no clock of its own: the use case resolves facts (annotations,
-referrers, verified verdicts) and the clock, and passes them in. The `verdict`
-requirement reads SLSA VSAs (#389): the newest one must say `PASSED`, and be younger
-than `--max-age` (a VSA has no expiry field: its reader decides).
+referrers, verified VSAs) and the clock, and passes them in. Two requirements read SLSA
+VSAs (#389), each its own kind: `verdict` the ones that rest on a regis report,
+`scan-threshold` the ones `knock attach --fail-on` signs. The newest of the kind must say
+`PASSED`, and be younger than `--max-age` (a VSA has no expiry field: its reader decides).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from knock.errors import ConfigError
 class Requirement(enum.StrEnum):
     stamp = "stamp"
     verdict = "verdict"
+    scan_threshold = "scan-threshold"
     sbom = "sbom"
     image_signature = "image-signature"
 
@@ -91,30 +93,30 @@ def _signature_outcome(signed: bool) -> RequirementOutcome:
     )
 
 
-def _verdict_outcome(
-    verdicts: list[ReadVerdict], max_age: timedelta, now: datetime
+def _vsa_outcome(
+    requirement: Requirement, verdicts: list[ReadVerdict], max_age: timedelta, now: datetime
 ) -> RequirementOutcome:
+    """The newest VSA of one kind; `verdicts` holds no other."""
+    label = requirement.value
     if not verdicts:
-        return RequirementOutcome(Requirement.verdict, False, "no verifiable verdict (VSA)")
+        return RequirementOutcome(requirement, False, f"no verifiable {label} (VSA)")
     # A re-judgment writes a new VSA and keeps the old one: the newest is the verdict.
     newest = max(verdicts, key=lambda v: v.time_verified)
     age = now - newest.time_verified
     if newest.verification_result != PASSED:
-        return RequirementOutcome(
-            Requirement.verdict, False, f"verdict {newest.verification_result}"
-        )
+        return RequirementOutcome(requirement, False, f"{label} {newest.verification_result}")
     if age > max_age:
         return RequirementOutcome(
-            Requirement.verdict,
+            requirement,
             False,
-            f"verdict reached {int(age.total_seconds())}s ago > "
+            f"{label} reached {int(age.total_seconds())}s ago > "
             f"{int(max_age.total_seconds())}s allowed",
         )
     levels = f" ({', '.join(newest.verified_levels)})" if newest.verified_levels else ""
     return RequirementOutcome(
-        Requirement.verdict,
+        requirement,
         True,
-        f"verdict PASSED{levels}, reached {int(age.total_seconds())}s ago",
+        f"{label} PASSED{levels}, reached {int(age.total_seconds())}s ago",
     )
 
 
@@ -132,7 +134,11 @@ def evaluate(
     if Requirement.stamp in requirements:
         outcomes.append(_stamp_outcome(stamp_present))
     if Requirement.verdict in requirements:
-        outcomes.append(_verdict_outcome(verdicts, max_age, now))
+        judged = [v for v in verdicts if v.rests_on_regis]
+        outcomes.append(_vsa_outcome(Requirement.verdict, judged, max_age, now))
+    if Requirement.scan_threshold in requirements:
+        scans = [v for v in verdicts if v.is_scan_threshold]
+        outcomes.append(_vsa_outcome(Requirement.scan_threshold, scans, max_age, now))
     if Requirement.sbom in requirements:
         outcomes.append(_sbom_outcome(sbom_present))
     if Requirement.image_signature in requirements:

@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from knock.domain.verdict import read_verdicts
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE
+from knock.domain.verdict import FAIL_ON_POLICY_URI, read_verdicts
 from knock.domain.verify import Requirement, evaluate, parse_duration, parse_requirements
 from knock.errors import ConfigError
 
@@ -79,7 +80,14 @@ def test_evaluate_combines_requirements():
     assert {o.requirement for o in report.outcomes} == {Requirement.stamp, Requirement.sbom}
 
 
-def _vsa(at, result="PASSED", levels=None):
+REGIS = {"inputAttestations": [{"name": REPORT_PREDICATE_TYPE, "digest": {"sha256": "a"}}]}
+SCAN = {
+    "policy": {"uri": f"{FAIL_ON_POLICY_URI}#high"},
+    "inputAttestations": [{"uri": "oci://reg/app@sha256:scan", "name": "trivy"}],
+}
+
+
+def _vsa(at, result="PASSED", levels=None, kind=REGIS):
     (verdict,) = read_verdicts(
         [
             {
@@ -87,6 +95,7 @@ def _vsa(at, result="PASSED", levels=None):
                 "verificationResult": result,
                 "verifiedLevels": levels or [],
                 "policy": {"uri": "oci://reg/playbooks/std"},
+                **kind,
             }
         ]
     )
@@ -139,3 +148,32 @@ def test_image_signature_passes_only_when_signed():
     assert _eval({Requirement.image_signature}, image_signed=True).passed is True
     out = _eval({Requirement.image_signature}, image_signed=False).outcomes[0]
     assert out.passed is False and "image signature" in out.detail
+
+
+def test_a_scan_threshold_is_not_a_verdict():
+    scan = _vsa("2026-06-24T11:00:00+00:00", kind=SCAN)
+    assert _eval({Requirement.verdict}, verdicts=[scan]).passed is False
+    assert _eval({Requirement.scan_threshold}, verdicts=[scan]).passed is True
+
+
+def test_a_verdict_is_not_a_scan_threshold():
+    verdict = _vsa("2026-06-24T11:00:00+00:00")
+    out = _eval({Requirement.scan_threshold}, verdicts=[verdict]).outcomes[0]
+    assert out.passed is False and "no verifiable scan-threshold" in out.detail
+
+
+def test_a_newer_scan_does_not_hide_a_failed_verdict():
+    failed = _vsa("2026-06-24T10:00:00+00:00", result="FAILED")
+    scan = _vsa("2026-06-24T11:00:00+00:00", kind=SCAN)
+    report = _eval({Requirement.verdict, Requirement.scan_threshold}, verdicts=[failed, scan])
+    assert {o.requirement: o.passed for o in report.outcomes} == {
+        Requirement.verdict: False,
+        Requirement.scan_threshold: True,
+    }
+
+
+@pytest.mark.parametrize("kind", [{}, {"policy": {"uri": f"{FAIL_ON_POLICY_URI}-other"}}])
+def test_a_vsa_of_neither_kind_answers_neither(kind):
+    vsa = _vsa("2026-06-24T11:00:00+00:00", kind=kind)
+    report = _eval({Requirement.verdict, Requirement.scan_threshold}, verdicts=[vsa])
+    assert [o.passed for o in report.outcomes] == [False, False]

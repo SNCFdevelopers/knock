@@ -8,7 +8,7 @@ does not. It never scans, never writes, and never mutates the registry.
 > [!NOTE]
 > **The division of labour**
 >
-> `reconcile`, `promote` and `attach --fail-on` **write** the verdict (sign and publish it).
+> `reconcile --apply-plan` and `promote` **write** the verdict; `attach --fail-on` writes the scan threshold's result.
 > `verify` **reads** it.
 > The gate lives at the point where a promotion or a CI step needs a binary answer; the scan itself
 > lives upstream where the scanner runs.
@@ -19,12 +19,16 @@ does not. It never scans, never writes, and never mutates the registry.
 
 | `--require` value | Source | Trust |
 |---|---|---|
-| `verdict` | the **signed** verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the newest by `timeVerified` must say `PASSED` and be younger than `--max-age` |
+| `verdict` | the **signed** regis verdict, a SLSA VSA (`https://slsa.dev/verification_summary/v1`) | **signature-verified** via cosign; the newest by `timeVerified` must say `PASSED` and be younger than `--max-age` |
+| `scan-threshold` | the signed result of `knock attach --fail-on`, a SLSA VSA whose policy is the severity | as `verdict`: the newest of its kind must say `PASSED` and be younger than `--max-age` |
 | `stamp` | manifest annotations | **presence** of `{KNOCK_LABEL_PREFIX}.artifact.type` |
 | `sbom` | OCI referrers | **presence** of an SPDX or CycloneDX referrer |
 | `image-signature` | the artifact's own cosign signature, placed by `reconcile --apply-plan` or `promote` for `admit: true` policies | **signature-verified** via `cosign verify`; the claim type must be `https://sigstore.dev/cosign/sign/v1` |
 
-Use `--require verdict,stamp,sbom,image-signature` to require all four; any comma-separated
+A scan threshold is not a verdict: a VSA counts as `verdict` only when `inputAttestations` names a
+regis report (`https://regis.dev/predicate/report/v1`). Neither kind can hide or replace the other.
+
+Use `--require verdict,scan-threshold,stamp,sbom,image-signature` to require all five; any comma-separated
 subset is valid.
 
 > [!CAUTION]
@@ -43,7 +47,7 @@ subset is valid.
 > (ADR 0072). Only `--require stamp` applies to it: `image-signature`, `sbom` and `verdict` fail
 > closed.
 
-## 2. Gate a CI step on a signed verdict
+## 2. Gate a CI step on a signed scan result
 
 An image admitted by `reconcile --apply-plan` or `promote` already carries its verdict. For a CI scan, judge
 it with `knock attach --fail-on`, then call `knock verify` to gate the next step:
@@ -52,7 +56,7 @@ it with `knock attach --fail-on`, then call `knock verify` to gate the next step
 # 1. Scan (run your scanner; example with Trivy)
 trivy image --format sarif --output scan.sarif.json registry.example.com/lib/redis@sha256:abc…
 
-# 2. Attach and judge (sign and publish the verdict — needs KNOCK_ATTEST_SIGNER)
+# 2. Attach and judge (sign and publish the result — needs KNOCK_ATTEST_SIGNER)
 export KNOCK_ATTEST_SIGNER=keyless
 export KNOCK_ATTEST_FULCIO_URL=https://fulcio.corp
 export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
@@ -60,13 +64,13 @@ knock attach registry.example.com/lib/redis@sha256:abc… --report scan.sarif.js
 
 # 3. Gate (exit 0 = pass, 1 = fail)
 knock verify registry.example.com/lib/redis@sha256:abc… \
-  --require verdict \
+  --require scan-threshold \
   --max-age 7d
 ```
 
-The gate fails closed on anything missing or unverifiable: no verdict, an unverifiable
-signature, a verdict older than `--max-age`, or a newest verdict that says `FAILED` all produce
-exit 1. A verdict has no expiry field: `--max-age` is the reader's rule.
+The gate fails closed on anything missing or unverifiable: no result, an unverifiable
+signature, a result older than `--max-age`, or a newest result that says `FAILED` all produce
+exit 1. Neither a verdict nor a scan result has an expiry field: `--max-age` is the reader's rule.
 
 ## 3. Wire it as a Kargo `AnalysisTemplate`
 
@@ -221,12 +225,12 @@ when any fails.
 | `2`  | operational failure (registry unreachable, cosign binary absent, auth error) |
 | `3`  | invalid config (`--require` value unknown, `--max-age` unparseable, roster entry not found) |
 
-Gate-1 is always a clean verdict, never an unexpected crash. The tool is fail-closed: a missing
+Gate-1 is always a clean answer, never an unexpected crash. The tool is fail-closed: a missing
 or unverifiable attestation is a gate failure (exit 1), not an error (exit 2).
 
 ## 8. Limiting scope
 
-`--require verdict` needs `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
+`--require verdict` and `--require scan-threshold` need `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
 `--require sbom` do not (they are presence checks, not signature verifications).
 
 `--require stamp` also needs a non-empty `KNOCK_LABEL_PREFIX` (the default is `io.knock`).

@@ -49,10 +49,11 @@ identity and the OIDC issuer in a log that anyone can read and nobody can delete
 
 The **same signer** also covers the **`knock attach` path**: with `KNOCK_ATTEST_SIGNER` set and a
 threshold (`--fail-on`), each ingested scan is attached as the raw SARIF referrer *and* judged.
-The verdict is signed over the image digest as a [verdict](#the-admission-verdict) whose policy
-is the threshold. A downstream admission controller can then *require* a passed verdict, not
-merely read an annotation. A copy with no scan carries its signed `dependency/v1` lineage and its
-SBOM, no verdict.
+The result is signed over the image digest, in the same format as a
+[verdict](#the-admission-verdict), with the threshold as its policy. It is not a verdict: `knock
+verify` reads it as `scan-threshold`. A downstream admission controller can then *require* a passed
+result, not merely read an annotation. A copy with no scan carries its signed `dependency/v1` lineage and its
+SBOM, no scan result.
 
 The **same signer** also covers the **SBOM** on every placed image: with `KNOCK_ATTEST_SIGNER` set,
 each attached SBOM is *also* emitted as a signed in-toto attestation over the image digest, with the

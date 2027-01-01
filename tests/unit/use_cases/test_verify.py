@@ -26,7 +26,11 @@ def test_verify_verdict_green():
 
     vsa = {
         "predicateType": "https://slsa.dev/verification_summary/v1",
-        "predicate": {"timeVerified": "2026-06-24T11:00:00+00:00", "verificationResult": "PASSED"},
+        "predicate": {
+            "timeVerified": "2026-06-24T11:00:00+00:00",
+            "verificationResult": "PASSED",
+            "inputAttestations": [{"name": "https://regis.dev/predicate/report/v1"}],
+        },
     }
     attestor = FakeAttestor(statements={REF: [vsa]})
     report = verify_image(

@@ -8,6 +8,8 @@ Proposed
 
 Builds on [70. knock attests the regis report an admission was judged on](0070-attest-the-admission-report.md).
 Supersedes the `scan/v1` predicate of `knock attach`.
+Amended by [72. Only a judged artifact is admitted](0072-only-a-judged-artifact-is-admitted.md):
+a severity threshold is read as `scan-threshold`, not as a verdict.
 
 ## Context
 

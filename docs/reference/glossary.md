@@ -103,4 +103,4 @@ An external command configured via `KNOCK_USAGE_ORACLE_CMD` that `knock purge` c
 
 ### verdict
 
-What regis says of one image, by digest, against one playbook: the tier reached and the result of each rule. knock judges nothing. At admission it signs an attestation of the verdict, a SLSA Verification Summary Attestation that says `PASSED`, because knock only places what was accepted. `knock attach --fail-on` signs the same type of attestation for a severity threshold, which is not a regis verdict. See [The admission verdict](../explanation/attestations.md#the-admission-verdict).
+What regis says of one image, by digest, against one playbook: the tier reached and the result of each rule. knock judges nothing. At admission it signs an attestation of the verdict, a SLSA Verification Summary Attestation that says `PASSED`, because knock only places what was accepted. `knock attach --fail-on` signs the same type of attestation for a severity threshold, which is not a verdict: `knock verify` reads it as `scan-threshold`. See [The admission verdict](../explanation/attestations.md#the-admission-verdict).
