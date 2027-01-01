@@ -33,6 +33,13 @@ neither `timeVerified` nor any URI.
 - **knock gives the time, not the orchestrator**, which cannot date a decision before another.
 - **`knock sign-verdicts` signs re-judgments**, in a batch, on digests already placed. It copies,
   tags and stamps nothing, and does not sign the image.
+- **A re-judgment confirms or withdraws an admission, it never replaces one** (issue #428).
+  `PASSED` is signed only on an image that carries the admission signature. Otherwise the entry is
+  refused (`not-admitted`). `FAILED` can be signed on any placed image.
+- **`KNOCK_ATTEST_ADMISSION_SIGNER` names who admits**, where knock runs with another key. The image
+  signature is checked against that signer only. Without it, knock checks against its own.
+- **The report of a re-judgment is attested on the image**, before the verdict that cites it, as at
+  the admission (ADR 0070). A report that a trusted signer already attested is not attested again.
 - **The report must be about the image**: about its digest, or about a source whose verdict it
   inherits (ADR 0072). That link is read in the signed lineage, not in the annotations, which whoever
   can push an image can write.
@@ -49,6 +56,8 @@ Set aside:
   verdict was `FAILED`: we tried it.
 - A timestamp authority for every deployment. It gives the same order, but needs one more service
   where knock signs with a key and no log.
+- The report cited and not attested, as this ADR first said. What justified the change then stayed
+  with the orchestrator, and no reader of the image could check it.
 - A `FAILED` that always wins. A corrected playbook could then never accept the image again.
 
 ## Consequences
@@ -61,6 +70,12 @@ Set aside:
 - The Kyverno example needs 1.20, and becomes an `ImageValidatingPolicy`.
 - The result of `knock attach --fail-on` has the same predicate type. Signed last, it makes that
   Kyverno policy refuse the image, never accept it. `knock verify` tells the two apart.
-- The report of a re-judgment is cited by its digest and is not attested: the orchestrator keeps it.
+- An image carries one report per re-judgment made on a new report or under a new playbook. The
+  last verdict names its own by digest.
+- cosign writes `7.0` as `7` in what it signs. The digest of a report is taken after the same
+  change, so that it is also the digest of the attested predicate.
+- This check binds `sign-verdicts`, not the holder of the key, who can sign a verdict with cosign. A
+  reader must ask for the admission signature too (issue #429).
 
-Full change: [openspec/changes/sign-a-rejudgment](../../../openspec/changes/sign-a-rejudgment/proposal.md).
+Full changes: [openspec/changes/sign-a-rejudgment](../../../openspec/changes/sign-a-rejudgment/proposal.md)
+and [openspec/changes/rejudge-only-what-was-admitted](../../../openspec/changes/rejudge-only-what-was-admitted/proposal.md).

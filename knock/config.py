@@ -180,8 +180,9 @@ class PackageMirror(BaseModel):
         return self
 
 
-class VerdictSigner(BaseModel):
-    """A signer whose verdicts and lineage knock trusts next to its own: a key, or an identity."""
+class TrustedSigner(BaseModel):
+    """A signer other than `KNOCK_ATTEST_SIGNER` whose signatures knock reads: a key, or an
+    identity."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -197,9 +198,9 @@ class VerdictSigner(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _key_or_identity(self) -> VerdictSigner:
+    def _key_or_identity(self) -> TrustedSigner:
         if bool(self.key) == bool(self.identity):
-            raise ValueError("a verdict signer needs exactly one of key | identity")
+            raise ValueError("a trusted signer needs exactly one of key | identity")
         if bool(self.identity) != bool(self.oidc_issuer):
             raise ValueError("identity and oidc_issuer must be set together")
         return self
@@ -275,7 +276,12 @@ class AttestSettings(BaseModel):
     verify_oidc_issuer: str = Field(
         default="", description="Keyless verify: cosign --certificate-oidc-issuer."
     )
-    verdict_signers: list[VerdictSigner] = Field(
+    admission_signer: TrustedSigner | None = Field(
+        default=None,
+        description="Who signs the images at admission, when it is not this signer. Also trusted "
+        "for verdicts and lineage.",
+    )
+    verdict_signers: list[TrustedSigner] = Field(
         default_factory=list,
         description="Signers trusted next to this one for verdicts and lineage, never for the "
         "image signature.",
@@ -433,7 +439,17 @@ class Settings(BaseSettings):
         default="", description="Keyless verify OIDC issuer (KNOCK_ATTEST_VERIFY_OIDC_ISSUER)."
     )
 
-    attest_verdict_signers: list[VerdictSigner] = Field(
+    attest_admission_signer: TrustedSigner | None = Field(
+        default=None,
+        description=(
+            "JSON object naming who signs the images at admission, when it is not "
+            '`KNOCK_ATTEST_SIGNER`: `{"key": "<public key file or KMS URI>"}` or '
+            '`{"identity": "<regexp>", "oidc_issuer": "<URL>"}`. Set it where `knock '
+            "sign-verdicts` runs with the key of whoever judges again. The image signature is then "
+            "checked against this signer only, and its verdicts and lineage are trusted too."
+        ),
+    )
+    attest_verdict_signers: list[TrustedSigner] = Field(
         default_factory=list,
         description=(
             "JSON list of the signers trusted next to `KNOCK_ATTEST_SIGNER`, each "
@@ -457,6 +473,7 @@ class Settings(BaseSettings):
             builder_id=self.attest_builder_id,
             verify_identity=self.attest_verify_identity,
             verify_oidc_issuer=self.attest_verify_oidc_issuer,
+            admission_signer=self.attest_admission_signer,
             verdict_signers=self.attest_verdict_signers,
         )
 

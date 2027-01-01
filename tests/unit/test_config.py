@@ -450,6 +450,7 @@ def test_attest_schema_is_serializable_and_lists_fields() -> None:
         "builder_id",
         "verify_identity",
         "verify_oidc_issuer",
+        "admission_signer",
         "verdict_signers",
     }
 
@@ -704,10 +705,17 @@ def test_host_rejects_an_empty_path_segment() -> None:
     ],
 )
 def test_a_verdict_signer_is_a_key_or_an_identity(signer):
-    from knock.config import VerdictSigner
+    from knock.config import TrustedSigner
 
     with pytest.raises(ValidationError):
-        VerdictSigner.model_validate(signer)
+        TrustedSigner.model_validate(signer)
+
+
+def test_the_admission_signer_comes_from_one_json_var(monkeypatch):
+    assert Settings().attest.admission_signer is None
+    monkeypatch.setenv("KNOCK_ATTEST_ADMISSION_SIGNER", '{"key": "admission.pub"}')
+    signer = Settings().attest.admission_signer
+    assert signer is not None and signer.key == "admission.pub"
 
 
 def test_verdict_signers_come_from_one_json_var(monkeypatch):

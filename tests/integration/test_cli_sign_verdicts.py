@@ -7,6 +7,8 @@ import pytest
 from typer.testing import CliRunner
 
 from knock.cli.main import app
+from knock.domain.admission_report import REPORT_PREDICATE_TYPE
+from knock.domain.verdict import VSA_PREDICATE_TYPE
 from knock.errors import ConfigError
 
 D = "sha256:" + "a" * 64
@@ -20,6 +22,9 @@ ENTRY = {
     "result": "FAILED",
     "evidence": {"report": "reports/r.json"},
 }
+
+
+NOT_ADMITTED = "the image carries no admission signature: only an admission can accept it"
 
 
 def _invoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: object):
@@ -48,7 +53,21 @@ def test_signs_and_writes_what_it_did(tmp_path, monkeypatch, fake_bin_path) -> N
     }
     assert result.stdout.startswith("signed")
     signing = [line for line in log.read_text().splitlines() if not line.startswith("verify")]
-    assert len(signing) == 1 and signing[0].startswith("attest ")
+    assert [line.split()[:4] for line in signing] == [
+        ["attest", "--yes", "--type", kind] for kind in (REPORT_PREDICATE_TYPE, VSA_PREDICATE_TYPE)
+    ]
+
+
+def test_says_why_a_pass_is_refused(tmp_path, monkeypatch, fake_bin_path) -> None:
+    monkeypatch.setenv("FAKE_COSIGN_SIGVERIFY_SCENARIO", "none")
+    result = _invoke(tmp_path, monkeypatch, {"entries": [{**ENTRY, "result": "PASSED"}]})
+    assert result.exit_code == 1
+    (entry,) = json.loads((tmp_path / "out.json").read_text())["entries"]
+    assert (entry["status"], entry["reason"], entry["message"]) == (
+        "refused",
+        "not-admitted",
+        NOT_ADMITTED,
+    )
 
 
 def test_refuses_a_document_it_cannot_read(tmp_path, monkeypatch, fake_bin_path) -> None:

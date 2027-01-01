@@ -30,7 +30,8 @@ class AttestorPort(Protocol):
         ...
 
     def trusted_predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
-        """`predicates`, signed by this signer or by a configured verdict signer.
+        """`predicates`, signed by this signer, the admission signer or a configured
+        verdict signer.
 
         Raises when the attestations of one signer could not be read: what it says may
         overrule the others, so an unread signer is never an absent one."""
@@ -46,9 +47,10 @@ class AttestorPort(Protocol):
         ...
 
     def verify_signature(self, subject_ref: str) -> bool:
-        """True iff `subject_ref` carries a verified *image* signature.
+        """True iff `subject_ref` carries a verified *image* signature by the admission signer:
+        the one configured as such, else this signer. A verdict signer never counts.
 
         An attestation alone must not count (cosign v3 stores both as the same bundle type).
-        False = cosign ran, nothing verifiable (fail-closed). Raises only when cosign cannot run.
+        False = cosign read the image and found none. Raises when it could not tell.
         """
         ...

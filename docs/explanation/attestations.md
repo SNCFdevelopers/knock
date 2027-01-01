@@ -108,10 +108,12 @@ tolerates (`knock verify --require verdict --max-age`). See the
 ### The verdict of a re-judgment
 
 An orchestrator can judge a placed image again, for example when a playbook changed. It hands knock
-the placed digest, the report and the result, and `knock sign-verdicts` signs a new verdict,
-`PASSED` or `FAILED`, next to the ones the digest carries. The image, its tag and its signature do
+the placed digest, the report and the result. `knock sign-verdicts` signs the report, then a new
+verdict that cites it, `PASSED` or `FAILED`, next to the ones the digest carries. The image, its tag and its signature do
 not change.
 
+- **A re-judgment confirms or withdraws an admission**, and never replaces one. knock signs `PASSED`
+  only on an image that carries the admission signature, and `FAILED` on any placed image.
 - **The last verdict signed wins**, by `timestamp`. `timeVerified` cannot order them: a playbook
   replayed on the report of the admission gives the same one.
 - **The age is still the age of the findings.** Judging again without a new analysis does not make a

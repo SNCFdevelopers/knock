@@ -211,9 +211,9 @@
       "title": "RegistryConfig",
       "type": "object"
     },
-    "VerdictSigner": {
+    "TrustedSigner": {
       "additionalProperties": false,
-      "description": "A signer whose verdicts and lineage knock trusts next to its own: a key, or an identity.",
+      "description": "A signer other than `KNOCK_ATTEST_SIGNER` whose signatures knock reads: a key, or an\nidentity.",
       "properties": {
         "key": {
           "anyOf": [
@@ -255,7 +255,7 @@
           "title": "Oidc Issuer"
         }
       },
-      "title": "VerdictSigner",
+      "title": "TrustedSigner",
       "type": "object"
     }
   },
@@ -444,10 +444,22 @@
       "title": "Attest Verify Oidc Issuer",
       "type": "string"
     },
+    "attest_admission_signer": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TrustedSigner"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "JSON object naming who signs the images at admission, when it is not `KNOCK_ATTEST_SIGNER`: `{\"key\": \"<public key file or KMS URI>\"}` or `{\"identity\": \"<regexp>\", \"oidc_issuer\": \"<URL>\"}`. Set it where `knock sign-verdicts` runs with the key of whoever judges again. The image signature is then checked against this signer only, and its verdicts and lineage are trusted too."
+    },
     "attest_verdict_signers": {
       "description": "JSON list of the signers trusted next to `KNOCK_ATTEST_SIGNER`, each `{\"key\": \"<public key file or KMS URI>\"}` or `{\"identity\": \"<regexp>\", \"oidc_issuer\": \"<URL>\"}`. `knock verify` reads their verdicts, and `knock sign-verdicts` the lineage they signed. Never used for the image signature.",
       "items": {
-        "$ref": "#/$defs/VerdictSigner"
+        "$ref": "#/$defs/TrustedSigner"
       },
       "title": "Attest Verdict Signers",
       "type": "array"

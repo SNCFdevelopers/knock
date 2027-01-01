@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from knock.config import AttestSettings, RegistryConfig, VerdictSigner, match_registry_by_host
+from knock.config import AttestSettings, RegistryConfig, TrustedSigner, match_registry_by_host
 from knock.domain.attestation import build_signing_config
 from knock.errors import CosignError
 from knock.ports.attestor import AttestationRef
@@ -221,7 +221,7 @@ class CosignAdapter:
             *self._trust_args(),
         ]
 
-    def _signer_args(self, signer: VerdictSigner) -> list[str]:
+    def _signer_args(self, signer: TrustedSigner) -> list[str]:
         """Verify as another configured signer, by its public key or its identity."""
         if signer.key:
             return ["--key", signer.key, "--insecure-ignore-tlog=true"]
@@ -234,7 +234,7 @@ class CosignAdapter:
         ]
 
     def _verify_attestation(
-        self, subject_ref: str, predicate_type: str, signer: VerdictSigner | None = None
+        self, subject_ref: str, predicate_type: str, signer: TrustedSigner | None = None
     ) -> subprocess.CompletedProcess[str]:
         """`signer=None`: this adapter's own signer."""
         with tempfile.TemporaryDirectory(prefix="knock-verify-") as tmp:
@@ -258,7 +258,8 @@ class CosignAdapter:
 
     def trusted_predicates(self, subject_ref: str, predicate_type: str) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
-        for signer in (None, *self._config.verdict_signers):
+        admission = self._config.admission_signer
+        for signer in (None, *([admission] if admission else []), *self._config.verdict_signers):
             r = self._verify_attestation(subject_ref, predicate_type, signer)
             if r.returncode == 0:
                 out += _parse_predicates(r.stdout)
@@ -273,16 +274,21 @@ class CosignAdapter:
         return r.returncode == 0 and any(_is_envelope(ln) for ln in r.stdout.splitlines())
 
     def verify_signature(self, subject_ref: str) -> bool:
+        # Who judges again is not who admits: a verdict signer never counts here.
+        admission = self._config.admission_signer
         with tempfile.TemporaryDirectory(prefix="knock-verify-") as tmp:
             r = self._run(
                 [
                     "verify",
-                    *self._verify_args(tmp),
+                    *(self._signer_args(admission) if admission else self._verify_args(tmp)),
                     *self._registry_args(subject_ref),
                     subject_ref,
                 ],
                 env=self._registry_env(subject_ref, tmp),
             )
+        if r.returncode != 0 and not any(said in r.stderr for said in _NO_SIGNATURE):
+            # A missing key or a registry fault says nothing of whether the image was admitted.
+            raise CosignError(f"cosign verify failed: {r.stderr.strip()}")
         return r.returncode == 0 and _has_image_signature_claim(r.stdout)
 
 
@@ -292,6 +298,9 @@ _NOTHING_VERIFIED = (
     "no matching attestations",
     "none of the attestations matched the predicate type",
 )
+
+# The same for `cosign verify`: nothing on the image, or nothing by this signer.
+_NO_SIGNATURE = ("no signatures found", "no matching signatures", "no matching attestations")
 
 # cosign v3 `verify` also accepts an attestation-only image (both are sigstore bundles);
 # only the claim type tells an image signature from an attestation.

@@ -384,9 +384,10 @@ the exception [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcSignVerdicts -. "`Checks that the digest
 is still there [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcSignVerdicts -. "`Dates the signature [Protocol]`" .-> KnockKnockCli.PortClock
-  KnockKnockCli.UcSignVerdicts -. "`Reads the signed lineage
-and verdicts, signs the
-new one [Protocol]`" .-> KnockKnockCli.PortAttestor
+  KnockKnockCli.UcSignVerdicts -. "`Reads the admission
+signature, lineage and
+verdicts, signs the report and
+the new verdict [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.AdRegctl -. "`Implements [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.AdBuildkit -. "`Implements [Protocol]`" .-> KnockKnockCli.PortBuilder
   KnockKnockCli.AdReporter -. "`Implements [Protocol]`" .-> KnockKnockCli.PortReporter
