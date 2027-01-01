@@ -163,6 +163,7 @@ graph TB
     KnockKnockCli.CliGc@{ shape: rectangle, label: "gc (Typer)" }
     KnockKnockCli.CliVerify@{ shape: rectangle, label: "verify (Typer)" }
     KnockKnockCli.CliScan@{ shape: rectangle, label: "scan (Typer)" }
+    KnockKnockCli.UcPublisher@{ shape: rectangle, label: "publisher (Python)" }
     KnockKnockCli.DomTransform@{ shape: rectangle, label: "transform engine (Pure Python)" }
     KnockKnockCli.DomAttestation@{ shape: rectangle, label: "attestation predicate (Pure Python)" }
     KnockKnockCli.DomSbom@{ shape: rectangle, label: "SBOM facts (Pure Python)" }
@@ -285,6 +286,8 @@ across every planner [Python]`" .-> KnockKnockCli.DomPlanning
   KnockKnockCli.UcReconcileGit -. "`Implements [Protocol]`" .-> KnockKnockCli.UcPolicyPlanner
   KnockKnockCli.UcReconcileRegistry -. "`Configures TLS/CA + login
 per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
+  KnockKnockCli.UcReconcileRegistry -. "`Hands over each
+landed image [Python]`" .-> KnockKnockCli.UcPublisher
   KnockKnockCli.UcReconcileRegistry -. "`Computes the import /
 update / delete plan [Python]`" .-> KnockKnockCli.DomPlanning
   KnockKnockCli.UcReconcileRegistry -. "`Renders & versions
@@ -365,6 +368,9 @@ verified VSA predicates [Protocol]`" .-> KnockKnockCli.PortAttestor
 reservations [Protocol]`" .-> KnockKnockCli.PortQueue
   KnockKnockCli.UcRegistrySession -. "`Calls configure_registry
 + login [Protocol]`" .-> KnockKnockCli.PortRegistry
+  KnockKnockCli.UcPublisher -. "`Writes the tag, last [Protocol]`" .-> KnockKnockCli.PortRegistry
+  KnockKnockCli.UcPublisher -. "`Signs the report, the verdict
+and the image [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.AdRegctl -. "`Implements [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.AdBuildkit -. "`Implements [Protocol]`" .-> KnockKnockCli.PortBuilder
   KnockKnockCli.AdReporter -. "`Implements [Protocol]`" .-> KnockKnockCli.PortReporter
@@ -402,13 +408,13 @@ images [docker pull (OCI)]`" .-> DestRegistries
   classDef gray fill:#737373,stroke:#525252,color:#fafafa
   class UpstreamScanner,SourceRegistries,Buildkit,UsageOracle,SigningService,DestRegistries,RedisBroker,SourceRepositories gray
   classDef muted fill:#64748b,stroke:#475569,color:#f8fafc
-  class KnockKnockCli.CliMain,KnockKnockCli.UcReconcileRegistry,KnockKnockCli.UcReconcileGit,KnockKnockCli.CliReconcile,KnockKnockCli.CliPurge,KnockKnockCli.CliAudit,KnockKnockCli.CliAttach,KnockKnockCli.CliGc,KnockKnockCli.CliVerify,KnockKnockCli.CliScan,KnockKnockCli.UcIntake,KnockKnockCli.CliRender,KnockKnockCli.UcLoader,KnockKnockCli.UcReconcile,KnockKnockCli.UcPurge,KnockKnockCli.UcAudit,KnockKnockCli.UcGc,KnockKnockCli.UcVerify,KnockKnockCli.CliDi,KnockKnockCli.UcScanWorker,KnockKnockCli.UcPolicyPlanner,KnockKnockCli.UcReport,KnockKnockCli.Config,KnockKnockCli.UcAttach,KnockKnockCli.UcRegistrySession muted
+  class KnockKnockCli.CliMain,KnockKnockCli.UcReconcileRegistry,KnockKnockCli.UcReconcileGit,KnockKnockCli.CliReconcile,KnockKnockCli.CliPurge,KnockKnockCli.CliAudit,KnockKnockCli.CliAttach,KnockKnockCli.CliGc,KnockKnockCli.CliVerify,KnockKnockCli.CliScan,KnockKnockCli.UcPublisher,KnockKnockCli.UcIntake,KnockKnockCli.CliRender,KnockKnockCli.UcLoader,KnockKnockCli.UcReconcile,KnockKnockCli.UcPurge,KnockKnockCli.UcAudit,KnockKnockCli.UcGc,KnockKnockCli.UcVerify,KnockKnockCli.CliDi,KnockKnockCli.UcScanWorker,KnockKnockCli.UcPolicyPlanner,KnockKnockCli.UcReport,KnockKnockCli.Config,KnockKnockCli.UcAttach,KnockKnockCli.UcRegistrySession muted
   classDef green fill:#428a4f,stroke:#2d5d39,color:#f8fafc
   class KnockKnockCli.DomTransform,KnockKnockCli.DomAttestation,KnockKnockCli.DomSbom,KnockKnockCli.DomStamp,KnockKnockCli.DomPackaging,KnockKnockCli.DomSchema,KnockKnockCli.DomPlanning,KnockKnockCli.DomCoverage,KnockKnockCli.DomVerify,KnockKnockCli.DomScanQueue,TransparencyLog,KnockKnockCli.DomScan green
   classDef amber fill:#A35829,stroke:#7E451D,color:#FFE0C2
   class KnockKnockCli.AdRegctl,KnockKnockCli.AdBuildkit,KnockKnockCli.AdReporter,KnockKnockCli.AdClock,KnockKnockCli.AdUsageOracle,KnockKnockCli.AdCosign,KnockKnockCli.AdSyft,KnockKnockCli.AdRedisStreams,KnockKnockCli.AdGit,KnockKnockCli.AdArchiver amber
   classDef indigo fill:#6366f1,stroke:#4f46e5,color:#eef2ff
   class KnockKnockCli.PortBuilder,KnockKnockCli.PortReporter,KnockKnockCli.PortUsageOracle,KnockKnockCli.PortAttestor,KnockKnockCli.PortSbomGenerator,KnockKnockCli.PortQueue,KnockKnockCli.PortSource,KnockKnockCli.PortArchiver,KnockKnockCli.PortClock,KnockKnockCli.PortRegistry indigo
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110 stroke:#8D8D8D,stroke-dasharray:8 4
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 <!-- /likec4:component -->

@@ -28,6 +28,9 @@ scan and the signatures.
   places from a registry, admitted or not, in the destination and in staging.
 - **The stamp pushes by digest** (`regctl image mod` without `--create`). A copy inside the
   repository then writes the tag, as `promote` does.
+- **One module writes the tag** (`use_cases/publisher.py`), for `reconcile` and `promote`. It places
+  an image, or admits it: report, verdict, signature, then tag. Admitting takes a `JudgedReport`
+  (`domain/admission.py`), which exists only once the report was checked.
 - **Nothing is taken back.** A failure leaves the tag where it was. The withdrawal and the
   `withdrawn` reason are removed.
 - **No alias moves onto a new tag whose import failed.**

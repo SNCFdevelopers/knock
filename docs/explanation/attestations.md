@@ -93,7 +93,8 @@ standard predicate, not a knock schema.
 | `verifiedLevels` | `REGIS_TIER_<tier>` when the report earned a tier |
 
 A report that names no playbook cannot back a verdict, so the operation is withheld
-(`report-mismatch`). The verdict has no expiry field: the reader refuses one older than it
+(`report-mismatch`). So is a report judged on several playbooks: the verdict names only one, and
+would hide what the others said. The verdict has no expiry field: the reader refuses one older than it
 tolerates (`knock verify --require verdict --max-age`). A re-judgment writes a new verdict with
 its own `policy.digest`; the reader takes the newest. See the
 [schema](../reference/schemas/verification-summary.md),
