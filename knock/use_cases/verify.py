@@ -24,6 +24,16 @@ from knock.use_cases.registry_session import ensure_registry_session
 
 _SBOM_TYPES = ("application/spdx+json", "application/vnd.cyclonedx+json")
 
+# What only a signature proves: reading it needs a signer to trust.
+_SIGNED = frozenset(
+    {
+        Requirement.verdict,
+        Requirement.scan_threshold,
+        Requirement.image_signature,
+        Requirement.exception,
+    }
+)
+
 
 def verify_exit_code(report: VerifyReport) -> int:
     return 0 if report.passed else 1
@@ -60,29 +70,21 @@ def verify_image(
         sbom_present = any(registry.list_referrers(subject, at) for at in _SBOM_TYPES)
 
     verdicts: list[ReadVerdict] = []
-    reads_vsa = sorted(requirements & {Requirement.verdict, Requirement.scan_threshold})
-    if reads_vsa:
-        if attestor is None:
-            raise ConfigError(
-                f"knock verify --require {','.join(reads_vsa)} needs KNOCK_ATTEST_SIGNER configured"
-            )
-        verdicts = read_verdicts(attestor.trusted_predicates(subject, VSA_PREDICATE_TYPE))
-
     image_signed = False
-    if Requirement.image_signature in requirements:
-        if attestor is None:
-            raise ConfigError(
-                "knock verify --require image-signature needs KNOCK_ATTEST_SIGNER configured"
-            )
-        image_signed = attestor.verify_signature(subject)
-
     exceptions: list[PlacementException] = []
-    if Requirement.exception in requirements:
+    signed = requirements & _SIGNED
+    if signed:
         if attestor is None:
             raise ConfigError(
-                "knock verify --require exception needs KNOCK_ATTEST_SIGNER configured"
+                f"knock verify --require {','.join(sorted(signed))} needs "
+                "KNOCK_ATTEST_SIGNER configured"
             )
-        exceptions = read_exceptions(attestor.predicates(subject, SCAI_PREDICATE_TYPE))
+        if signed & {Requirement.verdict, Requirement.scan_threshold}:
+            verdicts = read_verdicts(attestor.trusted_predicates(subject, VSA_PREDICATE_TYPE))
+        if Requirement.image_signature in signed:
+            image_signed = attestor.verify_signature(subject)
+        if Requirement.exception in signed:
+            exceptions = read_exceptions(attestor.predicates(subject, SCAI_PREDICATE_TYPE))
 
     return evaluate(
         requirements=requirements,

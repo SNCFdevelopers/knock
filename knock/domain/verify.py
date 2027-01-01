@@ -6,6 +6,9 @@ VSAs (#389), each its own kind: `verdict` the ones that rest on a regis report,
 `scan-threshold` the ones `knock attach --fail-on` signs. The last one signed of the kind must
 say `PASSED`, and its findings be younger than `--max-age` (a VSA has no expiry field: its reader
 decides).
+Without `--require`, a reader checks two things (ADR 0076): knock admitted the image, and the last
+verdict still says `PASSED`. Neither replaces the other: a re-judgment has its own signer, who does
+not admit.
 `exception` reads another statement: a person placed the image despite its verdict (#421). It
 says that somebody decided, never that the image is admitted.
 """
@@ -30,6 +33,9 @@ class Requirement(enum.StrEnum):
     sbom = "sbom"
     image_signature = "image-signature"
     exception = "exception"
+
+
+DEFAULT_REQUIRE = f"{Requirement.image_signature.value},{Requirement.verdict.value}"
 
 
 _DURATION_RE = re.compile(r"^(\d+)([dhms])$")

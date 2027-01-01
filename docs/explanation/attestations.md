@@ -118,7 +118,8 @@ not change.
   verdict fresh for `--max-age`.
 - **The orchestrator signs with its own key.** A reader that must see its refusals has to trust that
   key (`KNOCK_ATTEST_VERDICT_SIGNERS`, or an attestor in Kyverno). The key never counts as an
-  admission.
+  admission: a reader also requires the image signature, as `knock verify` does by default
+  ([ADR 0076](../architecture/decisions/0076-require-the-admission-with-the-verdict.md)).
 - **The report must be about the image**, or about the source whose verdict it inherits. knock reads
   that link in the lineage signed at placement.
 

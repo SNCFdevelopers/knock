@@ -9,7 +9,7 @@ import typer
 
 from knock.cli._di import build_container
 from knock.cli.render import render_verify_report
-from knock.domain.verify import parse_duration, parse_requirements
+from knock.domain.verify import DEFAULT_REQUIRE, parse_duration, parse_requirements
 from knock.logging import configure
 from knock.use_cases.verify import verify_exit_code, verify_image
 
@@ -21,9 +21,10 @@ def verify(
         typer.Option(
             "--require",
             help="Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature,exception. "
+            "By default: knock admitted the image, and its last verdict says PASSED. "
             "`exception` passes on an image a person placed despite its verdict.",
         ),
-    ] = "verdict",
+    ] = DEFAULT_REQUIRE,
     max_age: Annotated[
         str,
         typer.Option(

@@ -11,7 +11,7 @@
 # only the admitted tags. Keep non-admitted placements (a transit / quarantine project) in a
 # policy WITHOUT `admit` — they are still stamped and attested, just not signed.
 #
-# Gate on it:  knock verify <ref>@<digest> --require image-signature
+# Gate on it:  knock verify <ref>@<digest>   (this signature, and a last verdict that says PASSED)
 apiVersion: knock.io/v1alpha1
 kind: MirrorPolicy
 metadata:
