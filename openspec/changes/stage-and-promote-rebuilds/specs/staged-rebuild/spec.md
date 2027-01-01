@@ -104,7 +104,8 @@ its referrers to the entry's destination repository, verify them there, and only
 destination tag. It SHALL NOT place anything for a staged image the file does not name. The digest
 in the destination SHALL equal the staged digest. The verification at the destination SHALL require
 the SBOM referrers and, when a signer is configured, a valid signed attestation on that digest.
-When the entry's policy sets `admit: true`, the promoted image SHALL be signed. A promoted entry
+When the entry's policy sets `admit: true`, the image SHALL be signed in the destination before the
+tag is written: when the signature fails, the tag SHALL keep the digest it named, or stay absent. A promoted entry
 SHALL be reported as `imported` when its kind is `import` and as `updated` when its kind is `update`
 or `rebuild`. Promoting an entry whose destination tag already resolves to the staged digest SHALL
 succeed without changing anything.
@@ -122,7 +123,12 @@ succeed without changing anything.
 #### Scenario: Admitting policy
 
 - **WHEN** a promoted entry belongs to an `admit: true` policy
-- **THEN** the image is signed in the destination after the copy
+- **THEN** the image is signed in the destination after the copy by digest, before its tag is written
+
+#### Scenario: Signature failure leaves the tag as it was
+
+- **WHEN** signing a promoted entry of an `admit: true` policy fails
+- **THEN** the entry fails, and neither its destination tag nor its aliases are written
 
 #### Scenario: Promotion run twice
 
