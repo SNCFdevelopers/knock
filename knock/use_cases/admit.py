@@ -56,7 +56,7 @@ def admit_in_place(
             f"{repository} is not open to an admission in place: declare it in "
             "KNOCK_ADMIT_IN_PLACE, or bring the image in through a policy"
         )
-    judged = AcceptedReport.accept(report, digest)
+    judged = AcceptedReport.accept(report, digest, now=now)
 
     match = match_registry_by_host(image_ref, roster)
     if match is not None:

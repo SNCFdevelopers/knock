@@ -115,6 +115,10 @@ def test_verify_accepts_it_by_default() -> None:
     [
         (None, "report-missing"),
         (_report("sha256:" + "b" * 64), "report-mismatch"),
+        (
+            _report() | {"request": {"digest": D, "timestamp": "2126-01-01T00:00:00+00:00"}},
+            "report-future-dated",
+        ),
         (_report(conclusion="refused"), "conclusion-mismatch"),
         (_report(conclusion="inconclusive"), "conclusion-mismatch"),
         (_report(conclusion=None), "conclusion-mismatch"),
