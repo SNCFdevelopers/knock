@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.24.0](https://github.com/SNCFdevelopers/knock/compare/v0.23.0...v0.24.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **attest:** sign a verdict only when the report concludes the same ([#434](https://github.com/SNCFdevelopers/knock/issues/434))
+* **attest:** sign a passed re-judgment only on an admitted image ([#432](https://github.com/SNCFdevelopers/knock/issues/432))
+* require the admission together with the verdict ([#431](https://github.com/SNCFdevelopers/knock/issues/431))
+
+### Features
+
+* **attest:** sign a passed re-judgment only on an admitted image ([#432](https://github.com/SNCFdevelopers/knock/issues/432)) ([aaed483](https://github.com/SNCFdevelopers/knock/commit/aaed4832dd2663149872f3f12d6420bebce7ea65))
+* **attest:** sign a verdict only when the report concludes the same ([#434](https://github.com/SNCFdevelopers/knock/issues/434)) ([7d1770c](https://github.com/SNCFdevelopers/knock/commit/7d1770ccf02b151f6b2d86a00bd36cfd6466c4ce))
+* require the admission together with the verdict ([#431](https://github.com/SNCFdevelopers/knock/issues/431)) ([08feb98](https://github.com/SNCFdevelopers/knock/commit/08feb985860b70c29dc086e66ec3df3cf727ad3d))
+
 ## [0.23.0](https://github.com/SNCFdevelopers/knock/compare/v0.22.0...v0.23.0) (2027-01-01)
 
 
