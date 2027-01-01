@@ -204,7 +204,7 @@ $ knock verify [OPTIONS] {image_ref}
 
 **Options**:
 
-* `--require <str>`: Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature,exception. `exception` passes on an image a person placed despite its verdict.  [default: verdict]
+* `--require <str>`: Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature,exception. By default: knock admitted the image, and its last verdict says PASSED. `exception` passes on an image a person placed despite its verdict.  [default: image-signature,verdict]
 * `--max-age <str>`: Oldest verdict accepted, by its timeVerified (e.g. 7d, 12h, 30m).  [default: 7d]
 * `--registry <str>`: Roster entry to authenticate against.
 * `--output <str>`: Output format: 'text' (default) or 'json'.  [default: text]

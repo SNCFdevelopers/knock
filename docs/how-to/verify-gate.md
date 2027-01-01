@@ -15,7 +15,28 @@ does not. It never scans, never writes, and never mutates the registry.
 
 ## 1. What `verify` checks
 
-`--require` selects which facts to evaluate. The default is `verdict` alone.
+Without `--require`, `verify` checks the two facts a reader needs together:
+
+| Check | What it proves | What it does not prove |
+|---|---|---|
+| `image-signature` | knock **admitted** this digest: placed on an accepted verdict, signed by the admission signer alone | that the verdict still holds: a signature is never removed |
+| `verdict` | the **last judgment** of this digest says `PASSED`, on findings younger than `--max-age` | that knock admitted it: the signer of re-judgments can sign it too |
+
+```bash
+knock verify registry.example.com/lib/redis@sha256:abc…
+```
+
+```text
+✓ verdict: verdict PASSED (REGIS_TIER_GOLD), reached 3600s ago
+✓ image-signature: verified image signature (admitted)
+verify PASS
+```
+
+An image that was never admitted fails the first check, even with a `PASSED` from the orchestrator.
+An admitted image whose last verdict is `FAILED` fails the second.
+
+`--require` replaces these two checks with the facts you name. `--require verdict` alone is still
+possible: it then says nothing about the admission.
 
 | `--require` value | Source | Trust |
 |---|---|---|
@@ -89,7 +110,7 @@ exit 1. Neither a verdict nor a scan result has an expiry field: `--max-age` is 
 ## 3. Wire it as a Kargo `AnalysisTemplate`
 
 [Kargo](https://kargo.io) runs an `AnalysisTemplate` as a promotion gate. Add `knock verify` as
-a job-based analysis to block a promotion when the image's verdict is absent, stale, or failed:
+a job-based analysis to block a promotion when the image was not admitted, or when its verdict is absent, stale, or failed:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -114,7 +135,6 @@ spec:
                     args:
                       - verify
                       - "{{args.image-ref}}"
-                      - --require=verdict
                       - --max-age=7d
                     env:
                       - name: KNOCK_ATTEST_SIGNER
@@ -157,7 +177,7 @@ export KNOCK_ATTEST_REKOR_URL=https://rekor.corp
 export KNOCK_ATTEST_VERIFY_IDENTITY=https://github.com/your-org/.github/workflows/sign.yml@refs/heads/main
 export KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com
 
-knock verify registry.example.com/lib/redis@sha256:abc… --require verdict
+knock verify registry.example.com/lib/redis@sha256:abc…
 ```
 
 `KNOCK_ATTEST_VERIFY_IDENTITY` and `KNOCK_ATTEST_VERIFY_OIDC_ISSUER` scope the trust to the
@@ -175,7 +195,7 @@ default certificate-identity check.
 export KNOCK_ATTEST_SIGNER=key
 export KNOCK_ATTEST_KEY_REF=/etc/knock/cosign.pub   # or a KMS URI
 
-knock verify registry.example.com/lib/redis@sha256:abc… --require verdict
+knock verify registry.example.com/lib/redis@sha256:abc…
 ```
 
 In key mode, `KNOCK_ATTEST_KEY_REF` points at the public key (file path or KMS reference
@@ -211,10 +231,10 @@ export KNOCK_REGISTRIES='{
 }'
 
 # host-match: knock finds the roster entry for registry.example.com automatically
-knock verify registry.example.com/lib/redis@sha256:abc… --require verdict
+knock verify registry.example.com/lib/redis@sha256:abc…
 
 # --registry override: force a specific roster entry
-knock verify registry.example.com/lib/redis@sha256:abc… --require verdict --registry prod
+knock verify registry.example.com/lib/redis@sha256:abc… --registry prod
 ```
 
 With no `--registry` and no matching roster entry, `verify` falls back to ambient regctl config
@@ -234,7 +254,7 @@ knock verify registry.example.com/lib/redis@sha256:abc… \
 ```json
 {
   "passed": false,
-  "outcomes": [
+  "requirements": [
     {"requirement": "verdict",   "passed": true, "detail": "verdict PASSED (REGIS_TIER_GOLD), reached 3600s ago"},
     {"requirement": "stamp",     "passed": true, "detail": "knock stamp present"},
     {"requirement": "sbom",      "passed": false, "detail": "no SBOM referrer"}
@@ -259,7 +279,8 @@ or unverifiable attestation is a gate failure (exit 1), not an error (exit 2).
 
 ## 8. Limiting scope
 
-`--require verdict`, `scan-threshold`, `image-signature` and `exception` need `KNOCK_ATTEST_SIGNER` configured; `--require stamp` and
+The default checks need `KNOCK_ATTEST_SIGNER` configured, and so do `--require verdict`, `scan-threshold`,
+`image-signature` and `exception`; `--require stamp` and
 `--require sbom` do not (they are presence checks, not signature verifications).
 
 `--require stamp` also needs a non-empty `KNOCK_LABEL_PREFIX` (the default is `io.knock`).

@@ -6,13 +6,14 @@ kind: ImageValidatingPolicy
 metadata:
   name: require-fresh-knock-verdict
   annotations:
-    policies.kyverno.io/title: Require a fresh, passed verdict
+    policies.kyverno.io/title: Require an admission and a passed verdict
     policies.kyverno.io/category: Supply Chain Security
     policies.kyverno.io/description: >-
-      Admit a Pod only if the last verdict signed on every image says PASSED, and if the findings
-      it rests on are recent enough. A verdict is a SLSA Verification Summary Attestation, signed
-      by knock at admission or by the orchestrator that judged the image again. It has no expiry
-      field: the reader decides how old is too old.
+      Admit a Pod only if knock admitted the image of every container, if the last verdict signed on
+      it says PASSED, and if the findings that verdict rests on are recent enough. The admission is
+      the image signature, from the admission key only. A verdict is a SLSA Verification Summary
+      Attestation, signed by knock at admission or by the orchestrator that judged the image again.
+      It has no expiry field: the reader decides how old is too old.
 spec:
   validationActions: [Deny]
   matchConstraints:
@@ -37,7 +38,7 @@ spec:
         ctlog:
           insecureIgnoreTlog: true
           insecureIgnoreSCT: true
-    # The key that signs re-judgments (KNOCK_ATTEST_KEY_REF of `sign-verdicts`).
+    # The key that signs re-judgments (KNOCK_ATTEST_KEY_REF of `sign-verdicts`). It never admits.
     - name: orchestrator
       cosign:
         key:
@@ -49,10 +50,21 @@ spec:
           insecureIgnoreTlog: true
           insecureIgnoreSCT: true
   attestations:
+    # The image signature of cosign v3 is an attestation of this type. Ask for the type, and not with
+    # `verifyImageSignatures`: that one also accepts an image that only carries attestations, and
+    # the admission key attests every image knock places, admitted or not (ADR 0076).
+    - name: signature
+      intoto:
+        type: https://sigstore.dev/cosign/sign/v1
     - name: verdict
       intoto:
         type: https://slsa.dev/verification_summary/v1
   variables:
+    # The admission key only: whoever judges an image again does not admit it.
+    - name: admitted
+      expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.signature,
+        [attestors.admission]))
     # Name every trusted signer in this one check: a signer left out is a refusal nobody reads.
     - name: signed
       expression: >-
@@ -63,6 +75,8 @@ spec:
       expression: >-
         images.containers.map(image, extractPayload(image, attestations.verdict).predicate)
   validations:
+    - expression: variables.admitted.all(count, count > 0)
+      message: an image carries no signature of the admission key, so knock did not admit it
     - expression: variables.signed.all(count, count > 0)
       message: an image carries no verdict signed by a trusted key
     # A verdict rests on a regis report. `knock attach --fail-on` signs the same predicate type
