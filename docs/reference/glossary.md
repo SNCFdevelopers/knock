@@ -7,7 +7,7 @@ knock's vocabulary is precise: words like *stamp*, *front door*, and *blast-radi
 
 ### admission
 
-The entry of an image that was judged, accepted, placed and signed, each on the same digest. An image knock places without an accepted verdict is *placed*, not *admitted*. So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in transit. An image knock places without an accepted verdict is *placed*, not *admitted*. So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
 
 ### alias
 

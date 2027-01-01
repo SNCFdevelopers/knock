@@ -22,7 +22,12 @@ exists: under `--apply-plan` and `promote`, knock admits nothing without a repor
 
 ## Decision
 
-- **An admitted image was judged, accepted, placed and signed**, each on the same digest.
+- **An admitted image was judged, accepted, placed and signed.**
+- **A copy or a purely additive rebuild inherits its source's verdict.** knock checks the report
+  against the source digest, then signs the digest it places. That digest differs: the stamp changes
+  a copy's, and a transform that only adds (internal CAs, package mirrors, timezone) changes a
+  rebuild's. An image whose transform alters behavior, or that was remediated, inherits nothing: it
+  is held in staging and judged by its own digest before `promote` places it.
 - **A placed image is not an admitted one.** Without an accepted verdict, knock may place and
   stamp an image, but does not sign it.
 - **knock refuses to sign without a report.** A `reconcile` of an `admit: true` policy without
@@ -36,12 +41,15 @@ exists: under `--apply-plan` and `promote`, knock admits nothing without a repor
 Two alternatives were set aside. "Admitted" could mean "placed and signed by knock", as the code
 does today: the signature then proves the passage through knock, not a judgment. It could also mean
 "accepted by the orchestrator", before placement: the proof would then live in a journal, not on
-the image. For skills, the human review of the policy could count as the judgment: the signature
+the image. Judging every rebuild by its own digest was set aside too: each additive rebuild would
+need a second judgment. For skills, the human review of the policy could count as the judgment: the signature
 would then again mean two things.
 
 ## Consequences
 
-- The image signature alone proves that a verdict exists. Its content is in the SLSA VSA.
+- The image signature alone proves that a verdict exists, on the image or on the source it inherits
+  from. Its content is in the SLSA VSA.
+- A flaw that an additive transform introduces is not judged at admission.
 - A registry policy with `admit: true` needs an orchestrator that hands over a report.
 - A re-judgment must name its regis report in `inputAttestations`, or `verdict` ignores it.
 - Turning `admit` on does not sign what is already placed: each image must be judged again.

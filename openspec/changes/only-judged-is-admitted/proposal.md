@@ -10,6 +10,8 @@ summary: >-
 
 - An admitted image was judged, accepted, placed and signed. The gate already enforces it: under
   `--apply-plan` and `promote`, no report means no admission.
+- A copy or a purely additive rebuild inherits its source's verdict. An image whose transform alters
+  behavior, or that was remediated, is judged by its own digest in staging. This is unchanged.
 - A plain `reconcile` of an `admit: true` policy signs images nobody judged. A git source does the
   same for skills. The signature then means two things.
 

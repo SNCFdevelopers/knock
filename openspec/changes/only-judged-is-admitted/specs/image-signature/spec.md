@@ -33,6 +33,24 @@ places.
 - **WHEN** a policy with a registry source declares `admit: true`
 - **THEN** the policy parses and validates
 
+### Requirement: An additive rebuild inherits its source's verdict
+
+A copy, or a rebuild whose transform only adds to the image, SHALL be admitted on the verdict of its
+source digest. An image whose transform alters behavior, or that was remediated, SHALL be judged by
+its own digest before it is placed.
+
+#### Scenario: An additive rebuild is signed without a second judgment
+
+- **WHEN** an approved operation of an `admit: true` policy rebuilds an image with a transform that
+  only adds to it, and its report names the source digest
+- **THEN** knock places and signs the rebuilt digest without a second judgment
+
+#### Scenario: An altered image is judged by its own digest
+
+- **WHEN** an operation is remediated, or its transform alters behavior
+- **THEN** knock holds the built image in staging unsigned, and `promote` places it only with a
+  report on its own digest
+
 ## REMOVED Requirements
 
 ### Requirement: A policy declares admission explicitly, whatever its source
