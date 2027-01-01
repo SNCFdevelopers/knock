@@ -129,6 +129,27 @@ def test_ruleset_hash_fact_omitted_when_the_producer_declares_none() -> None:
     assert "ruleset.hash" not in SarifMapper().summarize(_sarif([{"ruleId": "x"}])).facts
 
 
+def _runs(*hashes: str | None) -> bytes:
+    """One run per hash, as a producer that judged against several rulesets writes them."""
+    runs = [json.loads(_sarif([{"ruleId": "x", "kind": "fail"}]))["runs"][0] for _ in hashes]
+    for run, value in zip(runs, hashes, strict=True):
+        if value:
+            run["properties"] = {"ruleset_hash": value}
+    return json.dumps({"version": "2.1.0", "runs": runs}).encode()
+
+
+def test_ruleset_hash_fact_omitted_when_the_runs_declare_different_ones() -> None:
+    # The counts add up both runs: naming either ruleset would claim it judged them all.
+    facts = SarifMapper().summarize(_runs("sha256:a", "sha256:b")).facts
+    assert "ruleset.hash" not in facts
+    assert sum(int(n) for n in facts.values()) == 2
+
+
+def test_ruleset_hash_kept_when_every_declaring_run_agrees() -> None:
+    facts = SarifMapper().summarize(_runs("sha256:a", None, "sha256:a")).facts
+    assert facts["ruleset.hash"] == "sha256:a"
+
+
 def test_malformed_json_raises_scan_report_error() -> None:
     with pytest.raises(ScanReportError, match="JSON"):
         SarifMapper().summarize(b"{not json")

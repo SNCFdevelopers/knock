@@ -37,6 +37,9 @@ The SARIF ingestion profile gains an optional `ruleset_hash`, surfaced as the `r
   token for consumers, not a structure knock interprets.
 - **Omitted when absent.** No fallback to the tool version, the report digest, or a hash of the rule
   list. A consumer reads an absent key as *unknown*, never as *unchanged* — ADR 0020's rule.
+- **Omitted when the runs disagree** (amended 2027-01-01). The counts add up every run of the
+  report. When two runs declare different fingerprints, as a regis report judged by two playbooks
+  does, no single value names the ruleset behind those counts, so none is recorded.
 - **Not a gate.** `--fail-on` and `knock verify --require scan-pass` are untouched. Deciding that a
   fingerprint is stale requires knowing the current ruleset, which is the operator's fact, not the
   image's; knock records, the org's query decides.
