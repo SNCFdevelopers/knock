@@ -147,6 +147,34 @@ def test_a_replayed_verdict_replaces_one_of_the_same_age_and_keeps_that_age():
     assert again.passed is True and f"reached {4 * 24 * 3600}s ago" in again.detail
 
 
+@pytest.mark.parametrize(
+    ("requirement", "kind"), [(Requirement.verdict, REGIS), (Requirement.scan_threshold, SCAN)]
+)
+@pytest.mark.parametrize("field", ["timestamp", "timeVerified"])
+def test_a_verdict_dated_in_the_future_is_refused(requirement, kind, field):
+    def outcome(ahead):
+        dates = {"timestamp": NOW.isoformat(), "timeVerified": NOW.isoformat()}
+        dates[field] = (NOW + ahead).isoformat()
+        vsa = _vsa(NOW.isoformat(), kind={**kind, **dates})
+        return _eval({requirement}, verdicts=[vsa]).outcomes[0]
+
+    late = outcome(timedelta(minutes=5, seconds=1))
+    assert late.passed is False
+    assert "in the future" in late.detail and f"{field} 2026-06-24T12:05:01" in late.detail
+    # clocks that disagree: still accepted, and never a negative age
+    near = outcome(timedelta(minutes=5))
+    assert near.passed is True and "reached 0s ago" in near.detail
+
+
+def test_a_future_verdict_is_refused_and_not_skipped():
+    at = "2026-06-24T11:00:00+00:00"
+    sound = _vsa(at, kind={**REGIS, "timestamp": at})
+    for result in ("PASSED", "FAILED"):
+        future = _vsa(at, result=result, kind={**REGIS, "timestamp": "2126-01-01T00:00:00+00:00"})
+        out = _eval({Requirement.verdict}, verdicts=[future, sound]).outcomes[0]
+        assert out.passed is False and f"{result} dated in the future" in out.detail
+
+
 def test_parse_requirements_accepts_image_signature():
     assert parse_requirements("image-signature,stamp") == {
         Requirement.image_signature,

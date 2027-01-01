@@ -18,6 +18,7 @@ Neither check is enough alone. Without the first, an image that never went throu
 - **Two signers, one verdict.** `admission` is the key of `reconcile` and `promote`. `orchestrator` is the key of `sign-verdicts`. Both are named in the same `verifyAttestationSignatures`, and Kyverno keeps the last verdict signed among them all.
 - **The order.** With keys and no transparency log, Kyverno reads the `timestamp` knock signs in each verdict. With a log or a timestamp authority, it reads the time of the signature there.
 - **The age.** A verdict carries no expiry field: the reader sets the age it tolerates, on `timeVerified`. This is the time of the analysis, so a re-judgment on the same report does not make it fresh.
+- **No date in the future.** A verdict whose `timestamp` or `timeVerified` is more than 5 minutes ahead of the cluster's clock is refused: it would win over every later verdict, and never get too old. Kyverno also orders by fields knock does not write, such as `metadata.timestamp`, so the policy refuses a verdict that carries any other field.
 
 Adapt four things to your environment: `matchImageReferences` (your front-door registry), the two public keys, and the `720h` window (your max-age). If nobody judges your images again, remove the `orchestrator` attestor from both places. Never add it to the admission check.
 

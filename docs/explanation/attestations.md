@@ -104,7 +104,11 @@ would hide what the others said.
 knock signs `PASSED` only when the report concludes `accepted`. It reads that conclusion and derives
 none from the tier or the rules: knock judges nothing. A report that concludes otherwise, or carries
 no conclusion, is withheld (`conclusion-mismatch`)
-([ADR 0077](../architecture/decisions/0077-sign-only-what-the-report-concludes.md)). The verdict has no expiry field: the reader refuses one older than it
+([ADR 0077](../architecture/decisions/0077-sign-only-what-the-report-concludes.md)). So is a report
+dated more than 5 minutes ahead of knock's clock (`report-future-dated`): readers would refuse its
+verdict.
+
+The verdict has no expiry field: the reader refuses one older than it
 tolerates (`knock verify --require verdict --max-age`). See the
 [schema](../reference/schemas/verification-summary.md),
 [the Kyverno example](../reference/examples/admission.md) and
@@ -121,6 +125,9 @@ not change.
   only on an image that carries the admission signature, and `FAILED` on any placed image.
 - **The last verdict signed wins**, by `timestamp`. `timeVerified` cannot order them: a playbook
   replayed on the report of the admission gives the same one.
+- **A date in the future is refused.** When the last verdict has a `timestamp` or a `timeVerified`
+  more than 5 minutes ahead of the reader's clock, the reader refuses the image. It does not fall
+  back on the verdict before.
 - **The age is still the age of the findings.** Judging again without a new analysis does not make a
   verdict fresh for `--max-age`.
 - **The orchestrator signs with its own key.** A reader that must see its refusals has to trust that

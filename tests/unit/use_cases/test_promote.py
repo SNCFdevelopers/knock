@@ -287,6 +287,22 @@ def test_an_admitting_entry_its_report_does_not_accept_is_refused(conclusion: st
     assert registry.copied == [] and attestor.signed == [] and attestor.attested == before
 
 
+def test_an_admitting_entry_whose_report_is_dated_in_the_future_is_refused() -> None:
+    registry, attestor = _registry(), _attestor()
+    before = list(attestor.attested)
+    request = {"digest": D37, "timestamp": "2126-01-01T00:00:00+00:00"}
+    run = _promote(
+        registry,
+        _entry(),
+        policy=_policy(admit=True),
+        attestor=attestor,
+        reports={(DEST, "1.37.0"): {"request": request, "playbooks": [PLAYBOOK]}},
+    )
+    [op] = _ops(run)
+    assert (op.applied, op.reason) == (False, "report-future-dated")
+    assert registry.copied == [] and attestor.signed == [] and attestor.attested == before
+
+
 def test_a_non_admitting_policy_is_not_signed() -> None:
     attestor = _attestor()
     _promote(_registry(), _entry(), attestor=attestor)

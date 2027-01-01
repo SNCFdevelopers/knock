@@ -28,6 +28,7 @@ JUDGED = AcceptedReport.accept(
         "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64, "conclusion": "accepted"}],
     },
     D,
+    now=NOW,
 )
 
 

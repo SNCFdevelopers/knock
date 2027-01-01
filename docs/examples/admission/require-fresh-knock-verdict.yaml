@@ -105,6 +105,16 @@ spec:
       message: the last attestation signed on an image is not a verdict
     - expression: variables.verdicts.all(v, v.verificationResult == 'PASSED')
       message: the last verdict signed on an image is not PASSED
+    # Dated in the future, a verdict would win over every later one, and never get too old. Five
+    # minutes cover clocks that disagree. Kyverno also orders by other fields than `timestamp`, such
+    # as `metadata.timestamp`, so refuse any field knock does not write.
+    - expression: >-
+        variables.verdicts.all(v, has(v.timestamp)
+        && timestamp(v.timestamp) - time.now() <= duration('5m')
+        && timestamp(v.timeVerified) - time.now() <= duration('5m')
+        && v.all(field, field in ['verifier', 'timeVerified', 'timestamp', 'resourceUri', 'policy',
+        'inputAttestations', 'verificationResult', 'verifiedLevels']))
+      message: the last verdict signed on an image is dated in the future, or by an unknown field
     # timeVerified is the time of the analysis, which judging again does not change.
     - expression: >-
         variables.verdicts.all(v, time.now() - timestamp(v.timeVerified) < duration('720h'))

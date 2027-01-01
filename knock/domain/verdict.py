@@ -31,7 +31,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -40,6 +40,10 @@ from knock.domain.admission_report import REPORT_PREDICATE_TYPE, report_mismatch
 from knock.domain.attestation import STATEMENT_TYPE, in_toto_digest, source_uri
 
 VSA_PREDICATE_TYPE = "https://slsa.dev/verification_summary/v1"
+
+# How far ahead of a reader's clock a date may be. Clocks disagree by seconds; further ahead, the
+# date is wrong, or written to win over every later verdict (ADR 0075).
+CLOCK_TOLERANCE: Final = timedelta(minutes=5)
 
 # The policy of `knock attach --fail-on <severity>`: no finding at or above it.
 FAIL_ON_POLICY_URI = "https://knock.dev/policies/fail-on/v1"
@@ -139,6 +143,13 @@ class ReadVerdict(BaseModel):
         A VSA that does not say when it was signed ranks by its `timeVerified`.
         """
         return self.signed_at or self.time_verified, self.verification_result == FAILED
+
+    def postdated(self, now: datetime) -> str | None:
+        """Which of its dates is in the future of `now`, clocks tolerated, or None."""
+        for name, moment in (("timestamp", self.signed_at), ("timeVerified", self.time_verified)):
+            if moment is not None and moment - now > CLOCK_TOLERANCE:
+                return f"{name} {moment.isoformat()}"
+        return None
 
     @property
     def rests_on_regis(self) -> bool:
@@ -279,12 +290,8 @@ def report_tier(report: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _report_time(report: Mapping[str, Any], fallback: datetime) -> str:
-    """When the report was produced (`request.timestamp`): the age a reader measures.
-
-    The analysis time, not the admission time: a verdict is never younger than the
-    findings it rests on. A missing or unreadable timestamp falls back to `fallback`.
-    """
+def _report_time(report: Mapping[str, Any]) -> datetime | None:
+    """When the report was produced (`request.timestamp`), None when missing or unreadable."""
     request = report.get("request")
     stamp = request.get("timestamp") if isinstance(request, Mapping) else None
     if isinstance(stamp, str):
@@ -293,8 +300,19 @@ def _report_time(report: Mapping[str, Any], fallback: datetime) -> str:
         except ValueError:
             pass
         else:
-            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).isoformat()
-    return fallback.isoformat()
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return None
+
+
+def report_postdated(report: Mapping[str, Any], now: datetime) -> str | None:
+    """Why `report` is dated in the future of `now`, clocks tolerated, or None when it is not.
+
+    Its date becomes the `timeVerified` of the verdict, which readers refuse in the future.
+    """
+    produced = _report_time(report)
+    if produced is None or produced - now <= CLOCK_TOLERANCE:
+        return None
+    return f"the report is dated in the future: {produced.isoformat()}, it is {now.isoformat()}"
 
 
 def report_verdict(
@@ -324,7 +342,8 @@ def report_verdict(
     )
     return VerificationSummary(
         verifier=Verifier(id=verifier_id, version=report_versions(report)),
-        timeVerified=_report_time(report, now),
+        # The analysis, not the signature: a verdict is never younger than its findings.
+        timeVerified=(_report_time(report) or now).isoformat(),
         timestamp=now.isoformat(),
         resourceUri=resource_uri(repository, digest),
         policy=policy,

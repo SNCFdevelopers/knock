@@ -133,11 +133,12 @@ def promote_staged(
     orchestrator judged the staged digest on (`evidence.report`, already read): an image
     whose policy admits is promoted only with it, and it is attested before the signature."""
     handed = dict(reports or {})
+    now = now or datetime.now(UTC)
     publisher = Publisher(
         registry=registry,
         attestor=attestor,
         verifier_id=builder_id,
-        now=now or datetime.now(UTC),
+        now=now,
     )
     by_name = {p.metadata.name: p for p in policies}
     for entry in staged.entries:
@@ -181,7 +182,7 @@ def promote_staged(
                 # Fail closed, before anything is copied: admission signs what it judged.
                 try:
                     judged = AcceptedReport.accept(
-                        handed.get((entry.destination, entry.tag)), digest
+                        handed.get((entry.destination, entry.tag)), digest, now=now
                     )
                 except ReportRefusedError as exc:
                     refusal = exc.reason

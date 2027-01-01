@@ -92,7 +92,8 @@ class SignedVerdict(_CamelModel):
         default=None,
         description=(
             "Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back "
-            "a verdict on this image; `conclusion-mismatch`: the report concludes otherwise, or "
+            "a verdict on this image; `report-future-dated`: the report is dated after the clock "
+            "of knock; `conclusion-mismatch`: the report concludes otherwise, or "
             "carries no conclusion; `not-admitted`: the entry says `PASSED`, and the image "
             "carries no signature of the admission signer."
         ),
