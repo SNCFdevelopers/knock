@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 7,
-  "version": "0.45.0",
+  "schemaVersion": 9,
+  "version": "0.48.0",
   "request": {
     "url": "docker.io/library/redis@sha256:0000000000000000000000000000000000000000000000000000000000000000",
     "registry": "docker.io",
@@ -26,7 +26,8 @@
           "key": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         }
       },
-      "tier": "Gold"
+      "tier": "Gold",
+      "conclusion": "accepted"
     }
   ],
   "producers": {

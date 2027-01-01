@@ -51,6 +51,9 @@ PASSED: Final = "PASSED"
 FAILED: Final = "FAILED"
 VerdictResult = Literal["PASSED", "FAILED"]
 
+# The regis `conclusion` each result states. `inconclusive`, or no conclusion, backs neither.
+_CONCLUSION: Final[Mapping[VerdictResult, str]] = {PASSED: "accepted", FAILED: "refused"}
+
 
 class VerdictDescriptor(BaseModel):
     """An in-toto ResourceDescriptor: at least one of `uri` and `digest`."""
@@ -231,6 +234,22 @@ def admission_mismatch(report: Any, expected_digest: str) -> str | None:
     if why is None and report_policy(report) is None:
         why = "the report does not name the playbook it was judged on (playbooks[0].ruleset_hash)"
     return why
+
+
+def conclusion_mismatch(report: Mapping[str, Any], result: VerdictResult) -> str | None:
+    """Why `report` contradicts a verdict of `result`, or None when it concludes the same.
+
+    knock reads what regis concluded and derives nothing from the tier or the rules (ADR 0077).
+    """
+    conclusion = _playbook(report).get("conclusion")
+    if conclusion == _CONCLUSION[result]:
+        return None
+    if conclusion is None:
+        return (
+            f"the report carries no conclusion, {result} needs {_CONCLUSION[result]!r}: "
+            "mark the tiers of the playbook that accept an image (accepts, regis schemaVersion 9)"
+        )
+    return f"the report concludes {conclusion!r}, {result} needs {_CONCLUSION[result]!r}"
 
 
 def report_versions(report: Mapping[str, Any]) -> dict[str, str]:

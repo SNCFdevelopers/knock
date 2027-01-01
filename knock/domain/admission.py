@@ -1,8 +1,9 @@
 """The report an admission rests on, checked before anything is copied.
 
-Admission signs that a digest was judged (ADR 0072). A `JudgedReport` is a regis report that can
-back that: it judged the expected digest, and a verdict can name the one playbook it applied.
-`Publisher.admit` takes nothing else, so an image cannot reach the signature without this check.
+Admission signs that a digest was judged and accepted (ADR 0072). A `JudgedReport` is a regis report
+a verdict can rest on: it judged the expected digest, and the verdict can name the one playbook it
+applied. An `AcceptedReport` also concludes that the image is accepted (ADR 0077). `Publisher.admit`
+takes nothing else, so an image cannot reach the signature without these checks.
 
 Pure: the caller reads the report and knows which digest it must have judged, the source's under
 `reconcile --apply-plan`, the staged image's under `promote`.
@@ -23,14 +24,14 @@ from knock.domain.attestation import (
     TransformProvenance,
 )
 from knock.domain.transforms.registry import DEFAULT_REGISTRY
-from knock.domain.verdict import admission_mismatch
+from knock.domain.verdict import PASSED, VerdictResult, admission_mismatch, conclusion_mismatch
 from knock.errors import DomainError
 
-RefusalReason = Literal["report-missing", "report-mismatch"]
+RefusalReason = Literal["report-missing", "report-mismatch", "conclusion-mismatch"]
 
 
 class ReportRefusedError(DomainError):
-    """A report that cannot back an admission. `reason` is the code an orchestrator reads."""
+    """A report that cannot back a verdict. `reason` is the code an orchestrator reads."""
 
     def __init__(self, reason: RefusalReason, message: str) -> None:
         super().__init__(message)
@@ -39,12 +40,12 @@ class ReportRefusedError(DomainError):
 
 @dataclass(frozen=True)
 class JudgedReport:
-    """A regis report that can back an admission. Build it with `accept`, never directly."""
+    """A regis report a verdict can rest on. Build it with `read`, never directly."""
 
     content: Mapping[str, Any]
 
-    @classmethod
-    def accept(cls, report: Any, digest: str) -> JudgedReport:
+    @staticmethod
+    def read(report: Any, digest: str) -> JudgedReport:
         """Check that `report` judged `digest` against one playbook. Fails closed."""
         if report is None:
             raise ReportRefusedError("report-missing", f"no report was handed for {digest}")
@@ -58,7 +59,25 @@ class JudgedReport:
                 "report-mismatch",
                 f"the report was judged on {len(playbooks)} playbooks, a verdict names only one",
             )
-        return cls(content=report)
+        return JudgedReport(content=report)
+
+    def must_conclude(self, result: VerdictResult) -> None:
+        """Refuse to let the report back a verdict it does not conclude. Fails closed."""
+        why = conclusion_mismatch(self.content, result)
+        if why is not None:
+            raise ReportRefusedError("conclusion-mismatch", why)
+
+
+@dataclass(frozen=True)
+class AcceptedReport(JudgedReport):
+    """A report that can back an admission. Build it with `accept`, never directly."""
+
+    @staticmethod
+    def accept(report: Any, digest: str) -> AcceptedReport:
+        """`JudgedReport.read`, and the report concludes that the image is accepted."""
+        judged = JudgedReport.read(report, digest)
+        judged.must_conclude(PASSED)
+        return AcceptedReport(content=judged.content)
 
 
 def _adds_only(provenance: TransformProvenance) -> bool:

@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
-from knock.domain.admission import JudgedReport, ReportRefusedError
+from knock.domain.admission import AcceptedReport, RefusalReason, ReportRefusedError
 from knock.domain.attestation import (
     COSIGN_ATTESTATION_ARTIFACT_TYPE,
     PROVENANCE_PREDICATE_TYPE,
@@ -173,14 +173,18 @@ def promote_staged(
         dest_by_digest = f"{entry.destination}@{digest}"
         dest_tag = f"{entry.destination}:{entry.tag}"
         ops: list[Operation] = []
+        refusal: RefusalReason | None = None
         try:
             trusted = _trust(entry, by_name, roster)
-            judged: JudgedReport | None = None
+            judged: AcceptedReport | None = None
             if trusted.policy.spec.admit:
                 # Fail closed, before anything is copied: admission signs what it judged.
                 try:
-                    judged = JudgedReport.accept(handed.get((entry.destination, entry.tag)), digest)
+                    judged = AcceptedReport.accept(
+                        handed.get((entry.destination, entry.tag)), digest
+                    )
                 except ReportRefusedError as exc:
+                    refusal = exc.reason
                     raise _refuse(entry, str(exc)) from exc
             ensure_registry_session(registry, trusted.stage_cfg, logged_in)
             ensure_registry_session(registry, trusted.dest_cfg, logged_in)
@@ -267,6 +271,7 @@ def promote_staged(
                     digest=entry.source_digest,
                     applied=False,
                     error=info,
+                    reason=refusal,
                 )
             )
             emit(entry, ops[-1])

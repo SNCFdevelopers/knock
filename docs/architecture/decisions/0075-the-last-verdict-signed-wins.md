@@ -9,6 +9,9 @@ Proposed.
 Amends [71. The verdict is a SLSA Verification Summary Attestation](0071-the-verdict-is-a-slsa-vsa.md):
 readers no longer order verdicts by `timeVerified`.
 
+Completed by [77. Sign only what the report concludes](0077-sign-only-what-the-report-concludes.md):
+the result of a re-judgment must match the conclusion of its report.
+
 ## Context
 
 ADR 0071 lets an orchestrator judge a placed image again and sign a new VSA, with its own key. It

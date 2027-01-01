@@ -6,20 +6,34 @@ from typing import Any
 
 import pytest
 
-from knock.domain.admission import JudgedReport, ReportRefusedError, inherited_sources
+from knock.domain.admission import (
+    AcceptedReport,
+    JudgedReport,
+    ReportRefusedError,
+    inherited_sources,
+)
 from knock.domain.attestation import build_lineage_statement
+from knock.domain.verdict import FAILED, PASSED
 
 D = "sha256:" + "a" * 64
-PLAYBOOK = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
+PLAYBOOK = {
+    "playbook_name": "standard",
+    "ruleset_hash": "sha256:" + "f" * 64,
+    "conclusion": "accepted",
+}
 
 
 def _report(**over: Any) -> dict[str, Any]:
     return {"request": {"digest": D}, "playbooks": [PLAYBOOK], **over}
 
 
-def test_a_report_that_judged_the_digest_is_accepted_as_is() -> None:
+def _concluding(conclusion: Any) -> dict[str, Any]:
+    return _report(playbooks=[{**PLAYBOOK, "conclusion": conclusion}])
+
+
+def test_a_report_that_accepted_the_digest_is_kept_as_is() -> None:
     report = _report()
-    assert JudgedReport.accept(report, D).content is report
+    assert AcceptedReport.accept(report, D).content is report
 
 
 @pytest.mark.parametrize(
@@ -31,15 +45,45 @@ def test_a_report_that_judged_the_digest_is_accepted_as_is() -> None:
         (_report(request={"digest": "sha256:other"}), "report-mismatch", "judged sha256:other"),
         (_report(playbooks=[]), "report-mismatch", "playbook"),
         (_report(playbooks=[PLAYBOOK, PLAYBOOK]), "report-mismatch", "2 playbooks"),
+        (_concluding("refused"), "conclusion-mismatch", "concludes 'refused'"),
+        (_concluding("inconclusive"), "conclusion-mismatch", "concludes 'inconclusive'"),
+        (_concluding(None), "conclusion-mismatch", "no conclusion"),
+        (_concluding(["accepted"]), "conclusion-mismatch", "concludes"),
     ],
-    ids=["missing", "not-an-object", "no-digest", "other-digest", "no-playbook", "two-playbooks"],
+    ids=[
+        "missing",
+        "not-an-object",
+        "no-digest",
+        "other-digest",
+        "no-playbook",
+        "two-playbooks",
+        "refused",
+        "inconclusive",
+        "no-conclusion",
+        "not-a-conclusion",
+    ],
 )
 def test_a_report_that_cannot_back_an_admission_is_refused(
     report: Any, reason: str, message: str
 ) -> None:
     with pytest.raises(ReportRefusedError, match=message) as refused:
-        JudgedReport.accept(report, D)
+        AcceptedReport.accept(report, D)
     assert refused.value.reason == reason
+
+
+@pytest.mark.parametrize(
+    ("conclusion", "backs"),
+    [("accepted", "PASSED"), ("refused", "FAILED"), ("inconclusive", None), (None, None)],
+)
+def test_a_report_backs_only_the_result_it_concludes(conclusion: Any, backs: str | None) -> None:
+    judged = JudgedReport.read(_concluding(conclusion), D)
+    for result in (PASSED, FAILED):
+        if result == backs:
+            judged.must_conclude(result)
+        else:
+            with pytest.raises(ReportRefusedError) as refused:
+                judged.must_conclude(result)
+            assert refused.value.reason == "conclusion-mismatch"
 
 
 SOURCE = "sha256:" + "b" * 64

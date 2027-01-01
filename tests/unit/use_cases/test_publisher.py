@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from knock.domain.admission import JudgedReport
+from knock.domain.admission import AcceptedReport
 from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.attestation import DEFAULT_BUILDER_ID
 from knock.domain.placement_exception import SCAI_PREDICATE_TYPE, PlacementException
@@ -22,8 +22,12 @@ NOW = datetime(2027, 1, 1, tzinfo=UTC)
 D = "sha256:" + "a" * 64
 IMAGE = LandedImage(repository="reg.local/demo/redis", tag="7.2.5", digest=D)
 TAG_WRITE = (f"reg.local/demo/redis@{D}", "reg.local/demo/redis:7.2.5")
-JUDGED = JudgedReport.accept(
-    {"request": {"digest": D}, "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64}]}, D
+JUDGED = AcceptedReport.accept(
+    {
+        "request": {"digest": D},
+        "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64, "conclusion": "accepted"}],
+    },
+    D,
 )
 
 

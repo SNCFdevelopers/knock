@@ -159,7 +159,7 @@ Must be one of:
 | **Additional properties** | Any type allowed |
 | **Default**               | `null`           |
 
-**Description:** Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back a verdict on this image; `not-admitted`: the entry says `PASSED`, and the image carries no signature of the admission signer.
+**Description:** Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back a verdict on this image; `conclusion-mismatch`: the report concludes otherwise, or carries no conclusion; `not-admitted`: the entry says `PASSED`, and the image carries no signature of the admission signer.
 
 | Any of(Option)                           |
 | ---------------------------------------- |
@@ -177,6 +177,7 @@ Must be one of:
 Must be one of:
 * "report-missing"
 * "report-mismatch"
+* "conclusion-mismatch"
 
 ##### <a name="entries_items_reason_anyOf_i1"></a>3.1.5.2. Property `item 1`
 

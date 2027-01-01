@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from knock.domain.admission import JudgedReport
+from knock.domain.admission import AcceptedReport
 from knock.domain.admission_report import build_report_statement
 from knock.domain.attestation import DEFAULT_BUILDER_ID
 from knock.domain.placement_exception import PlacementException, build_exception_statement
@@ -63,7 +63,7 @@ class Publisher:
         )
         self.place(image)
 
-    def admit(self, image: LandedImage, judged: JudgedReport) -> None:
+    def admit(self, image: LandedImage, judged: AcceptedReport) -> None:
         """Attest the report and the verdict reached on it, sign the image, write the tag.
 
         An image that already carries a verified signature goes straight to its tag: an earlier
@@ -76,7 +76,7 @@ class Publisher:
             self._sign(self.attestor, image, judged)
         self.place(image)
 
-    def _sign(self, attestor: AttestorPort, image: LandedImage, judged: JudgedReport) -> None:
+    def _sign(self, attestor: AttestorPort, image: LandedImage, judged: AcceptedReport) -> None:
         # What the admission was judged on (#376), then the verdict, a SLSA VSA that cites that
         # attestation (#389). The signature comes last: it says both are there.
         ref = attestor.attest(

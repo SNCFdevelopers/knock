@@ -130,7 +130,7 @@ Specific value: `"Rejudgments"`
 | **Type**     | `enum (of string)` |
 | **Required** | Yes                |
 
-**Description:** What the orchestrator decided on the report. knock judges nothing.
+**Description:** What the orchestrator decided on the report. knock judges nothing, and refuses a result that the report does not conclude: `PASSED` needs `accepted`, `FAILED` needs `refused`.
 
 Must be one of:
 * "PASSED"

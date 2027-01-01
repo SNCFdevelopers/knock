@@ -37,7 +37,8 @@
             {
               "enum": [
                 "report-missing",
-                "report-mismatch"
+                "report-mismatch",
+                "conclusion-mismatch"
               ],
               "type": "string"
             },
@@ -50,7 +51,7 @@
             }
           ],
           "default": null,
-          "description": "Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back a verdict on this image; `not-admitted`: the entry says `PASSED`, and the image carries no signature of the admission signer.",
+          "description": "Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back a verdict on this image; `conclusion-mismatch`: the report concludes otherwise, or carries no conclusion; `not-admitted`: the entry says `PASSED`, and the image carries no signature of the admission signer.",
           "title": "Reason"
         },
         "message": {

@@ -104,12 +104,13 @@ def _entry(tag: str, digest: str, kind: str = "import") -> PlannedOperation:
     )
 
 
-def _report(digest: str) -> dict:
+def _report(digest: str, conclusion: str | None = "accepted") -> dict:
     """A regis report that judged `digest` (only what knock reads)."""
+    playbook = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
     return {
-        "schemaVersion": 7,
+        "schemaVersion": 9,
         "request": {"tag": digest, "digest": digest},
-        "playbooks": [{"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}],
+        "playbooks": [playbook | ({"conclusion": conclusion} if conclusion else {})],
         "results": {},
     }
 
@@ -245,6 +246,18 @@ def test_an_admission_judged_on_another_digest_is_withheld() -> None:
     [op] = [o for o in _ops(report) if o.out_tag == "1.36.0"]
     assert (op.kind, op.reason) == ("withheld", "report-mismatch")
     assert attestor.signed == []
+
+
+@pytest.mark.parametrize("conclusion", ["refused", "inconclusive", None])
+def test_an_image_its_report_does_not_accept_is_withheld(conclusion: str | None) -> None:
+    entry = _entry("1.36.0", "sha256:s36")
+    judged = {entry.key(): _report("sha256:s36", conclusion)}
+    gate = Gate.from_plan(ReconcilePlan(operations=[entry]), judged)
+    attestor, registry = FakeAttestor(), _registry()
+    report = _run(_policy(admit=True), registry, gate, attestor=attestor)
+    [op] = [o for o in _ops(report) if o.out_tag == "1.36.0"]
+    assert (op.kind, op.reason) == ("withheld", "conclusion-mismatch")
+    assert registry.copied == [] and attestor.attested == [] and attestor.signed == []
 
 
 def test_a_policy_that_does_not_admit_needs_no_report() -> None:

@@ -2,12 +2,22 @@
 
 A playbook changed, and images already placed were judged again. `knock sign-verdicts` records the
 new verdicts on them, `PASSED` or `FAILED`, with the reports they rest on. It copies, tags and stamps
-nothing, and does not sign the images. knock judges nothing either: you bring the report and the result.
+nothing, and does not sign the images. knock judges nothing either: you bring the report and the
+result, and knock refuses a result that the report does not conclude.
 
 ## 1. Judge again
 
 Replay the playbook on the report you kept, without a new scan (`regis evaluate`), or analyze the
-image anew. Decide `PASSED` or `FAILED`.
+image anew. The result follows the `conclusion` of the report:
+
+| `playbooks[0].conclusion` | `result` |
+|---|---|
+| `accepted` | `PASSED` |
+| `refused` | `FAILED` |
+| `inconclusive`, or absent | none: send no entry, and the last verdict signed stays in force |
+
+regis writes a conclusion when the playbook marks the tiers that accept an image (`accepts: true`).
+To withdraw an admission, you need a report that concludes `refused`.
 
 ## 2. Write the document
 
@@ -67,6 +77,7 @@ refuses every `PASSED` when another key admits.
 | `reason` | Meaning |
 |---|---|
 | `not-admitted` | the entry says `PASSED`, and the image carries no admission signature |
+| `conclusion-mismatch` | the report concludes otherwise, or carries no conclusion |
 | `report-mismatch` | the report is not about this image, or names no single playbook |
 | `report-missing` | no report was handed |
 

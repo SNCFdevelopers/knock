@@ -29,12 +29,16 @@ D = "sha256:" + "a" * 64
 SOURCE = "sha256:" + "b" * 64
 IMAGE = f"{REPO}@{D}"
 ANALYZED = "2026-12-30T12:00:00+00:00"
+CONCLUDES = {"PASSED": "accepted", "FAILED": "refused"}
 
 
-def _report(digest: str = D, ruleset: str = "f") -> dict[str, Any]:
+def _report(
+    digest: str = D, ruleset: str = "f", conclusion: str | None = "refused"
+) -> dict[str, Any]:
+    playbook = {"ruleset_hash": "sha256:" + ruleset * 64, "tier": "Gold"}
     return {
         "request": {"digest": digest, "timestamp": ANALYZED},
-        "playbooks": [{"ruleset_hash": "sha256:" + ruleset * 64, "tier": "Gold"}],
+        "playbooks": [playbook | ({"conclusion": conclusion} if conclusion else {})],
     }
 
 
@@ -58,7 +62,9 @@ def _run(
     doc = Rejudgments.model_validate({"entries": list(entries)})
     return sign_verdicts(
         doc,
-        reports={e.key: report or _report(e.digest) for e in doc.entries},
+        reports={
+            e.key: report or _report(e.digest, conclusion=CONCLUDES[e.result]) for e in doc.entries
+        },
         registry=registry or FakeRegistryPort(),
         attestor=attestor or FakeAttestor(),
         clock=FakeClock(now),
@@ -98,7 +104,8 @@ def test_signs_the_report_and_the_verdict_and_nothing_else(
     assert (_statuses(run), run.exit_code) == (["signed"], 0)
     assert [subject for subject, _ in attestor.attested] == [IMAGE, IMAGE]
     report, statement = (s for _, s in attestor.attested)
-    assert report["predicateType"] == REPORT_PREDICATE_TYPE and report["predicate"] == _report()
+    judged = _report(conclusion=CONCLUDES[result])
+    assert report["predicateType"] == REPORT_PREDICATE_TYPE and report["predicate"] == judged
     assert statement["predicateType"] == VSA_PREDICATE_TYPE
     predicate = statement["predicate"]
     assert predicate["verificationResult"] == result
@@ -108,7 +115,7 @@ def test_signs_the_report_and_the_verdict_and_nothing_else(
     assert predicate["inputAttestations"] == [
         {
             "name": REPORT_PREDICATE_TYPE,
-            "digest": {"sha256": canonical_digest(_report())},
+            "digest": {"sha256": canonical_digest(judged)},
             "uri": f"oci://{REPO}@sha256:fakeattestation",
         }
     ]
@@ -133,6 +140,22 @@ def test_a_report_that_cannot_back_the_image_signs_nothing(report: Any) -> None:
     assert (_statuses(run), run.exit_code) == (["refused"], 1)
     assert run.document.entries[0].message
     assert run.document.entries[0].reason == "report-mismatch"
+    assert attestor.attested == []
+
+
+@pytest.mark.parametrize(
+    ("result", "conclusion"),
+    [("PASSED", c) for c in ("refused", "inconclusive", None)]
+    + [("FAILED", c) for c in ("accepted", "inconclusive", None)],
+)
+@pytest.mark.parametrize("judged", [D, SOURCE], ids=["own-report", "report-of-the-source"])
+def test_a_result_its_report_does_not_conclude_is_not_signed(
+    result: str, conclusion: str | None, judged: str
+) -> None:
+    attestor = FakeAttestor(image_signed=True, others={IMAGE: [_copy_of_source()]})
+    run = _run(_entry(result), report=_report(judged, conclusion=conclusion), attestor=attestor)
+    assert (_statuses(run), run.exit_code) == (["refused"], 1)
+    assert run.document.entries[0].reason == "conclusion-mismatch"
     assert attestor.attested == []
 
 
@@ -237,12 +260,12 @@ def test_a_document_that_is_not_clear_is_refused(entries: list[dict[str, Any]]) 
 
 
 def test_verify_refuses_an_admitted_image_once_its_report_is_judged_failed() -> None:
-    from knock.domain.admission import JudgedReport
+    from knock.domain.admission import AcceptedReport
 
     attestor, registry = FakeAttestor(), FakeRegistryPort(digests={IMAGE: D})
     publisher = Publisher(registry=registry, attestor=attestor, verifier_id="", now=NOW)
     landed = LandedImage(repository=REPO, tag="1", digest=D)
-    publisher.admit(landed, JudgedReport.accept(_report(), D))
+    publisher.admit(landed, AcceptedReport.accept(_report(conclusion="accepted"), D))
 
     def passes() -> bool:
         return verify_image(

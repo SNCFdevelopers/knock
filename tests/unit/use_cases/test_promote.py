@@ -200,7 +200,11 @@ def test_an_update_or_a_rebuild_is_reported_as_updated(kind: str) -> None:
     assert _ops(report)[0].kind == "updated"
 
 
-PLAYBOOK = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
+PLAYBOOK = {
+    "playbook_name": "standard",
+    "ruleset_hash": "sha256:" + "f" * 64,
+    "conclusion": "accepted",
+}
 JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}, "playbooks": [PLAYBOOK]}}
 
 
@@ -264,6 +268,23 @@ def test_an_admitting_entry_judged_on_another_digest_is_refused() -> None:
     report = _promote(registry, _entry(), policy=_policy(admit=True), reports=other)
     assert "judged sha256:other" in _ops(report)[0].error.message  # type: ignore[union-attr]
     assert registry.copied == []
+
+
+@pytest.mark.parametrize("conclusion", ["refused", "inconclusive", None])
+def test_an_admitting_entry_its_report_does_not_accept_is_refused(conclusion: str | None) -> None:
+    registry, attestor = _registry(), _attestor()
+    before = list(attestor.attested)
+    report = {"request": {"digest": D37}, "playbooks": [{**PLAYBOOK, "conclusion": conclusion}]}
+    run = _promote(
+        registry,
+        _entry(),
+        policy=_policy(admit=True),
+        attestor=attestor,
+        reports={(DEST, "1.37.0"): report},
+    )
+    [op] = _ops(run)
+    assert (op.applied, op.reason) == (False, "conclusion-mismatch")
+    assert registry.copied == [] and attestor.signed == [] and attestor.attested == before
 
 
 def test_a_non_admitting_policy_is_not_signed() -> None:

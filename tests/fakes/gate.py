@@ -7,10 +7,10 @@ from knock.domain.gate import Gate, ReconcilePlan
 
 
 def judged_report(digest: str) -> dict[str, Any]:
-    """A regis report that judged `digest` (only what knock reads)."""
+    """A regis report that accepted `digest` (only what knock reads)."""
     return {
         "request": {"digest": digest},
-        "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64}],
+        "playbooks": [{"ruleset_hash": "sha256:" + "f" * 64, "conclusion": "accepted"}],
     }
 
 
