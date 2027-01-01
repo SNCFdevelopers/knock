@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.25.0](https://github.com/SNCFdevelopers/knock/compare/v0.24.0...v0.25.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* refuse a verdict that names another repository ([#442](https://github.com/SNCFdevelopers/knock/issues/442))
+
+### Features
+
+* **attest:** admit an image where it is, without copying it ([#444](https://github.com/SNCFdevelopers/knock/issues/444)) ([a2208ea](https://github.com/SNCFdevelopers/knock/commit/a2208ea9800c14f7643563964aa4303242fb204a))
+* refuse a verdict that names another repository ([#442](https://github.com/SNCFdevelopers/knock/issues/442)) ([df9832b](https://github.com/SNCFdevelopers/knock/commit/df9832b259836e905a839cb79a9d00e1366de859))
+
+
+### Bug Fixes
+
+* **attest:** refuse a verdict dated in the future ([#441](https://github.com/SNCFdevelopers/knock/issues/441)) ([088d141](https://github.com/SNCFdevelopers/knock/commit/088d1413075f831b30482bf45d4c4a47a67ffdf5))
+* check every image of a Pod in the Kyverno example ([#437](https://github.com/SNCFdevelopers/knock/issues/437)) ([1ea2889](https://github.com/SNCFdevelopers/knock/commit/1ea28890b3148ee7f8ef0bf84c96c04c0d41947e))
+
+
+### Documentation
+
+* say that uske refuses an altered report ([#443](https://github.com/SNCFdevelopers/knock/issues/443)) ([7aee92d](https://github.com/SNCFdevelopers/knock/commit/7aee92da5dc5f2a937dc028a2c86e9b07b75b831))
+* say what each key holder can forge ([#436](https://github.com/SNCFdevelopers/knock/issues/436)) ([fe68fd6](https://github.com/SNCFdevelopers/knock/commit/fe68fd61803b2e05558594c75dccd63a5541272e))
+
 ## [0.24.0](https://github.com/SNCFdevelopers/knock/compare/v0.23.0...v0.24.0) (2027-01-01)
 
 
