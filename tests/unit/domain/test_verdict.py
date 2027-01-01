@@ -166,12 +166,14 @@ def test_schema_uses_the_vsa_field_names() -> None:
     assert {"timeVerified", "resourceUri", "verificationResult", "inputAttestations"} <= set(props)
 
 
-def test_a_reader_tells_what_knock_wrote_apart() -> None:
+# the second name is a SARIF tool named to pass for a regis report
+@pytest.mark.parametrize("scanner_name", ["trivy", REPORT_PREDICATE_TYPE])
+def test_a_reader_tells_what_knock_wrote_apart(scanner_name) -> None:
     scan = scan_verdict(
         repository="reg/app",
         digest=DIGEST,
         verifier_id="knock://ci",
-        scanner_name="trivy",
+        scanner_name=scanner_name,
         scanner_version="1",
         fail_on="high",
         passed=True,
