@@ -5,6 +5,10 @@ knock's vocabulary is precise: words like *stamp*, *front door*, and *blast-radi
 > [!NOTE]
 > **knock** was formerly named **houba** (ADR 0045). The rename is a hard pre-1.0 cutover: env prefix `HOUBA_*` → `KNOCK_*` and label prefix `io.houba` → `io.knock`. Images placed before the cutover keep their `io.houba.*` stamp; images placed after carry `io.knock.*`.
 
+### admission
+
+The entry of an image that was judged, accepted, placed and signed, each on the same digest. An image knock places without an accepted verdict is *placed*, not *admitted*. Today `reconcile` without `--apply-plan` still signs under `admit: true` without a verdict; [ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md) closes that gap. Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+
 ### alias
 
 A destination tag that tracks a moving target — for example, `{major}.{minor}` always resolves to the highest patch release in that minor, and `latest` always resolves to the highest overall release. knock maintains aliases as the tag selection changes, repointing them after each reconcile. See [redis example](examples/redis.md).

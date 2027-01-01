@@ -8,6 +8,8 @@ Proposed.
 
 Amended by [53. knock signs a standalone artifact at admission](0053-knock-signs-a-standalone-artifact-at-admission.md),
 which supersedes the clause refusing `admit` on a git source.
+Amended by [72. Only a judged artifact is admitted](0072-only-a-judged-artifact-is-admitted.md):
+`admit: true` no longer signs without a verdict.
 
 Amends [41. `knock verify` — read-side gate over knock's referrers](0041-knock-verify-read-side-gate.md):
 the boundary that left "the image's own cosign signature" to Kyverno moves. Builds on
