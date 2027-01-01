@@ -34,6 +34,7 @@ from knock.domain.attestation import (
     build_lineage_statement,
 )
 from knock.domain.collision import AliasTarget
+from knock.domain.coverage import is_stamped
 from knock.domain.declarations import (
     DECLARATIONS_PREDICATE_TYPE,
     build_declarations_statement,
@@ -143,6 +144,7 @@ def to_mirror_artifact(
     transform_version_key: str | None = None,
     attested: bool = True,
     sbom_covered: bool = True,
+    stamped: bool = True,
 ) -> MirrorArtifact | None:
     base = info.annotations.get(BASE_DIGEST_KEY)
     if base is None:
@@ -155,6 +157,7 @@ def to_mirror_artifact(
         attested=attested,
         sbom_covered=sbom_covered,
         platforms=info.platforms,
+        stamped=stamped,
     )
 
 
@@ -523,7 +526,11 @@ def _apply_plan(
             prefix=label_prefix,
         )
         ma = to_mirror_artifact(
-            info, transform_version_key=tv_key, attested=attested, sbom_covered=not absent
+            info,
+            transform_version_key=tv_key,
+            attested=attested,
+            sbom_covered=not absent,
+            stamped=is_stamped(info.annotations, prefix=label_prefix),
         )
         if ma is not None:
             mirror[out_tag] = ma

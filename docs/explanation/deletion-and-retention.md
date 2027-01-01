@@ -14,6 +14,11 @@ lists these referrers, checks production usage, and purges. If the tag re-enters
 a later run, knock clears the mark. If `deletionMode` is later removed or changed to `purge`, the
 next reconcile hard-deletes any still-undesired tags (the stale marks become moot).
 
+Only a tag that carries knock's stamp (`io.knock.policy`, under your `KNOCK_LABEL_PREFIX`) is marked
+or deleted this way. An image that someone else pushed to the same repository stays, even when it
+declares `org.opencontainers.image.base.digest`. With an empty prefix, that key is all knock can
+recognize its images by, so keep such a repository for knock alone.
+
 Resolution is a cascade (most-specific wins): `deletionMode` on the policy wins, else the
 destination's `deletion_mode` (in `KNOCK_REGISTRIES`), else the global `KNOCK_DELETION_MODE`
 (default `purge`).

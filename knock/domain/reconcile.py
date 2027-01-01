@@ -38,6 +38,7 @@ class MirrorArtifact:
     attested: bool = True  # does this mirror digest already carry a signed knock attestation?
     sbom_covered: bool = True  # does it already carry every required SBOM referrer?
     platforms: tuple[str, ...] = ()  # runnable platforms of the placed image; () when unknown
+    stamped: bool = True  # does it carry knock's own stamp (`is_stamped`), not only a base digest?
 
 
 def _classify(
@@ -201,6 +202,9 @@ def reconcile_import(
 ) -> ImportReconcile:
     """Reconcile all variants of an expanded import; delegates to reconcile_variant.
 
+    Only a tag knock stamped is ever in ``to_delete``: a base digest alone is an OCI-standard
+    fact that any builder may declare.
+
     Two soft-delete sources, kept disjoint: ``to_delete`` (selection — mirror tags no
     longer desired) and ``to_mark_retention`` (retention — valid, in-selection tags
     beyond ``keep`` newest and older than the window). ``marked_selection`` /
@@ -232,7 +236,7 @@ def reconcile_import(
         desired.update(tag + v.suffix for tag in v.tags)
         desired.update(alias + v.suffix for alias in v.aliases)
 
-    to_delete = sorted(t for t in mirror if t not in desired)
+    to_delete = sorted(t for t, ma in mirror.items() if ma.stamped and t not in desired)
     to_unmark = sorted(t for t in marked_selection if t in desired)
 
     retention_excess: set[str] = set()

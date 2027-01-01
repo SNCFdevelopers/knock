@@ -7,6 +7,7 @@ import pytest
 
 from knock.adapters.local_archiver import LocalArchiver
 from knock.config import CACertSource, PackageMirror, RegistryConfig
+from knock.domain.deletion_mode import DeletionMode
 from knock.domain.gate import Gate, PlannedOperation, ReconcilePlan, RemediationOrder
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.domain.transforms.base import ResolvedResource, ResolvedStep
@@ -122,6 +123,7 @@ def _run(policies, **kw):  # type: ignore[no-untyped-def]
         archiver=kw.pop("archiver", LocalArchiver()),
         work_dir=kw.pop("work_dir", None),
         attestor=kw.pop("attestor", None),
+        deletion_mode=kw.pop("deletion_mode", DeletionMode.purge),
     )
     return reconcile_policies(policies, **defaults)
 
@@ -514,13 +516,42 @@ def test_reconcile_deletes_orphan_stamped_tag() -> None:
                 "sha256:m", {"org.opencontainers.image.base.digest": "sha256:a"}
             ),
             "harbor.corp/lib/redis:6.0.0": _info(
-                "sha256:old", {"org.opencontainers.image.base.digest": "sha256:gone"}
+                "sha256:old",
+                {
+                    "org.opencontainers.image.base.digest": "sha256:gone",
+                    "io.knock.policy": "redis",
+                },
             ),
         },
     )
     report = _run([POLICY], registry=fake)
     assert report.totals.deleted == 1
     assert fake.deleted == ["harbor.corp/lib/redis:6.0.0"]
+
+
+@pytest.mark.parametrize("mode", [DeletionMode.purge, DeletionMode.mark])
+def test_reconcile_leaves_a_tag_that_only_declares_its_base(mode: DeletionMode) -> None:
+    # `base.digest` is an OCI-standard key any builder may write: without knock's own stamp,
+    # an unselected tag is somebody else's, neither deleted nor marked for deletion.
+    fake = FakeRegistryPort(
+        tags={
+            "docker.io/library/redis": ["7.2.0"],
+            "harbor.corp/lib/redis": ["7.2.0", "team-build"],
+        },
+        infos={
+            "docker.io/library/redis:7.2.0": _info("sha256:a"),
+            "harbor.corp/lib/redis:7.2.0": _info(
+                "sha256:m",
+                {"org.opencontainers.image.base.digest": "sha256:a", "io.knock.policy": "redis"},
+            ),
+            "harbor.corp/lib/redis:team-build": _info(
+                "sha256:team", {"org.opencontainers.image.base.digest": "sha256:debian"}
+            ),
+        },
+    )
+    report = _run([POLICY], registry=fake, deletion_mode=mode)
+    assert fake.deleted == []
+    assert (report.totals.deleted, report.totals.marked) == (0, 0)
 
 
 def test_reconcile_does_not_delete_unstamped_tag() -> None:
@@ -645,7 +676,11 @@ def test_reconcile_delete_event_has_empty_variant() -> None:
                 "sha256:m", {"org.opencontainers.image.base.digest": "sha256:a"}
             ),
             "harbor.corp/lib/redis:6.0.0": _info(
-                "sha256:old", {"org.opencontainers.image.base.digest": "sha256:gone"}
+                "sha256:old",
+                {
+                    "org.opencontainers.image.base.digest": "sha256:gone",
+                    "io.knock.policy": "redis",
+                },
             ),
         },
     )
