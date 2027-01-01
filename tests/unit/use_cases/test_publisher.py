@@ -10,6 +10,7 @@ import pytest
 from knock.domain.admission import JudgedReport
 from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.attestation import DEFAULT_BUILDER_ID
+from knock.domain.placement_exception import SCAI_PREDICATE_TYPE, PlacementException
 from knock.domain.verdict import VSA_PREDICATE_TYPE
 from knock.errors import CosignError, InternalError, RegctlError
 from knock.ports.attestor import AttestationRef
@@ -117,4 +118,25 @@ def test_admit_without_a_signer_writes_nothing() -> None:
     registry = FakeRegistryPort()
     with pytest.raises(InternalError, match="without a signer"):
         _publisher(registry, None).admit(IMAGE, JUDGED)
+    assert registry.copied == []
+
+
+EXCEPTION = PlacementException.model_validate(
+    {"by": "jane.doe", "why": "fix due next week", "at": "2026-12-31T09:00:00Z"}
+)
+
+
+def test_an_exception_is_attested_before_the_tag_and_nothing_is_signed() -> None:
+    registry = FakeRegistryPort()
+    attestor = _Attestor(registry)
+    _publisher(registry, attestor).place_by_exception(IMAGE, EXCEPTION)
+    assert attestor.steps == [SCAI_PREDICATE_TYPE]
+    assert attestor.attested[0][0] == IMAGE.by_digest
+    assert registry.copied == [TAG_WRITE]
+
+
+def test_an_exception_without_a_signer_writes_nothing() -> None:
+    registry = FakeRegistryPort()
+    with pytest.raises(InternalError, match="without a signer"):
+        _publisher(registry, None).place_by_exception(IMAGE, EXCEPTION)
     assert registry.copied == []

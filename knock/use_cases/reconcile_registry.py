@@ -63,6 +63,7 @@ from knock.domain.mirror_policy import (
     RegistrySource,
     TransformStep,
 )
+from knock.domain.placement_exception import PlacementException
 from knock.domain.policy_merge import resolve_imports
 from knock.domain.reconcile import (
     MirrorArtifact,
@@ -730,6 +731,8 @@ def _apply_plan(
     orders: dict[tuple[str, str], RemediationOrder] = {}
     # (variant, out_tag) → the report the approved plan hands for an import the policy admits
     judged: dict[tuple[str, str], JudgedReport] = {}
+    # (variant, out_tag) → the exception a person took on that import, in place of a report
+    exceptions: dict[tuple[str, str], PlacementException] = {}
 
     def _held(w: _ImportWork) -> bool:
         return staging is not None and stages(
@@ -856,7 +859,11 @@ def _apply_plan(
                         skipped=skipped,
                     )
                 landed = LandedImage(repository=repo, tag=w.out_tag, digest=out_digest)
-                if plan.policy.spec.admit and not held:
+                exception = exceptions.get((w.variant, w.out_tag))
+                if exception is not None:
+                    # Never held: the gate withholds an exception on an image staging holds.
+                    publisher.place_by_exception(landed, exception)
+                elif plan.policy.spec.admit and not held:
                     # Always there: `plan` refuses an ungated admission, and the gate withholds
                     # an operation without a report it can rest on.
                     publisher.admit(landed, judged[(w.variant, w.out_tag)])
@@ -1198,8 +1205,16 @@ def _apply_plan(
             )
             withheld_reason: str | None = None
             admitted_op = gate.admits(planned)
+            exception = gate.exception(planned)
+            if admitted_op and exception is not None:
+                # It holds for the source digest. An image whose transform alters behavior is
+                # judged by its own digest (ADR 0072), which the exception does not name.
+                if stages(remediated=False, alters_behavior=_alters_behavior(w.vplan)):
+                    withheld_reason = "exception-staged"
+                else:
+                    exceptions[(w.variant, w.out_tag)] = exception
             # an applying gate (`--apply-plan`), not the recording one of `--plan-out`
-            if admitted_op and gate.approved is not None and plan.policy.spec.admit:
+            elif admitted_op and gate.approved is not None and plan.policy.spec.admit:
                 # Admission signs what the image was judged on: no report, or one that
                 # judged another digest, and the operation is withheld (fail closed, #376).
                 try:
@@ -1440,6 +1455,12 @@ class RegistryPlanner:
     def plan(self, policies: list[MirrorPolicy]) -> list[AliasTarget]:
         alias_entries: list[AliasTarget] = []
         plans: list[tuple[MirrorPolicy, list[_Plan]]] = []
+        if self.attestor is None and self.gate is not None and self.gate.exceptions:
+            # Placed unattested, the image would look like one nobody decided on.
+            raise ConfigError(
+                "the plan places an image by exception but no KNOCK_ATTEST_SIGNER is "
+                "configured to sign the exception"
+            )
         for policy in policies:
             if policy.spec.admit and self.attestor is None:
                 # Placing an admitted image unsigned would be a silent gap: refuse up front.

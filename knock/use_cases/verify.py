@@ -1,5 +1,5 @@
 """Resolve a digest's facts (stamp annotations, SBOM referrers, verified verdicts,
-the verified image signature) and evaluate them into a single pass/fail report.
+the verified image signature and exceptions) and evaluate them into a single pass/fail report.
 Read-only: no copy / annotate / put / delete.
 """
 
@@ -8,6 +8,11 @@ from __future__ import annotations
 from datetime import timedelta
 
 from knock.config import RegistryConfig, match_registry_by_host, resolve_registry
+from knock.domain.placement_exception import (
+    SCAI_PREDICATE_TYPE,
+    PlacementException,
+    read_exceptions,
+)
 from knock.domain.scan.refs import pin_to_digest
 from knock.domain.verdict import VSA_PREDICATE_TYPE, ReadVerdict, read_verdicts
 from knock.domain.verify import Requirement, VerifyReport, evaluate
@@ -71,6 +76,14 @@ def verify_image(
             )
         image_signed = attestor.verify_signature(subject)
 
+    exceptions: list[PlacementException] = []
+    if Requirement.exception in requirements:
+        if attestor is None:
+            raise ConfigError(
+                "knock verify --require exception needs KNOCK_ATTEST_SIGNER configured"
+            )
+        exceptions = read_exceptions(attestor.predicates(subject, SCAI_PREDICATE_TYPE))
+
     return evaluate(
         requirements=requirements,
         stamp_present=stamp_present,
@@ -79,4 +92,5 @@ def verify_image(
         max_age=max_age,
         now=clock.now(),
         image_signed=image_signed,
+        exceptions=exceptions,
     )

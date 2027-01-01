@@ -13,6 +13,6 @@ The consumer side of the [verdict](../../explanation/attestations.md#the-admissi
 
 Adapt four things to your environment: `matchImageReferences` (your front-door registry), the two public keys, and the `720h` window (your max-age). If nobody judges your images again, remove the `orchestrator` attestor from both places.
 
-Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It needs verdicts signed by knock at admission (`admit: true` with `evidence.report` in the plan). The result of `knock attach --fail-on` is not a verdict: when it is the last one signed on an image, this policy refuses the image.
+Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It needs verdicts signed by knock at admission (`admit: true` with `evidence.report` in the plan). The result of `knock attach --fail-on` is not a verdict: when it is the last one signed on an image, this policy refuses the image. It also refuses an image [placed by exception](../../explanation/attestations.md#an-image-placed-by-exception), which carries no verdict. To let such an image run, add an exception on the cluster side, with a Kyverno `PolicyException`.
 
 [`docs/examples/admission/rejudgments.json`](../../examples/admission/rejudgments.json) is what an orchestrator hands [`knock sign-verdicts`](../../how-to/sign-a-rejudgment.md) to sign a re-judgment.

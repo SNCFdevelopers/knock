@@ -361,14 +361,15 @@ referrers; deletes
 superseded ones [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcVerify -. "`Configures TLS/CA + login
 per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
-  KnockKnockCli.UcVerify -. "`Evaluates stamp / sbom /
-verdict outcomes [Python]`" .-> KnockKnockCli.DomVerify
+  KnockKnockCli.UcVerify -. "`Evaluates stamp / sbom / verdict
+/ exception outcomes [Python]`" .-> KnockKnockCli.DomVerify
   KnockKnockCli.UcVerify -. "`Reads annotations + lists
 SBOM referrers [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcVerify -. "`Reads now() for
 freshness [Protocol]`" .-> KnockKnockCli.PortClock
   KnockKnockCli.UcVerify -. "`verify-attestation: returns the
-verified VSA predicates [Protocol]`" .-> KnockKnockCli.PortAttestor
+verified VSA and exception
+predicates [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcScanWorker -. "`Pure scan decision logic [Python]`" .-> KnockKnockCli.DomScanQueue
   KnockKnockCli.UcScanWorker -. "`Claims and ACKs/NACKs
 reservations [Protocol]`" .-> KnockKnockCli.PortQueue
@@ -377,8 +378,9 @@ reservations [Protocol]`" .-> KnockKnockCli.PortQueue
   KnockKnockCli.UcSignVerdicts -. "`Configures TLS/CA + login
 per registry [Python]`" .-> KnockKnockCli.UcRegistrySession
   KnockKnockCli.UcPublisher -. "`Writes the tag, last [Protocol]`" .-> KnockKnockCli.PortRegistry
-  KnockKnockCli.UcPublisher -. "`Signs the report, the verdict
-and the image [Protocol]`" .-> KnockKnockCli.PortAttestor
+  KnockKnockCli.UcPublisher -. "`Signs the report, the
+verdict and the image, or
+the exception [Protocol]`" .-> KnockKnockCli.PortAttestor
   KnockKnockCli.UcSignVerdicts -. "`Checks that the digest
 is still there [Protocol]`" .-> KnockKnockCli.PortRegistry
   KnockKnockCli.UcSignVerdicts -. "`Dates the signature [Protocol]`" .-> KnockKnockCli.PortClock

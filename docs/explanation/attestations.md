@@ -124,3 +124,35 @@ not change.
 
 See [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md) and
 [ADR 0075](../architecture/decisions/0075-the-last-verdict-signed-wins.md).
+
+## An image placed by exception
+
+A person may place an image despite its verdict. The approved plan then marks the operation with an
+`exception`: who decided (`by`), why (`why`) and when (`at`). knock places and stamps the image,
+attaches its SBOM, and signs the exception on the placed digest. It signs neither the image nor a
+verdict, so `knock verify --require verdict` and `--require image-signature` both refuse it.
+
+The attestation is an in-toto SCAI attribute report (`https://in-toto.io/attestation/scai/v0.3`),
+not a knock predicate:
+
+```json
+{
+  "attributes": [
+    {
+      "attribute": "PLACED_BY_EXCEPTION",
+      "conditions": {
+        "by": "jane.doe@example.com",
+        "why": "Blocking an incident; the fixed release is due next week.",
+        "at": "2026-10-10T16:13:29Z"
+      }
+    }
+  ]
+}
+```
+
+`knock verify --require exception` reads it back. An image placed without a verdict and without a
+decision has no such attestation. The names and the rationale are readable by anyone who can pull
+the image, and by anyone at all when the signer writes to a public transparency log. See the
+[schema](../reference/schemas/exception-report.md), the
+[gate example](../reference/examples/gate.md#placing-an-image-by-exception) and
+[ADR 0074](../architecture/decisions/0074-place-by-exception.md).

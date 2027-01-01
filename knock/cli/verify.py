@@ -19,7 +19,9 @@ def verify(
     require: Annotated[
         str,
         typer.Option(
-            "--require", help="Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature."
+            "--require",
+            help="Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature,exception. "
+            "`exception` passes on an image a person placed despite its verdict.",
         ),
     ] = "verdict",
     max_age: Annotated[

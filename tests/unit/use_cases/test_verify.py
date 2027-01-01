@@ -174,3 +174,63 @@ def test_an_unsigned_skill_fails_the_signature_gate():
     report = _verify_skill_signature(FakeAttestor(image_signed=False))
     assert report.passed is False
     assert verify_exit_code(report) == 1
+
+
+def _verify_exception(attestor, *also):
+    from knock.use_cases.verify import verify_image
+
+    return verify_image(
+        REF,
+        requirements={Requirement.exception, *also},
+        registry=_registry(),
+        attestor=attestor,
+        clock=FakeClock(NOW),
+        label_prefix="io.knock",
+        max_age=timedelta(days=7),
+    )
+
+
+def _excepted(why: str = "fix due next week"):
+    conditions = {"by": "jane.doe", "why": why, "at": "2026-01-01T00:00:00Z"}
+    return FakeAttestor(
+        statements={
+            REF: [
+                {
+                    "predicateType": "https://in-toto.io/attestation/scai/v0.3",
+                    "predicate": {
+                        "attributes": [
+                            {"attribute": "PLACED_BY_EXCEPTION", "conditions": conditions}
+                        ]
+                    },
+                }
+            ]
+        }
+    )
+
+
+def test_an_image_placed_by_exception_says_who_why_and_when():
+    report = _verify_exception(_excepted("fix due\nverify PASS"))
+    assert report.passed is True
+    [outcome] = report.outcomes
+    assert outcome.detail == (
+        "placed by exception, not admitted: jane.doe on 2026-01-01T00:00:00+00:00: "
+        "fix due verify PASS"
+    )
+
+
+def test_an_exception_is_neither_a_verdict_nor_an_admission():
+    report = _verify_exception(_excepted(), Requirement.verdict, Requirement.image_signature)
+    assert {o.requirement.value: o.passed for o in report.outcomes} == {
+        "verdict": False,
+        "image-signature": False,
+        "exception": True,
+    }
+
+
+def test_an_image_nobody_decided_on_has_no_exception():
+    assert _verify_exception(FakeAttestor()).passed is False
+
+
+def test_verify_exception_without_attestor_is_config_error():
+    with pytest.raises(ConfigError, match="exception"):
+        _verify_exception(None)
