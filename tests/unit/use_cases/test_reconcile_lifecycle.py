@@ -43,7 +43,10 @@ def _roster() -> dict[str, RegistryConfig]:
 
 def _seed_registry(referrers: dict[str, list[Referrer]] | None = None) -> FakeRegistryPort:
     # source has 7.2.0; mirror has the desired 7.2.0 (stamped) plus obsolete 6.0.0 (stamped)
-    stamped = {"org.opencontainers.image.base.digest": "sha256:s"}
+    stamped = {
+        "org.opencontainers.image.base.digest": "sha256:s",
+        "io.knock.policy": "redis",
+    }
     return FakeRegistryPort(
         tags={
             "docker.io/library/redis": ["7.2.0"],

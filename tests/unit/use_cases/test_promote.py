@@ -13,7 +13,7 @@ from knock.domain.gate import StagedEntry, StagedRebuilds
 from knock.domain.mirror_policy import MirrorPolicy, parse_mirror_policy
 from knock.domain.sbom import media_type_for
 from knock.domain.verdict import VSA_PREDICATE_TYPE
-from knock.errors import ConfigError
+from knock.errors import ConfigError, CosignError
 from knock.ports.registry import ImageInfo, Referrer
 from knock.use_cases.promote import promote_staged
 from knock.use_cases.report import Operation, RunReport, report_exit_code
@@ -204,7 +204,7 @@ PLAYBOOK = {"playbook_name": "standard", "ruleset_hash": "sha256:" + "f" * 64}
 JUDGED = {(DEST, "1.37.0"): {"request": {"digest": D37}, "playbook": PLAYBOOK}}
 
 
-def test_an_admitting_policy_is_signed_after_the_tag_is_written() -> None:
+def test_an_admitting_policy_is_signed_with_its_report_and_verdict() -> None:
     registry, attestor = _registry(), _attestor()
     _promote(
         registry,
@@ -228,6 +228,26 @@ def test_an_admitting_policy_is_signed_after_the_tag_is_written() -> None:
     assert vsa["predicate"]["verificationResult"] == "PASSED"
     assert vsa["predicate"]["verifier"]["id"] == "knock://admission"
     assert vsa["predicate"]["timeVerified"] == NOW.isoformat()
+
+
+class _NoSignature(FakeAttestor):
+    def sign(self, subject_ref: str) -> None:
+        raise CosignError("signer unreachable")
+
+
+@pytest.mark.parametrize("placed", [{}, {"1.37.0": "sha256:old"}], ids=["new-tag", "moved-tag"])
+def test_an_admitted_tag_is_not_written_when_the_signature_fails(placed: dict[str, str]) -> None:
+    registry = _registry(placed=placed)
+    report = _promote(
+        registry,
+        _entry(),
+        policy=_policy(admit=True),
+        attestor=_NoSignature(),
+        reports=JUDGED,
+    )
+    assert "signer unreachable" in _error(report)
+    assert registry.copied == [BY_DIGEST]  # neither the tag nor its alias moved
+    assert registry.deleted == []
 
 
 def test_an_admitting_entry_without_its_report_is_refused_before_anything_is_copied() -> None:

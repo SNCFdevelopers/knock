@@ -7,7 +7,7 @@ evaluated the staged digests and removed the entries it refused. This places the
 The file is edited outside knock, and this command writes to the destination and signs. So
 the file says WHETHER an image is placed, never where or what: the destination comes from the
 policy, the staged location from the roster, the identity from the image's stamp, and the tag
-is written only once the evidence is found at the destination.
+is written only once the evidence is found at the destination and an admitted image is signed.
 """
 
 from __future__ import annotations
@@ -214,7 +214,7 @@ def promote_staged(
             else:
                 registry.copy(f"{entry.staged}@{digest}", dest_by_digest, referrers=True)
                 # A copy that exits 0 does not prove the evidence arrived: registries and
-                # tools differ in how they store referrers. Look, then write the tag.
+                # tools differ in how they store referrers. Look before the tag is written.
                 if registry.inspect(dest_by_digest).digest != digest:
                     raise StagedDigestMismatchError(
                         f"{dest_by_digest} did not receive the evaluated digest"
@@ -236,8 +236,8 @@ def promote_staged(
                     or not attestor.has_attestation(dest_by_digest, PROVENANCE_PREDICATE_TYPE)
                 ):
                     raise _refuse(entry, "the signed attestation did not arrive or does not verify")
-                registry.copy(dest_by_digest, dest_tag)
-            # Admission is the last act on the image, as in reconcile.
+            # Admission is the last evidence on the digest, and the tag comes after it: when
+            # signing fails, the tag still names what it named, and there is nothing to withdraw.
             if (
                 trusted.policy.spec.admit
                 and attestor is not None
@@ -266,6 +266,8 @@ def promote_staged(
                     ),
                 )
                 attestor.sign(dest_by_digest)
+            if not already:
+                registry.copy(dest_by_digest, dest_tag)
             ops.append(
                 Operation(
                     kind=kind,
