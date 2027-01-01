@@ -80,7 +80,8 @@ $ knock promote [OPTIONS] {directory}
 
 Sign the verdict of a re-judgment on images already placed, PASSED or FAILED.
 
-Nothing is copied, tagged or stamped, and the image itself is not signed.
+The report each verdict rests on is signed with it. PASSED is refused on an image that was not
+admitted. Nothing is copied, tagged or stamped, and the image itself is not signed.
 
 **Usage**:
 

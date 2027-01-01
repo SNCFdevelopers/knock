@@ -244,3 +244,11 @@ def test_a_reader_tells_what_knock_wrote_apart(scanner_name) -> None:
         (True, False),
         (False, True),
     ]
+
+
+def test_a_report_and_its_attestation_have_the_same_digest() -> None:
+    # what cosign 3.1.3 gives back for the document it signed
+    signed = {"cvss": 7, "big": 12345678901234567000, "deep": [{"n": 0, "ok": True}], "f": 0.1}
+    report = {"cvss": 7.0, "big": 12345678901234567890, "deep": [{"n": -0.0, "ok": True}], "f": 0.1}
+    assert canonical_digest(report) == canonical_digest(signed)
+    assert canonical_digest(report) != canonical_digest({**report, "cvss": 7.1})

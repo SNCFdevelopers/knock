@@ -1,8 +1,8 @@
 # Sign the verdict of a re-judgment
 
 A playbook changed, and images already placed were judged again. `knock sign-verdicts` records the
-new verdicts on them, `PASSED` or `FAILED`. It copies, tags and stamps nothing, and does not sign the
-images. knock judges nothing either: you bring the report and the result.
+new verdicts on them, `PASSED` or `FAILED`, with the reports they rest on. It copies, tags and stamps
+nothing, and does not sign the images. knock judges nothing either: you bring the report and the result.
 
 ## 1. Judge again
 
@@ -32,32 +32,46 @@ One entry per image, with the placed digest and the path of the report, relative
 The report may be about the source of the image, when the image inherits its verdict: a copy, or a
 rebuild that only adds to its source.
 
+`PASSED` is for images knock admitted: a re-judgment can confirm an admission or withdraw it, not
+replace it. `FAILED` can be signed on any placed image, including one
+[placed by exception](../explanation/attestations.md#an-image-placed-by-exception).
+
 ## 3. Sign
 
-Sign with the key of whoever judged, not with the admission key, and trust the admission key: knock
-reads the link between an image and its source in the lineage that key signed.
+Sign with the key of whoever judged, not with the admission key. Name the admission key in
+`KNOCK_ATTEST_ADMISSION_SIGNER`: knock checks the image signature against it, and reads the link
+between an image and its source in the lineage it signed.
 
 ```bash
 export KNOCK_ATTEST_SIGNER=key
 export KNOCK_ATTEST_KEY_REF=/keys/orchestrator.key
 export KNOCK_ATTEST_BUILDER_ID=https://orchestrator.example.com
-export KNOCK_ATTEST_VERDICT_SIGNERS='[{"key": "/keys/admission.pub"}]'
+export KNOCK_ATTEST_ADMISSION_SIGNER='{"key": "/keys/admission.pub"}'
 
 knock sign-verdicts --rejudgments rejudgments.json --out signed.json
 ```
+
+Without `KNOCK_ATTEST_ADMISSION_SIGNER`, knock looks for an image signature by its own key, and
+refuses every `PASSED` when another key admits.
 
 `--out` says what happened to each entry ([schema](../reference/schemas/signed-verdicts.md)):
 
 | `status` | Meaning | Exit code |
 |---|---|---|
-| `signed` | the new verdict is on the image | 0 |
+| `signed` | the new verdict and its report are on the image | 0 |
 | `unchanged` | the last verdict already says this on this report: nothing was signed | 0 |
 | `absent` | the registry no longer holds the digest | 0 |
-| `refused` | the report is not about this image, or names no single playbook | 1 |
+| `refused` | see `reason` | 1 |
 | `failed` | the registry or cosign failed: send the entry again | 2 |
 
+| `reason` | Meaning |
+|---|---|
+| `not-admitted` | the entry says `PASSED`, and the image carries no admission signature |
+| `report-mismatch` | the report is not about this image, or names no single playbook |
+| `report-missing` | no report was handed |
+
 One entry never stops the others, and the command exits with the worst code. Sending the same
-document again is safe. A document or a report that cannot be read exits 3, before anything is signed.
+document again is safe, even after an interruption: neither a report nor a verdict is signed twice. A document or a report that cannot be read exits 3, before anything is signed.
 
 ## 4. Make the readers trust the key
 

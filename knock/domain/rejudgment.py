@@ -12,11 +12,14 @@ from typing import Any, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
+from knock.domain.admission import RefusalReason
 from knock.domain.gate import Evidence
 from knock.domain.mirror_policy import _CamelModel
 from knock.domain.verdict import VerdictResult
 
 VerdictStatus = Literal["signed", "unchanged", "absent", "refused", "failed"]
+# `not-admitted`: a re-judgment confirms or withdraws an admission, it never replaces one.
+VerdictRefusal = RefusalReason | Literal["not-admitted"]
 
 
 class Rejudgment(_CamelModel):
@@ -77,11 +80,21 @@ class SignedVerdict(_CamelModel):
         description=(
             "`signed`; `unchanged`: the last verdict already says this on this report, nothing "
             "was signed; `absent`: the registry no longer holds the digest; `refused`: the "
-            "report cannot back a verdict on this image; `failed`: an operational failure, to "
-            "be retried."
+            "verdict cannot be signed on this image, see `reason`; `failed`: an operational "
+            "failure, to be retried."
         )
     )
-    message: str | None = Field(default=None, description="Why an entry was refused or failed.")
+    reason: VerdictRefusal | None = Field(
+        default=None,
+        description=(
+            "Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back "
+            "a verdict on this image; `not-admitted`: the entry says `PASSED`, and the image "
+            "carries no signature of the admission signer."
+        ),
+    )
+    message: str | None = Field(
+        default=None, description="Why an entry was refused or failed, for a person."
+    )
 
 
 class SignedVerdicts(_CamelModel):

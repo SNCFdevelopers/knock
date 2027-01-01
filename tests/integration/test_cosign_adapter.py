@@ -355,15 +355,15 @@ def test_roster_credentials_reach_cosign_through_a_private_docker_config(monkeyp
 
 
 def _trusting_adapter():
-    from knock.config import VerdictSigner
+    from knock.config import TrustedSigner
 
     return CosignAdapter(
         AttestSettings(
             signer="key",
             key_ref="/tmp/cosign.pub",
             verdict_signers=[
-                VerdictSigner(key="/tmp/judge.pub"),
-                VerdictSigner(identity="^https://ci/", oidc_issuer="https://issuer"),
+                TrustedSigner(key="/tmp/judge.pub"),
+                TrustedSigner(identity="^https://ci/", oidc_issuer="https://issuer"),
             ],
         )
     )
@@ -392,3 +392,33 @@ def test_trusted_predicates_raises_when_a_signer_cannot_be_read(fake_bin_path, m
     monkeypatch.setenv("FAKE_COSIGN_VERIFY_SCENARIO", "verifyfail")
     with pytest.raises(CosignError, match="verify-attestation failed"):
         _trusting_adapter().trusted_predicates(SUBJECT, DECLARATIONS)
+
+
+def test_the_admission_signer_alone_answers_for_the_image_signature(
+    fake_bin_path, tmp_path, monkeypatch
+):
+    from knock.config import TrustedSigner
+
+    log = tmp_path / "cosign.log"
+    monkeypatch.setenv("FAKE_COSIGN_LOG", str(log))
+    monkeypatch.setenv("FAKE_COSIGN_PRED", '{"a": 1}')
+    adapter = CosignAdapter(
+        AttestSettings(
+            signer="key",
+            key_ref="/tmp/judge.pub",
+            admission_signer=TrustedSigner(key="/tmp/admission.pub"),
+            verdict_signers=[TrustedSigner(key="/tmp/other.pub")],
+        )
+    )
+    assert adapter.verify_signature(SUBJECT) is True
+    (line,) = log.read_text().splitlines()
+    assert "--key /tmp/admission.pub --insecure-ignore-tlog=true" in line
+    # its lineage and verdicts are trusted without naming it twice
+    assert adapter.trusted_predicates(SUBJECT, DECLARATIONS) == [{"a": 1}] * 3
+
+
+def test_verify_signature_raises_when_it_cannot_tell(fake_bin_path, monkeypatch):
+    # an unreadable key or registry must not read as "never admitted"
+    monkeypatch.setenv("FAKE_COSIGN_SIGVERIFY_SCENARIO", "unreadable")
+    with pytest.raises(CosignError, match="cosign verify failed"):
+        _adapter().verify_signature(SUBJECT)

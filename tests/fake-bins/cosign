@@ -46,6 +46,7 @@ if [ "$1" = "verify" ]; then
         attested-only) claim "https://knock.dev/predicate/transform/v1" ;;
         garbage) echo "not json" ;;
         none) echo "no signatures found" >&2; exit 1 ;;
+        unreadable) echo "loading public key: no such file or directory" >&2; exit 1 ;;
         *) echo "fake-cosign: unknown sigverify scenario" >&2; exit 99 ;;
     esac
     exit 0

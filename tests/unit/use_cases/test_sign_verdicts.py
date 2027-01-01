@@ -10,10 +10,12 @@ import pytest
 from knock.config import RegistryConfig
 from knock.domain.admission_report import REPORT_PREDICATE_TYPE
 from knock.domain.attestation import DEFAULT_BUILDER_ID, build_lineage_statement
+from knock.domain.placement_exception import PlacementException
 from knock.domain.rejudgment import Rejudgments
 from knock.domain.verdict import VSA_PREDICATE_TYPE, canonical_digest
 from knock.domain.verify import Requirement
-from knock.errors import ConfigError
+from knock.errors import ConfigError, CosignError
+from knock.ports.attestor import AttestationRef
 from knock.use_cases.publisher import LandedImage, Publisher
 from knock.use_cases.sign_verdicts import SignedRun, sign_verdicts
 from knock.use_cases.verify import verify_image
@@ -88,19 +90,27 @@ def _copy_of_source() -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("result", ["PASSED", "FAILED"])
-def test_signs_the_verdict_on_the_placed_digest_and_nothing_else(result: str) -> None:
-    attestor, registry = FakeAttestor(), FakeRegistryPort()
+def test_signs_the_report_and_the_verdict_and_nothing_else(
+    result: str,
+) -> None:
+    attestor, registry = FakeAttestor(image_signed=True), FakeRegistryPort()
     run = _run(_entry(result), attestor=attestor, registry=registry)
     assert (_statuses(run), run.exit_code) == (["signed"], 0)
-    ((subject, statement),) = attestor.attested
-    assert subject == IMAGE and statement["predicateType"] == VSA_PREDICATE_TYPE
+    assert [subject for subject, _ in attestor.attested] == [IMAGE, IMAGE]
+    report, statement = (s for _, s in attestor.attested)
+    assert report["predicateType"] == REPORT_PREDICATE_TYPE and report["predicate"] == _report()
+    assert statement["predicateType"] == VSA_PREDICATE_TYPE
     predicate = statement["predicate"]
     assert predicate["verificationResult"] == result
     assert predicate["timeVerified"] == ANALYZED
     assert predicate["timestamp"] == NOW.isoformat()
     assert predicate["verifier"]["id"] == DEFAULT_BUILDER_ID
     assert predicate["inputAttestations"] == [
-        {"name": REPORT_PREDICATE_TYPE, "digest": {"sha256": canonical_digest(_report())}}
+        {
+            "name": REPORT_PREDICATE_TYPE,
+            "digest": {"sha256": canonical_digest(_report())},
+            "uri": f"oci://{REPO}@sha256:fakeattestation",
+        }
     ]
     assert attestor.signed == [] and registry.copied == [] and registry.annotated == []
 
@@ -122,15 +132,58 @@ def test_a_report_that_cannot_back_the_image_signs_nothing(report: Any) -> None:
     run = _run(_entry(), report=report, attestor=attestor)
     assert (_statuses(run), run.exit_code) == (["refused"], 1)
     assert run.document.entries[0].message
+    assert run.document.entries[0].reason == "report-mismatch"
     assert attestor.attested == []
 
 
-def test_sending_an_entry_again_signs_nothing_more() -> None:
+def test_a_pass_is_refused_on_an_image_that_was_not_admitted() -> None:
     attestor = FakeAttestor()
+    run = _run(_entry("PASSED"), attestor=attestor)
+    assert (_statuses(run), run.exit_code) == (["refused"], 1)
+    assert run.document.entries[0].reason == "not-admitted"
+    assert attestor.attested == []
+    # a PASSED signed by other means does not make it accepted either
+    _run(_entry("PASSED"), attestor=(forged := FakeAttestor(image_signed=True)))
+    never_admitted = FakeAttestor(others={IMAGE: [s for _, s in forged.attested]})
+    assert _statuses(_run(_entry("PASSED"), attestor=never_admitted)) == ["refused"]
+
+
+def test_a_refusal_is_signed_on_an_image_placed_by_exception() -> None:
+    attestor, registry = FakeAttestor(), FakeRegistryPort(digests={IMAGE: D})
+    Publisher(registry=registry, attestor=attestor, verifier_id="", now=NOW).place_by_exception(
+        LandedImage(repository=REPO, tag="1", digest=D),
+        PlacementException(by="user:default/alice", why="needed", at=NOW),
+    )
+    assert _statuses(_run(_entry("FAILED"), attestor=attestor)) == ["signed"]
+    assert _statuses(_run(_entry("PASSED"), attestor=attestor)) == ["refused"]
+
+
+def test_an_interrupted_entry_attests_its_report_once() -> None:
+    class Interrupted(FakeAttestor):
+        down = True
+
+        def attest(self, subject_ref: str, statement: dict[str, Any]) -> AttestationRef:
+            if self.down and statement["predicateType"] == VSA_PREDICATE_TYPE:
+                raise CosignError("killed before the verdict")
+            return super().attest(subject_ref, statement)
+
+    attestor = Interrupted()
+    assert _statuses(_run(_entry(), attestor=attestor)) == ["failed"]
+    attestor.down = False
+    assert _statuses(_run(_entry(), attestor=attestor)) == ["signed"]
+    assert _statuses(_run(_entry(), attestor=attestor)) == ["unchanged"]
+    kinds = [s["predicateType"] for _, s in attestor.attested]
+    assert kinds == [REPORT_PREDICATE_TYPE, VSA_PREDICATE_TYPE]
+    (cited,) = attestor.attested[1][1]["predicate"]["inputAttestations"]
+    assert cited["digest"] == {"sha256": canonical_digest(attestor.attested[0][1]["predicate"])}
+
+
+def test_sending_an_entry_again_signs_nothing_more() -> None:
+    attestor = FakeAttestor(image_signed=True)
     assert _statuses(_run(_entry("PASSED"), attestor=attestor)) == ["signed"]
     later = NOW + timedelta(hours=1)
     assert _statuses(_run(_entry("PASSED"), attestor=attestor, now=later)) == ["unchanged"]
-    assert len(attestor.attested) == 1
+    assert len(attestor.attested) == 2
     # a decision that changed, on the same report or under another playbook, is signed
     assert _statuses(_run(_entry("FAILED"), attestor=attestor, now=later)) == ["signed"]
     replayed = _report(ruleset="e")

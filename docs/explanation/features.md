@@ -135,7 +135,8 @@ Four features turn knock from observation into a gate:
   the age of the verdict's signed `timeVerified`. It never scans and never writes.
   See [Gate a promotion or CI step](../how-to/verify-gate.md).
 - **`knock sign-verdicts`** records a re-judgment: an orchestrator judged placed images again, and
-  knock signs each new verdict, `PASSED` or `FAILED`, on the placed digest. It places nothing. See
+  knock signs each new verdict, `PASSED` or `FAILED`, on the placed digest, with its report. It
+  signs `PASSED` only on an image that was admitted, and places nothing. See
   [Sign the verdict of a re-judgment](../how-to/sign-a-rejudgment.md).
 - **`knock audit`** is the coverage gate: it walks the registries and reports which images do
   **not** carry the stamp — the verifiable front door. Three tiers stack on one read:

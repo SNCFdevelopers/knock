@@ -43,7 +43,8 @@ def sign_verdicts(
 ) -> None:
     """Sign the verdict of a re-judgment on images already placed, PASSED or FAILED.
 
-    Nothing is copied, tagged or stamped, and the image itself is not signed."""
+    The report each verdict rests on is signed with it. PASSED is refused on an image that was not
+    admitted. Nothing is copied, tagged or stamped, and the image itself is not signed."""
     container = build_container()
     settings = container.settings
     configure(format_=settings.log_format, level=settings.log_level)

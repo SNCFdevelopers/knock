@@ -1,7 +1,9 @@
 """`knock sign-verdicts`: sign what an orchestrator decided again on images already placed.
 
 Each verdict is a new SLSA VSA next to the ones the digest carries, and the last one signed
-holds (ADR 0071). Nothing else is written: no copy, no tag, no stamp, no image signature.
+holds (ADR 0075). The report it rests on is attested first. Nothing else is written: no copy, no
+tag, no stamp, no image signature. A re-judgment confirms or withdraws an admission and never
+replaces one: `PASSED` is signed only on an image that carries the admission signature.
 """
 
 from __future__ import annotations
@@ -13,7 +15,11 @@ from typing import Any
 
 from knock.config import RegistryConfig, match_registry_by_host
 from knock.domain.admission import JudgedReport, ReportRefusedError, inherited_sources
-from knock.domain.admission_report import analyzed_digest
+from knock.domain.admission_report import (
+    REPORT_PREDICATE_TYPE,
+    analyzed_digest,
+    build_report_statement,
+)
 from knock.domain.attestation import (
     DEFAULT_BUILDER_ID,
     DEPENDENCY_PREDICATE_TYPE,
@@ -24,11 +30,14 @@ from knock.domain.rejudgment import (
     Rejudgments,
     SignedVerdict,
     SignedVerdicts,
+    VerdictRefusal,
     VerdictStatus,
 )
 from knock.domain.verdict import (
+    PASSED,
     VSA_PREDICATE_TYPE,
     build_verdict_statement,
+    canonical_digest,
     cites,
     latest_verdict,
     read_verdicts,
@@ -68,12 +77,17 @@ def sign_verdicts(
     logged_in: set[str] = set()
 
     def one(entry: Rejudgment) -> tuple[SignedVerdict, int]:
-        def outcome(status: VerdictStatus, message: str | None = None) -> SignedVerdict:
+        def outcome(
+            status: VerdictStatus,
+            message: str | None = None,
+            reason: VerdictRefusal | None = None,
+        ) -> SignedVerdict:
             return SignedVerdict(
                 destination=entry.destination,
                 digest=entry.digest,
                 result=entry.result,
                 status=status,
+                reason=reason,
                 message=message,
             )
 
@@ -84,6 +98,12 @@ def sign_verdicts(
                 ensure_registry_session(registry, match[1], logged_in)
             registry.get_annotations(image)  # cosign does not tell an absent image from a bare one
             judged = _accept(signer, image, entry, reports.get(entry.key))
+            if entry.result == PASSED and not signer.verify_signature(image):
+                return outcome(
+                    "refused",
+                    "the image carries no admission signature: only an admission can accept it",
+                    "not-admitted",
+                ), 1
             # Sending an entry again is safe: an orchestrator may stop before it records this.
             current = latest_verdict(
                 v
@@ -96,6 +116,7 @@ def sign_verdicts(
                 and cites(current, judged.content)
             ):
                 return outcome("unchanged"), 0
+            attested = _attest_report(signer, image, entry.digest, judged)
             signer.attest(
                 image,
                 build_verdict_statement(
@@ -108,6 +129,7 @@ def sign_verdicts(
                         digest=entry.digest,
                         verifier_id=builder_id or DEFAULT_BUILDER_ID,
                         now=clock.now(),
+                        report_attestation=attested,
                     ),
                 ),
             )
@@ -115,7 +137,7 @@ def sign_verdicts(
         except ImageNotFoundError:
             return outcome("absent"), 0
         except ReportRefusedError as exc:
-            return outcome("refused", str(exc)), exit_code_for(exc)
+            return outcome("refused", str(exc), exc.reason), exit_code_for(exc)
         except Exception as exc:
             return outcome("failed", f"{type(exc).__name__}: {exc}"), exit_code_for(exc)
 
@@ -125,6 +147,20 @@ def sign_verdicts(
         document=SignedVerdicts(entries=[verdict for verdict, _code in done]),
         exit_code=max((code for _verdict, code in done), default=0),
     )
+
+
+def _attest_report(attestor: AttestorPort, image: str, digest: str, judged: JudgedReport) -> str:
+    """Attest the report on the image, unless a trusted signer did: the admission on this same
+    report, or an earlier run stopped before it signed the verdict. Returns the digest of the new
+    attestation's manifest, "" when it is not known; a verdict cites the report's own digest."""
+    wanted = canonical_digest(dict(judged.content))
+    attached = attestor.trusted_predicates(image, REPORT_PREDICATE_TYPE)
+    if any(canonical_digest(report) == wanted for report in attached):
+        return ""
+    return attestor.attest(
+        image,
+        build_report_statement(subject_name=image, subject_digest=digest, report=judged.content),
+    ).referrer_digest
 
 
 def _accept(attestor: AttestorPort, image: str, entry: Rejudgment, report: Any) -> JudgedReport:

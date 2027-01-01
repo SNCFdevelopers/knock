@@ -10,7 +10,7 @@ Three writers in knock:
   on a regis report (`evidence.report`, #376); knock writes a `PASSED` VSA whose policy is
   the playbook the report names, and whose input is the attested report;
 - `knock sign-verdicts`: the orchestrator judged a placed digest again, on a report it kept or
-  on a new one. The VSA says `PASSED` or `FAILED` (#420);
+  on a new one. The VSA says `PASSED` or `FAILED`, and its input is the attested report (#420);
 - `knock attach --fail-on`: the severity threshold is the policy, the attached scan
   report is the input, the result is `PASSED` or `FAILED`. It is no verdict: nobody but
   regis judges (ADR 0072). A reader tells the two apart with `ReadVerdict`.
@@ -169,8 +169,26 @@ def tier_level(tier: str) -> str:
     return TIER_LEVEL_PREFIX + re.sub(r"[^A-Z0-9]+", "_", tier.upper()).strip("_")
 
 
+def _as_signed(value: Any) -> Any:
+    """`value` with its numbers as they come back from a signed predicate.
+
+    cosign reads every number as a double and writes `7.0` as `7`: without this, the digest of a
+    report would not be the one of its own attestation.
+    """
+    if isinstance(value, Mapping):
+        return {key: _as_signed(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_as_signed(item) for item in value]
+    if isinstance(value, int) and abs(value) > 2**53:
+        value = float(value)
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
 def canonical_digest(document: Any) -> str:
-    """sha256 hex of `document` as canonical JSON (sorted keys, no whitespace, UTF-8)."""
+    """sha256 hex of `document` as canonical JSON (sorted keys, no whitespace, UTF-8).
+
+    A report and the predicate of its attestation have the same one."""
+    document = _as_signed(document)
     raw = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()
 

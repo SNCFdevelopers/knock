@@ -29,6 +29,7 @@ Each field is set as `KNOCK_<FIELD>` (the property name upper-cased). JSON-typed
 | `KNOCK_ATTEST_BUILDER_ID` | string | `(empty)` | URI identifying this knock builder. |
 | `KNOCK_ATTEST_VERIFY_IDENTITY` | string | `(empty)` | Keyless verify identity regexp (KNOCK_ATTEST_VERIFY_IDENTITY). |
 | `KNOCK_ATTEST_VERIFY_OIDC_ISSUER` | string | `(empty)` | Keyless verify OIDC issuer (KNOCK_ATTEST_VERIFY_OIDC_ISSUER). |
+| `KNOCK_ATTEST_ADMISSION_SIGNER` | JSON object | `(unset)` | JSON object naming who signs the images at admission, when it is not `KNOCK_ATTEST_SIGNER`: `{"key": "<public key file or KMS URI>"}` or `{"identity": "<regexp>", "oidc_issuer": "<URL>"}`. Set it where `knock sign-verdicts` runs with the key of whoever judges again. The image signature is then checked against this signer only, and its verdicts and lineage are trusted too. |
 | `KNOCK_ATTEST_VERDICT_SIGNERS` | JSON list | `[]` | JSON list of the signers trusted next to `KNOCK_ATTEST_SIGNER`, each `{"key": "<public key file or KMS URI>"}` or `{"identity": "<regexp>", "oidc_issuer": "<URL>"}`. `knock verify` reads their verdicts, and `knock sign-verdicts` the lineage they signed. Never used for the image signature. |
 | `KNOCK_USAGE_ORACLE_CMD` | string | `(unset)` | Executable speaking the usage-oracle contract; required to run `knock purge`. |
 | `KNOCK_USAGE_ORACLE_TIMEOUT` | integer | `30` | Per-query timeout (seconds) for the usage oracle. |

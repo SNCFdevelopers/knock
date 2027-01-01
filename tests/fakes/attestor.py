@@ -70,4 +70,4 @@ class FakeAttestor:
         if self._fail:
             raise CosignError("fake attestor configured to fail")
         self.signature_verified.append(subject_ref)
-        return self._image_signed
+        return self._image_signed or subject_ref in self.signed
