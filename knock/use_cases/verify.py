@@ -55,9 +55,12 @@ def verify_image(
         sbom_present = any(registry.list_referrers(subject, at) for at in _SBOM_TYPES)
 
     verdicts: list[ReadVerdict] = []
-    if Requirement.verdict in requirements:
+    reads_vsa = sorted(requirements & {Requirement.verdict, Requirement.scan_threshold})
+    if reads_vsa:
         if attestor is None:
-            raise ConfigError("knock verify --require verdict needs KNOCK_ATTEST_SIGNER configured")
+            raise ConfigError(
+                f"knock verify --require {','.join(reads_vsa)} needs KNOCK_ATTEST_SIGNER configured"
+            )
         verdicts = read_verdicts(attestor.predicates(subject, VSA_PREDICATE_TYPE))
 
     image_signed = False

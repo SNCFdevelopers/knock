@@ -1,5 +1,10 @@
-# An admitted set: everything this policy places is signed by knock (`cosign sign`), after
-# its provenance + SBOM attestations, with the KNOCK_ATTEST_* signer (ADR 0050).
+# An admitted set: knock signs what this policy places (`cosign sign`), after its
+# attestations, with the KNOCK_ATTEST_* signer (ADR 0050). Only a judged image is admitted
+# (ADR 0072), so `knock reconcile` refuses this policy without the gate:
+#
+#   knock reconcile docs/examples/admission --plan-out plan.json
+#   # judge each entry, keep the accepted ones, name their report (evidence.report)
+#   knock reconcile docs/examples/admission --apply-plan plan.json
 #
 # `admit` is opt-in because a signature is never removed from a version in service. Typical
 # author: an orchestrator that evaluated candidate versions and derives this policy naming

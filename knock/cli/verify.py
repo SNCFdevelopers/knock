@@ -18,7 +18,9 @@ def verify(
     image_ref: Annotated[str, typer.Argument(help="Image reference (tag or digest) to verify.")],
     require: Annotated[
         str,
-        typer.Option("--require", help="Comma-separated: verdict,stamp,sbom,image-signature."),
+        typer.Option(
+            "--require", help="Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature."
+        ),
     ] = "verdict",
     max_age: Annotated[
         str,

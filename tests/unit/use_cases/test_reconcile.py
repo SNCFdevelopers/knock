@@ -1531,47 +1531,6 @@ def test_a_moved_pinned_tag_leaves_the_placed_digest_alone() -> None:
     assert report.totals.pin_mismatch == 1
 
 
-ADMIT_GIT_POLICY = parse_mirror_policy("""
-apiVersion: knock.io/v1alpha1
-kind: MirrorPolicy
-metadata: { name: example-skill }
-spec:
-  artifactType: skill
-  admit: true
-  source: { url: "https://github.com/example/agent-skill.git", ref: v1.2.0 }
-  imports:
-    - name: release
-      tags: {}
-      destinations: [{ project: skills, repository: example-skill }]
-""")
-
-
-def test_the_driver_hands_its_attestor_to_the_git_planner(tmp_path: Path) -> None:
-    # The wiring assertion: the driver already holds an attestor for the registry
-    # planner, and an admitted git policy is only reachable because it reaches this one
-    # too. Without the wiring this raises ConfigError at plan time instead.
-    fake = FakeRegistryPort(tags={_SKILL_DEST: []})
-    attestor = FakeAttestor()
-    report = _run(
-        [ADMIT_GIT_POLICY],
-        registry=fake,
-        source=_skill_source(_SKILL_TREE),
-        work_dir=tmp_path,
-        attestor=attestor,
-    )
-    assert next(p for p in report.policies if p.name == "example-skill").status == "ok"
-    assert attestor.signed != []
-
-
-def test_an_admitted_git_policy_without_a_signer_fails_the_run(tmp_path: Path) -> None:
-    fake = FakeRegistryPort(tags={_SKILL_DEST: []})
-    source = _skill_source(_SKILL_TREE)
-    with pytest.raises(ConfigError, match="example-skill"):
-        _run([ADMIT_GIT_POLICY], registry=fake, source=source, work_dir=tmp_path, attestor=None)
-    assert source.fetched == []
-    assert fake.artifacts == []
-
-
 # --- behavior-altering rebuilds: the probe and the staging requirement (hardening-steps) ---
 
 RUNTIME_SRC = "docker.io/library/redis"

@@ -5,6 +5,10 @@ knock's vocabulary is precise: words like *stamp*, *front door*, and *blast-radi
 > [!NOTE]
 > **knock** was formerly named **houba** (ADR 0045). The rename is a hard pre-1.0 cutover: env prefix `HOUBA_*` → `KNOCK_*` and label prefix `io.houba` → `io.knock`. Images placed before the cutover keep their `io.houba.*` stamp; images placed after carry `io.knock.*`.
 
+### admission
+
+The entry of an image that was judged, accepted, placed and signed. A copy, or a rebuild whose transform only adds to the image (internal CAs, package mirrors, timezone), inherits its source's verdict. An image whose transform alters behavior, or that was remediated, is judged by its own digest in transit. An image knock places without an accepted verdict is *placed*, not *admitted*. So is a git-sourced skill, which nothing judges today ([ADR 0072](../architecture/decisions/0072-only-a-judged-artifact-is-admitted.md)). Not to be confused with cluster admission, which Kyverno enforces at deploy time. See [Attestations](../explanation/attestations.md#the-admission-verdict).
+
 ### alias
 
 A destination tag that tracks a moving target — for example, `{major}.{minor}` always resolves to the highest patch release in that minor, and `latest` always resolves to the highest overall release. knock maintains aliases as the tag selection changes, repointing them after each reconcile. See [redis example](examples/redis.md).
@@ -96,3 +100,7 @@ A declarative hardening primitive in a MirrorPolicy (`injectCA`, `rewritePackage
 ### usage oracle
 
 An external command configured via `KNOCK_USAGE_ORACLE_CMD` that `knock purge` consults before reaping a marked tag. The oracle answers "was this image's content seen in production recently?" — if yes, knock skips the deletion, protecting live workloads from being pulled from under active deployments. See [Purge unused tags](../how-to/purge-unused-tags.md).
+
+### verdict
+
+What regis says of one image, by digest, against one playbook: the tier reached and the result of each rule. knock judges nothing. At admission it signs an attestation of the verdict, a SLSA Verification Summary Attestation that says `PASSED`, because knock only places what was accepted. `knock attach --fail-on` signs the same type of attestation for a severity threshold, which is not a verdict: `knock verify` reads it as `scan-threshold`. See [The admission verdict](../explanation/attestations.md#the-admission-verdict).

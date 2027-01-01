@@ -40,6 +40,15 @@ spec:
                     - key: "{{ verificationResult }}"
                       operator: Equals
                       value: PASSED
+                    # A verdict rests on a regis report. `knock attach --fail-on` signs the same
+                    # predicate type for a severity threshold, which is not one (ADR 0072).
+                    - key: "{{ contains(inputAttestations[].name, 'https://regis.dev/predicate/report/v1') }}"
+                      operator: Equals
+                      value: true
+                    # The name alone is not enough: `attach` takes it from the SARIF's tool.
+                    - key: "{{ starts_with(policy.uri || '', 'https://knock.dev/policies/fail-on/v1') }}"
+                      operator: Equals
+                      value: false
                     # Admit only if timeVerified is newer than (now - 720h = 30 days).
                     # Kyverno time filters — VALIDATE both against your Kyverno version:
                     #   (a) only the whole key is wrapped in {{ }} — field names within the

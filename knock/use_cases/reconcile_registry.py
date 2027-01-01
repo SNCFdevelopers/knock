@@ -711,31 +711,34 @@ def _apply_plan(
         # Admission is the last act: the image is signed only once its attestations are
         # placed, and only when the policy asserts admission. Never unsigned afterwards.
         if sign and plan.policy.spec.admit:
-            # what the admission was judged on, when a gate handed it (#376)
-            # and the verdict reached on it, as a SLSA VSA (#389)
-            if report is not None:
-                subject_name = f"{plan.dest_repo}:{out_tag}"
-                ref = attestor.attest(
-                    subject,
-                    build_report_statement(
-                        subject_name=subject_name, subject_digest=out_digest, report=report
+            # what the admission was judged on (#376), and the verdict reached on it, as a
+            # SLSA VSA (#389)
+            if report is None:
+                # `plan` refuses an ungated admission and the gate withholds an operation
+                # without its report.
+                raise InternalError(f"{subject} reached admission without a report")
+            subject_name = f"{plan.dest_repo}:{out_tag}"
+            ref = attestor.attest(
+                subject,
+                build_report_statement(
+                    subject_name=subject_name, subject_digest=out_digest, report=report
+                ),
+            )
+            attestor.attest(
+                subject,
+                build_verdict_statement(
+                    subject_name=subject_name,
+                    subject_digest=out_digest,
+                    verdict=admission_verdict(
+                        report=report,
+                        repository=repo,
+                        digest=out_digest,
+                        verifier_id=attest_builder_id or DEFAULT_BUILDER_ID,
+                        now=now,
+                        report_attestation=ref.referrer_digest,
                     ),
-                )
-                attestor.attest(
-                    subject,
-                    build_verdict_statement(
-                        subject_name=subject_name,
-                        subject_digest=out_digest,
-                        verdict=admission_verdict(
-                            report=report,
-                            repository=repo,
-                            digest=out_digest,
-                            verifier_id=attest_builder_id or DEFAULT_BUILDER_ID,
-                            now=now,
-                            report_attestation=ref.referrer_digest,
-                        ),
-                    ),
-                )
+                ),
+            )
             attestor.sign(subject)
 
     dest_repo = plan.dest_repo
@@ -981,9 +984,9 @@ def _apply_plan(
                     out_tag=w.out_tag,
                     source_digest=mirror[w.out_tag].base_digest,
                     source_tag=w.src_tag,
-                    # Under the gate a signature means "this digest was approved"; a kept
-                    # digest was not judged this round, so it is attested, never signed.
-                    sign=gate is None,
+                    # A signature means "this digest was judged and approved"; a kept digest
+                    # was not judged this round, so it is attested, never signed.
+                    sign=False,
                 )
             op = Operation(
                 kind="attested",
@@ -1505,6 +1508,14 @@ class RegistryPlanner:
                 raise ConfigError(
                     f"policy {policy.metadata.name!r} is admit: true but no "
                     "KNOCK_ATTEST_SIGNER is configured to sign its images"
+                )
+            if policy.spec.admit and self.gate is None:
+                # Only a judged image is admitted (ADR 0072), and only the gate hands over
+                # the report it was judged on.
+                raise ConfigError(
+                    f"policy {policy.metadata.name!r} is admit: true, which needs a verdict "
+                    "per image: write the plan with --plan-out, have it judged, then apply it "
+                    "with --apply-plan"
                 )
             if self.attestor is None and (
                 policy.spec.declarations is not None

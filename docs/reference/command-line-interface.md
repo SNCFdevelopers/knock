@@ -184,7 +184,7 @@ $ knock verify [OPTIONS] {image_ref}
 
 **Options**:
 
-* `--require <str>`: Comma-separated: verdict,stamp,sbom,image-signature.  [default: verdict]
+* `--require <str>`: Comma-separated: verdict,scan-threshold,stamp,sbom,image-signature.  [default: verdict]
 * `--max-age <str>`: Oldest verdict accepted, by its timeVerified (e.g. 7d, 12h, 30m).  [default: 7d]
 * `--registry <str>`: Roster entry to authenticate against.
 * `--output <str>`: Output format: 'text' (default) or 'json'.  [default: text]

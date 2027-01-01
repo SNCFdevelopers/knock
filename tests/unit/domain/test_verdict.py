@@ -164,3 +164,24 @@ def test_resource_uri_keeps_an_explicit_scheme() -> None:
 def test_schema_uses_the_vsa_field_names() -> None:
     props = verdict_json_schema()["properties"]
     assert {"timeVerified", "resourceUri", "verificationResult", "inputAttestations"} <= set(props)
+
+
+# the second name is a SARIF tool named to pass for a regis report
+@pytest.mark.parametrize("scanner_name", ["trivy", REPORT_PREDICATE_TYPE])
+def test_a_reader_tells_what_knock_wrote_apart(scanner_name) -> None:
+    scan = scan_verdict(
+        repository="reg/app",
+        digest=DIGEST,
+        verifier_id="knock://ci",
+        scanner_name=scanner_name,
+        scanner_version="1",
+        fail_on="high",
+        passed=True,
+        scan_referrer="sha256:" + "c" * 64,
+        now=NOW,
+    )
+    written = [v.model_dump(by_alias=True, exclude_none=True) for v in (_verdict(), scan)]
+    assert [(v.rests_on_regis, v.is_scan_threshold) for v in read_verdicts(written)] == [
+        (True, False),
+        (False, True),
+    ]

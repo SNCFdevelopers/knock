@@ -117,7 +117,7 @@ SARIF facts (counts, string-encoded):
 - `scan.policy.passed`
 
 With `--fail-on` and a signer, the threshold is judged on the same facts and the result is signed
-as a verdict (see the [verification-summary schema](schemas/verification-summary.md)).
+as a scan threshold, not a verdict (see the [verification-summary schema](schemas/verification-summary.md)).
 
 ## The `--fail-on` gate
 

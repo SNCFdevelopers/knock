@@ -26,7 +26,11 @@ def test_verify_verdict_green():
 
     vsa = {
         "predicateType": "https://slsa.dev/verification_summary/v1",
-        "predicate": {"timeVerified": "2026-06-24T11:00:00+00:00", "verificationResult": "PASSED"},
+        "predicate": {
+            "timeVerified": "2026-06-24T11:00:00+00:00",
+            "verificationResult": "PASSED",
+            "inputAttestations": [{"name": "https://regis.dev/predicate/report/v1"}],
+        },
     }
     attestor = FakeAttestor(statements={REF: [vsa]})
     report = verify_image(
@@ -155,8 +159,8 @@ def _verify_skill_signature(attestor):
 
 def test_a_signed_skill_passes_the_signature_gate():
     # The gate takes no image-specific input: it pins the ref to its digest and asks
-    # cosign. A skill placed by an `admit: true` policy is therefore promotable through
-    # the same gate an image is.
+    # cosign. knock does not sign a skill (ADR 0072), but the gate reads whoever's signature
+    # the configured signer verifies.
     attestor = FakeAttestor(image_signed=True)
     report = _verify_skill_signature(attestor)
     assert report.passed is True

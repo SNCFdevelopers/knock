@@ -10,7 +10,8 @@ Two writers in knock:
   on a regis report (`evidence.report`, #376); knock writes a `PASSED` VSA whose policy is
   the playbook the report names, and whose input is the attested report;
 - `knock attach --fail-on`: the severity threshold is the policy, the attached scan
-  report is the input, the result is `PASSED` or `FAILED`.
+  report is the input, the result is `PASSED` or `FAILED`. It is no verdict: nobody but
+  regis judges (ADR 0072). A reader tells the two apart with `ReadVerdict`.
 
 No expiry field: a reader refuses a VSA whose `timeVerified` is older than it tolerates
 (decided on #389). A re-judgment writes a new VSA; the reader takes the newest.
@@ -92,15 +93,41 @@ class VerificationSummary(BaseModel):
     verified_levels: list[str] = Field(default_factory=list, alias="verifiedLevels")
 
 
+class ReadDescriptor(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    uri: str = ""
+    name: str = ""
+
+
 class ReadVerdict(BaseModel):
     """The fields a reader needs from any VSA, whoever wrote it: unknown fields ignored."""
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
+    policy: ReadDescriptor = ReadDescriptor()
+    input_attestations: list[ReadDescriptor] = Field(default=[], alias="inputAttestations")
+
     time_verified: datetime = Field(alias="timeVerified")
     verification_result: Literal["PASSED", "FAILED"] = Field(alias="verificationResult")
     resource_uri: str = Field(default="", alias="resourceUri")
     verified_levels: list[str] = Field(default_factory=list, alias="verifiedLevels")
+
+    @property
+    def rests_on_regis(self) -> bool:
+        """A regis verdict: the VSA names the regis report it was reached on.
+
+        A scan threshold never is one: `attach` names its input after the SARIF tool, which
+        whoever wrote the SARIF chose.
+        """
+        return not self.is_scan_threshold and any(
+            i.name == REPORT_PREDICATE_TYPE for i in self.input_attestations
+        )
+
+    @property
+    def is_scan_threshold(self) -> bool:
+        """The result of `knock attach --fail-on`: a scan compared with a severity."""
+        return self.policy.uri.partition("#")[0] == FAIL_ON_POLICY_URI
 
 
 def resource_uri(repository: str, digest: str) -> str:

@@ -4,7 +4,8 @@ Date: 2026-09-20
 
 ## Status
 
-Proposed.
+Superseded by [72. Only a judged artifact is admitted](0072-only-a-judged-artifact-is-admitted.md):
+nothing judges a skill, so knock places it without signing it.
 
 Amends [50. knock signs the image at admission](0050-knock-signs-the-image-at-admission.md): the
 clause refusing `spec.admit` on a git source is superseded. Builds on

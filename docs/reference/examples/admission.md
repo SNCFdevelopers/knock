@@ -6,4 +6,4 @@ Adapt three things to your environment: `imageReferences` (your front-door regis
 
 [`docs/examples/admission/require-fresh-knock-verdict.yaml`](../../examples/admission/require-fresh-knock-verdict.yaml)
 
-Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It requires Kyverno in the cluster, and verdicts signed by knock at admission (`admit: true` with `evidence.report` in the plan) or by `knock attach --fail-on`.
+Apply it: `kubectl apply -f docs/examples/admission/require-fresh-knock-verdict.yaml`. It requires Kyverno in the cluster, and verdicts signed by knock at admission (`admit: true` with `evidence.report` in the plan). The result of `knock attach --fail-on` is not a verdict, and this policy refuses it.
