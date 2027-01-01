@@ -6,7 +6,7 @@
 
 Together they form an admission gate for container images. [knock](https://github.com/SNCFdevelopers/knock)
 plans every import, update or rebuild; [regis](https://github.com/SNCFdevelopers/regis) judges each image
-against a declarative playbook; knock applies only what was accepted; [uske](https://github.com/SNCFdevelopers/uske)
+against a declarative playbook; knock admits only what was accepted; [uske](https://github.com/SNCFdevelopers/uske)
 runs this screening on a schedule and records every decision.
 
 ```mermaid
@@ -40,12 +40,16 @@ flowchart LR
 
 - **Places external images** in your registry: copied as-is, or rebuilt through a hardening policy
   you declare (internal CA certificates, internal package mirrors, timezone…).
-- **Stamps every placed image** with portable provenance: OCI annotations plus signed SLSA / in-toto
-  attestations.
+- **Stamps every placed image** with portable provenance: OCI annotations, plus signed SLSA / in-toto
+  attestations once you configure a signer.
 - **Attaches a package-level SBOM** (SPDX and/or CycloneDX) to every image it places, copy or rebuild.
 - **Stays in sync on its own**: re-running is a no-op unless the source digest moved or you changed
   the hardening.
-- **Proves the front door holds**: `audit` lists the images that did not come through knock.
+- **Shows what bypassed the front door**: `audit` lists the images without knock's stamp. The stamp is
+  not signed: whoever can push to the registry can write one.
+
+A signature is worth what its key is worth. The [threat model](docs/explanation/threat-model.md) says
+who can forge what, and what a signed verdict proves.
 
 ## Quick start
 

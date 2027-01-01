@@ -86,7 +86,8 @@ document again is safe, even after an interruption: neither a report nor a verdi
 
 ## 4. Make the readers trust the key
 
-A reader that does not know the orchestrator's key still sees the verdict of the admission. Before
+A reader that does not know the orchestrator's key still sees the verdict of the admission, and
+[only the age limit bounds the delay](../explanation/threat-model.md#a-reader-that-does-not-trust-the-re-judgment-key). Before
 the first re-judgment, add the key to:
 
 - `knock verify`, with [`KNOCK_ATTEST_VERDICT_SIGNERS`](verify-gate.md#trust-the-key-that-signs-re-judgments);

@@ -11,6 +11,11 @@ it is not, we say so in the report, with the reason and the next step.
 
 When a vulnerability reported from outside is fixed, we publish a security advisory.
 
+## What knock protects against
+
+The [threat model](docs/explanation/threat-model.md) says who can forge what, and lists the known
+limits.
+
 ## Supported versions
 
 Only the latest minor release receives security fixes.
